@@ -43,6 +43,7 @@ function mongoStore(uri, dbName) {
       );
     },
     getUser: (id) => users.findOne({ _id: id }),
+    countUsers: () => users.estimatedDocumentCount(),
     findUserByUsername: (username) => users.findOne({ username: new RegExp(`^${username.replace(/[^\w]/g, '')}$`, 'i') }),
     async setBanned(id, banned) {
       return users.findOneAndUpdate({ _id: id }, { $set: { banned } }, { returnDocument: 'after' });
@@ -75,6 +76,21 @@ function mongoStore(uri, dbName) {
     saveChannel: (channel) => channels.updateOne({ _id: channel._id }, { $set: channel, $setOnInsert: { addedAt: new Date() } }, { upsert: true }),
     removeChannel: (id) => channels.deleteOne({ _id: id }),
 
+    /** Xotira bandligi: butun klaster (Atlas limiti shunga qo'llanadi) va botning o'z bazasi. */
+    async storageInfo() {
+      const limit = (Number(process.env.MONGODB_LIMIT_MB) || 512) * 1024 * 1024; // Atlas M0 (bepul) — 512 MB
+      const db = client.db(dbName);
+      const st = await db.command({ dbStats: 1, scale: 1 });
+      let clusterUsed = null, databases = [];
+      try {
+        const list = await client.db('admin').command({ listDatabases: 1 });
+        clusterUsed = list.totalSize;
+        databases = list.databases.filter((d) => d.sizeOnDisk > 0).map((d) => ({ name: d.name, size: d.sizeOnDisk })).sort((a, b) => b.size - a.size);
+      } catch { /* ruxsat bo'lmasa — faqat bot bazasi ko'rsatiladi */ }
+      const botUsed = st.storageSize + st.indexSize;
+      return { limit, used: clusterUsed ?? botUsed, botUsed, dataSize: st.dataSize, objects: st.objects, databases, botDb: dbName };
+    },
+
     async broadcastIds() {
       const docs = await users.find({ banned: { $ne: true }, botBlocked: { $ne: true } }, { projection: { _id: 1 } }).toArray();
       return docs.map((doc) => doc._id);
@@ -96,6 +112,7 @@ function memoryStore() {
       return user;
     },
     async getUser(id) { return users.get(id) || null; },
+    async countUsers() { return users.size; },
     async findUserByUsername(username) { return [...users.values()].find((u) => u.username?.toLowerCase() === username.toLowerCase()) || null; },
     async setBanned(id, banned) { const u = users.get(id); if (u) u.banned = banned; return u || null; },
     async setBotBlocked(id, botBlocked) { const u = users.get(id); if (u) u.botBlocked = botBlocked; },
@@ -124,6 +141,7 @@ function memoryStore() {
     async listChannels() { return [...channels.values()]; },
     async saveChannel(channel) { channels.set(channel._id, { addedAt: new Date(), ...channels.get(channel._id), ...channel }); },
     async removeChannel(id) { channels.delete(id); },
+    async storageInfo() { return null; },
     async broadcastIds() { return [...users.values()].filter((u) => !u.banned && !u.botBlocked).map((u) => u._id); }
   };
 }

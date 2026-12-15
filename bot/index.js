@@ -4,7 +4,7 @@ const core = require('./core');
 const ui = require('./ui');
 const emojiPack = require('./emoji-pack');
 const { createStore } = require('./db');
-const { createAdmin, isAdmin } = require('./admin');
+const { createAdmin, isAdmin, notifyNewUser } = require('./admin');
 const { createSubscription } = require('./subscription');
 const { e, escapeHtml } = ui;
 
@@ -48,6 +48,10 @@ bot.use(async (ctx, next) => {
 bot.use(async (ctx, next) => {
   if (!ctx.from || ctx.from.is_bot) return next();
   const user = await store.touchUser(ctx.from).catch((error) => { console.error('Foydalanuvchini saqlab bo‘lmadi:', error.message); return null; });
+  // Birinchi marta yozilgan bo'lsa (createdAt === lastSeenAt) — adminlarga xabar (fon rejimida).
+  if (user && user.createdAt?.getTime() === user.lastSeenAt?.getTime()) {
+    notifyNewUser(ctx.api, store, ctx.from).catch((error) => console.error('Yangi foydalanuvchi xabari:', error.message));
+  }
   if (user?.banned && !isAdmin(ctx.from.id)) {
     if (ctx.callbackQuery) return ctx.answerCallbackQuery({ text: '🚫 Siz bloklangansiz.' }).catch(() => {});
     if (ctx.chat?.type === 'private') return ctx.reply('🚫 Siz botdan foydalanishdan bloklangansiz.').catch(() => {});
@@ -168,20 +172,28 @@ async function sendSticker(ctx, s, input) {
     ? ctx.api.editMessageText(progress.chat.id, progress.message_id, text, { parse_mode: 'HTML' }).catch(() => say(ctx, text))
     : say(ctx, text);
 
-  await ctx.replyWithChatAction('choose_sticker').catch(() => {});
-  let data;
-  try {
-    // Qalinlik har doim eng qalin — 1.2.
-    data = core.generateSticker({ ...input, thickness: core.MAX_THICKNESS });
-  } catch (error) {
-    return showError(warn(escapeHtml(error.message)));
-  }
+  let errorShown = false;
+  const fail = (text) => { errorShown = true; return showError(text); };
   let pack;
   try {
-    pack = await emojiPack.addEmoji(ctx.api, { from: ctx.from, botUsername: ctx.me.username, tgs: data });
-  } catch (error) {
-    console.error('Emoji pack xatosi:', error instanceof GrammyError ? error.description : error);
-    return showError(warn('Emojini paketga qo‘shib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.'));
+    await ctx.replyWithChatAction('choose_sticker').catch(() => {});
+    let data;
+    try {
+      // Qalinlik har doim eng qalin — 1.2.
+      data = core.generateSticker({ ...input, thickness: core.MAX_THICKNESS });
+    } catch (error) {
+      return fail(warn(escapeHtml(error.message)));
+    }
+    try {
+      pack = await emojiPack.addEmoji(ctx.api, { from: ctx.from, botUsername: ctx.me.username, tgs: data });
+    } catch (error) {
+      console.error('Emoji pack xatosi:', error instanceof GrammyError ? error.description : error);
+      return fail(warn('Emojini paketga qo‘shib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.'));
+    }
+  } finally {
+    // Emoji tayyor bo'lishi bilan (yoki kutilmagan xatoda) "Yaratilmoqda..." darhol o'chiriladi.
+    // Xato matni shu xabarning o'rniga yozilgan bo'lsa — qoldiriladi.
+    if (!errorShown) await removeProgress();
   }
   // Statistika uchun bazaga yozamiz (karta raqami saqlanmaydi).
   await store.logEmoji({
@@ -199,11 +211,12 @@ async function sendSticker(ctx, s, input) {
     `${e('star')} Emojilar soni: <b>${pack.count}/${emojiPack.MAX_PER_PACK}</b>\n\n` +
     `<i>Paketni bir marta qo‘shib oling — keyingi emojilar unga avtomatik tushadi.</i>`;
   // Natija xabari amal xabarlari bilan birga o'chmaydi (keep) — faqat tugmalari olib tashlanadi.
-  const sent = await say(ctx, text, { keep: true, reply_markup: resultKeyboard(pack.link), link_preview_options: { is_disabled: true } });
+  const options = { keep: true, reply_markup: resultKeyboard(pack.link), link_preview_options: { is_disabled: true } };
+  // Yangi emoji ko'rinishi rad etilsa — usiz yuboramiz (natija baribir yetib borsin).
+  const sent = await say(ctx, text, options).catch(() => say(ctx, text.replace(preview, ''), options));
   // Oldingi natijaning tugmalari olib tashlanadi — tugmalar faqat eng oxirgi natijada.
   await dropStickerButtons(ctx, s);
   s.stickerMsg = sent.message_id;
-  await removeProgress();
 }
 
 bot.command(['start', 'shablonlar'], async (ctx) => {

@@ -12,6 +12,25 @@ const html = { parse_mode: 'HTML' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function templateName(id) { return core.getTemplate(id)?.name || id; }
+function formatSize(bytes) {
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${(bytes / 1024).toFixed(0)} KB`;
+}
+function progressBar(ratio, width = 12) {
+  const filled = Math.min(width, Math.round(ratio * width));
+  return '▰'.repeat(filled) + '▱'.repeat(width - filled);
+}
+function storageText(info) {
+  if (!info) return '';
+  const ratio = info.used / info.limit;
+  const level = ratio >= 0.9 ? '🔴' : ratio >= 0.7 ? '🟡' : '🟢';
+  const others = info.databases.filter((d) => d.name !== info.botDb);
+  return '\n\n💾 <b>MongoDB xotirasi</b>\n' +
+    `${level} ${progressBar(ratio)} <b>${(ratio * 100).toFixed(1)}%</b>\n` +
+    `Band: <b>${formatSize(info.used)}</b> / ${formatSize(info.limit)} · Bo‘sh: <b>${formatSize(Math.max(0, info.limit - info.used))}</b>\n` +
+    `Bot bazasi: <b>${formatSize(info.botUsed)}</b> (${info.objects} ta yozuv)` +
+    (others.length ? `\nBoshqa bazalar: ${others.map((d) => `${escapeHtml(d.name)} — ${formatSize(d.size)}`).join(', ')}` : '');
+}
 function formatDate(date) {
   if (!date) return '—';
   return new Date(date).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', dateStyle: 'short', timeStyle: 'short' });
@@ -131,7 +150,10 @@ function createAdmin({ store, session, subscription }) {
 
   only.callbackQuery('adm:stats', async (ctx) => {
     await ctx.answerCallbackQuery();
-    const st = await store.stats();
+    const [st, storage] = await Promise.all([
+      store.stats(),
+      store.storageInfo().catch((error) => { console.error('Xotira ma’lumotini olib bo‘lmadi:', error.message); return null; })
+    ]);
     const top = st.top.length
       ? st.top.map((item, i) => `${i + 1}. ${escapeHtml(templateName(item._id))} — <b>${item.count}</b>`).join('\n')
       : '—';
@@ -144,8 +166,9 @@ function createAdmin({ store, session, subscription }) {
       `📵 Botni bloklagan: <b>${st.botBlocked}</b>\n\n` +
       `✨ Jami emojilar: <b>${st.emojiTotal}</b>\n` +
       `📅 Bugun yaratilgan: <b>${st.emojisToday}</b>\n\n` +
-      `🏆 <b>Eng ko‘p ishlatilgan shablonlar:</b>\n${top}\n\n` +
-      `<i>Baza: ${escapeHtml(store.kind)}</i>`,
+      `🏆 <b>Eng ko‘p ishlatilgan shablonlar:</b>\n${top}` +
+      storageText(storage) +
+      `\n\n<i>Baza: ${escapeHtml(store.kind)}</i>`,
       backKeyboard());
   });
 
@@ -225,6 +248,13 @@ function createAdmin({ store, session, subscription }) {
   };
   only.callbackQuery(/^adm:ban:(\d+)$/, (ctx) => setBan(ctx, Number(ctx.match[1]), true));
   only.callbackQuery(/^adm:unban:(\d+)$/, (ctx) => setBan(ctx, Number(ctx.match[1]), false));
+  // Yangi foydalanuvchi xabaridagi "👤 Ko'rish" tugmasi.
+  only.callbackQuery(/^adm:view:(\d+)$/, async (ctx) => {
+    const user = await store.getUser(Number(ctx.match[1]));
+    if (!user) return ctx.answerCallbackQuery({ text: 'Foydalanuvchi topilmadi.' });
+    await ctx.answerCallbackQuery();
+    await ctx.reply(userCard(user), { ...html, reply_markup: userKeyboard(user) });
+  });
 
   // Buyruqlar: /ban 123456  /unban 123456
   for (const [command, banned] of [['ban', true], ['unban', false]]) {
@@ -346,4 +376,23 @@ function createAdmin({ store, session, subscription }) {
   return admin;
 }
 
-module.exports = { createAdmin, isAdmin, ADMIN_IDS };
+/** Yangi foydalanuvchi kelganda barcha adminlarga xabar. */
+async function notifyNewUser(api, store, from) {
+  if (!ADMIN_IDS.size || isAdmin(from.id)) return;
+  const total = await store.countUsers().catch(() => null);
+  const name = escapeHtml([from.first_name, from.last_name].filter(Boolean).join(' ') || '—');
+  const text =
+    '🆕 <b>Yangi foydalanuvchi!</b>\n\n' +
+    `👤 <a href="tg://user?id=${from.id}">${name}</a>\n` +
+    `Username: ${from.username ? '@' + escapeHtml(from.username) : '—'}\n` +
+    `ID: <code>${from.id}</code>\n` +
+    (from.language_code ? `Til: ${escapeHtml(from.language_code)}\n` : '') +
+    (from.is_premium ? '⭐ Telegram Premium\n' : '') +
+    (total !== null ? `\n👥 Jami foydalanuvchilar: <b>${total}</b>` : '');
+  const reply_markup = InlineKeyboard.from([[{ text: '👤 Ko‘rish', callback_data: `adm:view:${from.id}`, style: 'primary' }]]);
+  await Promise.all([...ADMIN_IDS].map((adminId) =>
+    api.sendMessage(adminId, text, { ...html, reply_markup }).catch((error) => console.warn(`Adminga (${adminId}) xabar yuborib bo‘lmadi:`, error.description || error.message))
+  ));
+}
+
+module.exports = { createAdmin, isAdmin, notifyNewUser, ADMIN_IDS };
