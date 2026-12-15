@@ -571,6 +571,7 @@
       if (!result.ok) {
         if (result.reason === 'subscribe') { state.afterGate = 'editor'; showGate(result.subscribe || []); return; }
         if (result.reason === 'premium') { toast('💎 Bu shablon — faqat Premium obunachilar uchun'); openPremium(); return; }
+        if (result.reason === 'limit') { toast('🔢 ' + (result.error || 'Bepul limit tugadi')); openPremium(); return; }
         throw new Error(result.error || 'Xatolik yuz berdi.');
       }
       state.result = result;

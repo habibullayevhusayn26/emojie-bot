@@ -26,7 +26,8 @@ const CONFIRM_STEP = 10 * 1000;    // kutish paytida har 10 soniyada tekshirilad
 const REMIND_BEFORE = 3 * DAY;     // tugashidan oldin eslatma
 const MAX_FILES = 10;              // bitta xabardan ko'pi bilan nechta fayl
 // watermark — bepul foydalanuvchilar emojisida kichik bot nomi; ref* — referal: refNeed ta do'st → refDays kun premium.
-const DEFAULTS = { enabled: false, price: 0, days: 30, card: '', holder: '', watermark: true, refEnabled: true, refNeed: 3, refDays: 7 };
+// freeLimit — bepul tarifda ko'pi bilan nechta emoji (va alohida nechta stiker) yasash mumkin; 0 — cheksiz.
+const DEFAULTS = { enabled: false, price: 0, days: 30, card: '', holder: '', watermark: true, refEnabled: true, refNeed: 3, refDays: 7, freeLimit: 30 };
 const html = { parse_mode: 'HTML' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -74,6 +75,7 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     const status = isAdmin(userId) ? '👑 admin — cheklovsiz'
       : active ? `✅ faol — <b>${formatDate(user.premiumUntil)}</b> gacha` : '❌ faol emas';
     let text = '💎 <b>Premium obuna</b>\n\n<b>Premium bilan nimalar qila olasiz:</b>\n' +
+      (s.freeLimit ? `♾ <b>Cheksiz</b> emoji va stikerlar (bepul tarifda — ${s.freeLimit} tagacha)\n` : '') +
       '📥 Har bir yaratgan emojingizning <b>.tgs</b> faylini olasiz\n' +
       '🧩 Istalgan custom emoji yoki stikerni yuborsangiz — <b>.tgs</b> faylini qaytaraman\n' +
       '🖼 Studio’da istalgan emoji paketidan emojini <b>TGS + PNG</b> qilib olasiz (Telegram Premium shart emas)\n' +

@@ -1,7 +1,7 @@
 // Ma'lumotlar bazasi: MongoDB (MONGODB_URI bo'lsa) yoki xotira (testlar / lokal sinov uchun).
 //
 // Kolleksiyalar:
-//   users    — { _id: userId, firstName, lastName, username, createdAt, lastSeenAt, banned, botBlocked, emojiCount, packs[] }
+//   users    — { _id: userId, firstName, lastName, username, createdAt, lastSeenAt, banned, botBlocked, emojiCount, stickerCount, packs[] }
 //   sessions — { _id: chatId, data, updatedAt }  (suhbat holati; SESSION_DAYS kun faol bo'lmasa — avtomatik o'chadi)
 //   emojis   — { userId, templateId, text, packName, customEmojiId, createdAt }  (EMOJI_LOG_DAYS kundan keyin avtomatik o'chadi)
 //   counters — { _id: 'emojis:total' | 'tpl:<shablon>', value }  (abadiy umumiy statistika — yozuvlar o'chsa ham saqlanadi)
@@ -93,7 +93,7 @@ function mongoStore(uri, dbName) {
     async logEmoji(record) {
       await Promise.all([
         emojis.insertOne({ ...record, createdAt: new Date() }),
-        users.updateOne({ _id: record.userId }, { $inc: { emojiCount: 1 }, $addToSet: { packs: record.packName } }),
+        users.updateOne({ _id: record.userId }, { $inc: { [record.kind === 'sticker' ? 'stickerCount' : 'emojiCount']: 1 }, $addToSet: { packs: record.packName } }),
         counters.bulkWrite([
           { updateOne: { filter: { _id: 'emojis:total' }, update: { $inc: { value: 1 } }, upsert: true } },
           { updateOne: { filter: { _id: `tpl:${record.templateId}` }, update: { $inc: { value: 1 } }, upsert: true } }
@@ -227,7 +227,10 @@ function memoryStore() {
       emojis.push({ ...record, createdAt: new Date() });
       emojiTotal++; counts[record.templateId] = (counts[record.templateId] || 0) + 1;
       const u = users.get(record.userId);
-      if (u) { u.emojiCount++; if (!u.packs.includes(record.packName)) u.packs.push(record.packName); }
+      if (u) {
+        if (record.kind === 'sticker') u.stickerCount = (u.stickerCount || 0) + 1; else u.emojiCount++;
+        if (!u.packs.includes(record.packName)) u.packs.push(record.packName);
+      }
     },
     async stats() {
       const today = startOfToday(), dayAgo = new Date(Date.now() - DAY), all = [...users.values()];

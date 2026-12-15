@@ -79,6 +79,7 @@ async function premiumView(store, premium) {
     `👥 Premium foydalanuvchilar: <b>${count}</b>\n` +
     `💵 Bugun: <b>${pay.today.count}</b> ta · ${formatSum(pay.today.total)} so‘m\n` +
     `💵 Jami: <b>${pay.all.count}</b> ta · ${formatSum(pay.all.total)} so‘m\n\n` +
+    `🔢 Bepul limit: ${s.freeLimit ? `<b>${s.freeLimit}</b> ta emoji + ${s.freeLimit} ta stiker` : '♾ cheksiz'}\n` +
     `💧 Watermark (bepul emojilarda bot nomi): ${s.watermark ? '🟢 yoqilgan' : '🔴 o‘chiq'}\n` +
     `🎁 Referal: ${s.refEnabled ? `🟢 ${s.refNeed} ta do‘st → ${s.refDays} kun` : '🔴 o‘chiq'} · kelgan: <b>${ref.joined}</b>, hisoblangan: <b>${ref.credited}</b>\n\n` +
     '<i>Foydalanuvchi noyob summa (narx + 1…99 so‘m) o‘tkazadi — @CardXabarBot xabari kelishi bilan premium avtomatik yoqiladi.</i>';
@@ -100,6 +101,7 @@ async function premiumView(store, premium) {
       { text: '🎁 Necha do‘st', callback_data: 'adm:prem:set:refNeed', style: 'primary' },
       { text: '🎁 Necha kun', callback_data: 'adm:prem:set:refDays', style: 'primary' }
     ],
+    [{ text: '🔢 Bepul limit', callback_data: 'adm:prem:set:freeLimit', style: 'primary' }],
     [
       { text: '🧾 Oxirgi to‘lovlar', callback_data: 'adm:prem:list' },
       { text: '🧪 Xabarni tekshirish', callback_data: 'adm:prem:test' }
@@ -117,7 +119,8 @@ const PREMIUM_PROMPTS = {
   card: '💳 <b>Karta raqami</b>ni yuboring (16 raqam). Bu kartaga @CardXabarBot ulangan bo‘lishi kerak.',
   holder: '👤 <b>Karta egasining ismi</b>ni yuboring (foydalanuvchiga ko‘rsatiladi). O‘chirish uchun <code>-</code>',
   refNeed: '🎁 Necha <b>do‘st</b> taklif qilsa premium beriladi? Masalan: <code>3</code>',
-  refDays: '🎁 Taklif uchun necha <b>kun</b> premium beriladi? Masalan: <code>7</code>'
+  refDays: '🎁 Taklif uchun necha <b>kun</b> premium beriladi? Masalan: <code>7</code>',
+  freeLimit: '🔢 Bepul tarifda nechta emoji (va alohida nechta stiker) yasash mumkin? Masalan: <code>30</code>. Cheksiz qilish uchun <code>0</code>'
 };
 function parsePremiumInput(field, raw) {
   const text = raw.trim();
@@ -128,6 +131,10 @@ function parsePremiumInput(field, raw) {
   if (field === 'days') {
     const n = Number(text);
     return Number.isInteger(n) && n >= 1 && n <= 3650 ? { value: n } : { error: 'Muddat 1 dan 3650 kungacha butun son bo‘lsin.' };
+  }
+  if (field === 'freeLimit') {
+    const n = Number(text);
+    return Number.isInteger(n) && n >= 0 && n <= 10000 ? { value: n } : { error: '0 dan 10 000 gacha butun son yuboring (0 — cheksiz).' };
   }
   if (field === 'refNeed' || field === 'refDays') {
     const n = Number(text);
@@ -489,7 +496,7 @@ function createAdmin({ store, session, subscription, premium }) {
     await ctx.answerCallbackQuery({ text: s[key] ? 'Yoqildi' : 'O‘chirildi' });
     await showPremium(ctx);
   });
-  only.callbackQuery(/^adm:prem:set:(price|days|card|holder|refNeed|refDays)$/, async (ctx) => {
+  only.callbackQuery(/^adm:prem:set:(price|days|card|holder|refNeed|refDays|freeLimit)$/, async (ctx) => {
     await ctx.answerCallbackQuery();
     const field = ctx.match[1];
     session(ctx.chat.id).admin = { mode: 'premset', field };

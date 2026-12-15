@@ -27,7 +27,7 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 - `card-parser.js` — karta bildirishnomasidan summa va kirim/chiqimni ajratish.
 - `referral.js` — referal (do'stlarni taklif qilish → bepul Premium).
 - `inline.js` — inline rejim (`@bot matn` istalgan chatda).
-- `photo-emoji.js` — rasm / GIF / video → emoji (rasm: 100×100 WEBP, `sharp`; GIF/video: 100×100 WEBM VP9, `ffmpeg-static`).
+- `photo-emoji.js` — rasm / GIF / video → emoji yoki stiker (rasm: 100×100 / 512 px WEBP, `sharp`; GIF/video: 100×100 / 512 px WEBM VP9, `ffmpeg-static`).
 
 ## Admin panel
 
@@ -104,6 +104,8 @@ to'lov xabarini forward qilib, summa va "🟢 Kirim" to'g'ri aniqlanishini teksh
 | 🎨 Shablonlar | hamma | 17 ta: Yashil, Oltin, Pushti, Moviy belgilar (12–15), Bayroq (qalqon) va 3D Tugma (16–17) — ularda faqat yozuv o‘zgaradi. |
 | 🌗 Adaptiv emoji | hamma | `/adaptiv` yoki menyudagi "🌗 Adaptiv emojilar" — rangsiz (oq) matn, Telegram uni matn rangiga bo'yaydi. Matn iloji boricha katta (kerak bo'lsa 2 qator). Alohida **adaptiv paket**ga qo'shiladi (`needs_repainting`). |
 | 📸 Rasm / GIF / video → emoji | hamma (bepul) | Rasm, GIF yoki video yuboring → doira / yumaloq / kvadrat (rasmda yana fonsiz) emoji. GIF/video — harakatlanuvchi video emoji (birinchi 3 s, ovozsiz, ≤256 KB). ffmpeg `ffmpeg-static` paketidan olinadi (`npm install` da yuklanadi; bo‘lmasa `FFMPEG_PATH`). |
+| 🖼 Stiker rejimi | hamma | `/stiker` yoki menyudagi "🖼 Stiker yasash" / shablonlar ustidagi "🖼 Stiker" tugmasi (`/emoji` — qaytish). Shablonlar (animatsion TGS), rasm (512 px WEBP) va GIF/video (512 px WEBM) alohida **stiker paket**ga qo‘shiladi (oddiy stiker, 120 tagacha). Rasm/videoda qo‘shimcha "🖼 Asl ko‘rinish" — kesilmaydi. Studio va adaptiv — faqat emoji. |
+| 🔢 Bepul limit | bepul foydalanuvchilar | Bepul tarifda ko‘pi bilan N ta emoji va alohida N ta stiker (standart 30; admin panel → Premium → "🔢 Bepul limit", 0 — cheksiz). Premium va adminlar — cheksiz. Hisob `users.emojiCount` / `users.stickerCount` bo‘yicha. |
 | 🎁 Hammasi | Premium | `/hammasi` — bitta matndan barcha shablonlarda emoji (~14 ta). |
 
 ### Inline rejimni yoqish
@@ -132,7 +134,7 @@ hisoblagichlarda abadiy saqlanadi — tozalashdan ta'sirlanmaydi. Emoji to'plaml
 ## Emoji pack
 
 Tayyor emoji foydalanuvchiga fayl sifatida yuborilmaydi — uning shaxsiy custom emoji pack'iga qo'shiladi
-(birinchi emojida pack yaratiladi). Pack nomi: `Ism Familiya by @emojieee`. Pack havolasi foydalanuvchi
+(birinchi emojida pack yaratiladi). Pack nomi: `Ism Familiya by @<bot username>` — foydalanuvchi nomni o‘zgartirsa ham, keyingi emoji qo‘shilganda yoki /paket ochilganda asliga qaytariladi. Pack havolasi foydalanuvchi
 ID sidan `BOT_TOKEN` bilan hash qilib olinadi, shuning uchun baza kerak emas.
 
 Diqqat: `BOT_TOKEN` o'zgartirilsa (revoke), foydalanuvchilarga yangi pack'lar yaratiladi — eskilari o'z joyida qoladi.
