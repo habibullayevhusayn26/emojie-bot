@@ -530,7 +530,7 @@
         else if (Object.keys(colors).length) E.recolor(animation, colors);
       }
       // Bepul foydalanuvchi: emojida bot nomi (suv belgisi) bo'ladi — oldindan ko'rsatamiz.
-      if (state.profile?.watermark && E.addWatermark) E.addWatermark(animation, state.profile.watermark);
+      if (state.profile?.watermark && E.addWatermark && !t.adaptive) E.addWatermark(animation, state.profile.watermark);
       // Adaptiv emoji oq (Telegram matn rangiga bo'yaydi) — oq fonda ko'rinishi uchun ko'rinishda to'q rang.
       if (t.adaptive && state.bg === 'light') E.recolor(animation, { '#ffffff': '#16161d' });
     } catch (error) {
