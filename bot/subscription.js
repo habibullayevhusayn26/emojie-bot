@@ -95,7 +95,14 @@ function createSubscription({ store, isAdmin, onPassed }) {
     return true;
   }
 
-  return { middleware, invalidate, channelUrl, blockIfMissing };
+  /** Mini App uchun: obuna bo'lmagan kanallar ro'yxati [{ title, url, type }] (adminlarga — bo'sh). */
+  async function listMissing(api, userId, force = false) {
+    if (isAdmin(userId)) return [];
+    const list = await missing(api, userId, force).catch(() => []);
+    return list.map((chat) => ({ title: chat.title, url: channelUrl(chat), type: chat.type }));
+  }
+
+  return { middleware, invalidate, channelUrl, blockIfMissing, listMissing };
 }
 
 module.exports = { createSubscription, channelUrl };

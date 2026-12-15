@@ -262,6 +262,25 @@ async function deliverResult(ctx, s, pack) {
 }
 
 // ---------------------------------------------------------------- Mini App
+/** Mini App ochilganda: ismi, emoji to'plami va majburiy obuna holati. */
+async function getProfileFromApp(user, body) {
+  const dbUser = await store.touchUser(user).catch(() => null);
+  if (dbUser?.banned && !isAdmin(user.id)) return { status: 403, body: { ok: false, error: 'Siz botdan foydalanishdan bloklangansiz.' } };
+  const [pack, missing] = await Promise.all([
+    emojiPack.findPack(bot.api, { userId: user.id, botUsername: bot.botInfo.username }).catch(() => null),
+    subscription.listMissing(bot.api, user.id, Boolean(body?.recheck))
+  ]);
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      name: user.first_name || '',
+      bot: bot.botInfo.username,
+      pack: pack ? { link: pack.link, title: pack.title, count: pack.count, max: emojiPack.MAX_PER_PACK } : null,
+      subscribe: missing
+    }
+  };
+}
 // Sayt (index.html) Telegram ichida Mini App sifatida ochiladi va emojini shu yerga yuboradi.
 const str = (value) => (typeof value === 'string' ? value : '');
 /** Mini App so'rovini tekshiradi: { input } yoki { error }. Qoidalar botdagi bilan bir xil. */
@@ -301,8 +320,9 @@ async function createEmojiFromApp(user, body) {
   const fail = (status, error, extra = {}) => ({ status, body: { ok: false, error, ...extra } });
   const dbUser = await store.touchUser(user).catch(() => null);
   if (dbUser?.banned && !isAdmin(user.id)) return fail(403, 'Siz botdan foydalanishdan bloklangansiz.');
-  if (await subscription.blockIfMissing(bot.api, user.id)) {
-    return fail(403, 'Avval kanallarga obuna bo‘ling — botda ro‘yxat yuborildi.', { reason: 'subscribe' });
+  const missing = await subscription.listMissing(bot.api, user.id);
+  if (missing.length) {
+    return fail(403, 'Avval kanallarga obuna bo‘ling.', { reason: 'subscribe', subscribe: missing });
   }
   const { input, error } = parseAppInput(body || {});
   if (error) return fail(400, error);
@@ -478,7 +498,7 @@ async function main() {
         process: (update) => bot.handleUpdate(update).catch((error) => console.error('Update xatosi:', error.message))
       }
     : null;
-  createServer({ token, createEmoji: createEmojiFromApp, webhook }).listen(port, () => {
+  createServer({ token, createEmoji: createEmojiFromApp, getProfile: getProfileFromApp, config: () => ({ bot: bot.botInfo.username }), webhook }).listen(port, () => {
     console.log(`HTTP server: port ${port} (Mini App: http://localhost:${port}/app/)`);
   });
   await setupMenuButton();
@@ -516,3 +536,4 @@ if (require.main === module) {
 
 module.exports = bot; // testlar uchun
 module.exports.createEmojiFromApp = createEmojiFromApp;
+module.exports.getProfileFromApp = getProfileFromApp;

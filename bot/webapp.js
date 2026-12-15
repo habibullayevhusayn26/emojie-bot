@@ -1,7 +1,9 @@
 // HTTP server: Telegram Mini App (sayt) + uning API si + (Render'da) Telegram webhook.
 //
 //   GET  /               — "Bot ishlayapti" (Render health check)
-//   GET  /app/           — sayt (index.html, app.js, styles.css, logo.svg, templates/…)
+//   GET  /app/           — Mini App (miniapp/index.html + miniapp.css/js, engine.js, logo, thumbs, templates)
+//   POST /app/api/me     — foydalanuvchi profili: ismi, emoji to'plami, majburiy obuna holati
+//   GET  /app/api/config — bot username (Telegram'dan tashqarida ochilganda havola uchun)
 //   POST /app/api/emoji  — Mini App'dan emoji yaratish (Telegram initData imzosi tekshiriladi)
 //   POST /telegram/<…>   — Telegram webhook (faqat webhook rejimida)
 const http = require('http');
@@ -12,12 +14,13 @@ const crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..');
 // Faqat shu fayllar tashqariga beriladi — bot/.env va boshqa fayllar hech qachon.
+// Kalit — URL dagi yo'l (/app/ dan keyin), qiymat — [loyihadagi fayl, turi].
 const STATIC = new Map([
-  ['index.html', 'text/html; charset=utf-8'],
-  ['app.js', 'text/javascript; charset=utf-8'],
-  ['styles.css', 'text/css; charset=utf-8'],
-  ['logo.svg', 'image/svg+xml'],
-  ['templates/data.js', 'text/javascript; charset=utf-8']
+  ['index.html', ['miniapp/index.html', 'text/html; charset=utf-8']],
+  ['miniapp.css', ['miniapp/miniapp.css', 'text/css; charset=utf-8']],
+  ['miniapp.js', ['miniapp/miniapp.js', 'text/javascript; charset=utf-8']],
+  ['engine.js', ['bot/engine.js', 'text/javascript; charset=utf-8']],
+  ['logo.svg', ['logo.svg', 'image/svg+xml']]
 ]);
 const TEMPLATE_JSON = /^templates\/[a-z0-9-]+\.json$/;
 const THUMB = /^thumbs\/[a-z0-9-]+\.webp$/;
@@ -50,9 +53,10 @@ function validateInitData(initData, token, maxAge = INIT_DATA_MAX_AGE) {
 const fileCache = new Map();
 function loadStatic(rel) {
   if (fileCache.has(rel)) return fileCache.get(rel);
-  const type = STATIC.get(rel) || (TEMPLATE_JSON.test(rel) ? 'application/json; charset=utf-8' : THUMB.test(rel) ? 'image/webp' : null);
+  const [source, type] = STATIC.get(rel)
+    || (TEMPLATE_JSON.test(rel) ? [rel, 'application/json; charset=utf-8'] : THUMB.test(rel) ? [rel, 'image/webp'] : []);
   if (!type) return null;
-  const file = path.join(ROOT, rel);
+  const file = path.join(ROOT, source);
   if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) return null;
   const body = fs.readFileSync(file);
   const entry = { type, body, gzip: zlib.gzipSync(body, { level: 9 }) };
@@ -65,7 +69,7 @@ function sendStatic(req, res, rel) {
   const gzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   res.writeHead(200, {
     'Content-Type': entry.type,
-    'Cache-Control': rel === 'index.html' ? 'no-cache' : 'public, max-age=3600',
+    'Cache-Control': /\.(html|css|js)$/.test(rel) ? 'no-cache' : 'public, max-age=86400',
     'X-Content-Type-Options': 'nosniff',
     ...(gzip ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {})
   });
@@ -93,9 +97,11 @@ function readJson(req, maxBody = MAX_BODY) {
 /**
  * @param token        BOT_TOKEN
  * @param createEmoji  async (user, body) => { status, body } — index.js dagi mantiq
+ * @param getProfile   async (user) => { status, body } — Mini App ochilganda
+ * @param config       () => object — ochiq sozlamalar (bot username)
  * @param webhook      { path, secret, process(update) } | null
  */
-function createServer({ token, createEmoji, webhook = null }) {
+function createServer({ token, createEmoji, getProfile = null, config = () => ({}), webhook = null }) {
   const cooldown = new Map(); // userId -> oxirgi so'rov vaqti (spamdan himoya)
 
   return http.createServer(async (req, res) => {
@@ -113,6 +119,17 @@ function createServer({ token, createEmoji, webhook = null }) {
         sendText(res, 200, 'ok');
         webhook.process(update);
         return;
+      }
+
+      if (req.method === 'GET' && pathname === '/app/api/config') return sendJson(res, 200, { ok: true, ...config() });
+
+      if (req.method === 'POST' && pathname === '/app/api/me' && getProfile) {
+        let body;
+        try { body = await readJson(req); } catch { return sendJson(res, 400, { ok: false, error: 'Noto‘g‘ri so‘rov.' }); }
+        const user = validateInitData(body?.initData, token);
+        if (!user) return sendJson(res, 401, { ok: false, error: 'Telegram orqali oching (imzo tasdiqlanmadi).' });
+        const result = await getProfile(user, body);
+        return sendJson(res, result.status, result.body);
       }
 
       if (req.method === 'POST' && pathname === '/app/api/emoji') {

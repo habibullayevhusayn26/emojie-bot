@@ -56,18 +56,22 @@ Bitta pack'ga 200 ta emoji sig'adi; to'lsa, avtomatik `#2` pack ochiladi.
 
 Premium emoji faqat bot egasida Telegram Premium bo'lsa ishlaydi. ID olish uchun botga premium emojini yuboring — u tayyor qatorni qaytaradi, uni `ui.js` dagi kerakli joyning `id` maydoniga qo'ying va botni qayta ishga tushiring. Telegram rad etsa, bot avtomatik oddiy emojilarga o'tadi.
 
-## Mini App (sayt botning ichida)
+## Mini App (Emoji Studio)
 
-Sayt (`../index.html`) bot serverida `/app/` manzilida ochiladi va botning **Menu → Studio** tugmasi hamda
-shablonlar menyusidagi **🎨 Studio’da ochish** tugmasi orqali Telegram ichida ishlaydi. U yerda rang, qalinlik
-va jonli ko'rinish bilan emoji tayyorlab, **✨ Emoji paketga qo'shish** bosiladi — emoji shaxsiy paketga
-qo'shiladi va natija botga ham keladi. Server har bir so'rovda Telegram imzosini (`initData`) tekshiradi;
-bloklash va majburiy obuna Mini App'da ham ishlaydi.
+Alohida ilova: `../miniapp/` (index.html, miniapp.css, miniapp.js). Bot serverida `/app/` manzilida ochiladi —
+botning **Menu → Studio** tugmasi va shablonlar menyusidagi **🎨 Studio’da ochish** tugmasi orqali.
+
+- **Galereya** — salomlashuv, shaxsiy to'plam kartasi, toifalar, shablonlar (1–11, botdagi raqamlar bilan bir xil).
+- **Muharrir** — jonli ko'rinish, tezkor so'zlar, 8 ta rang palitrasi + o'z rangi, harf qalinligi.
+- **Tayyor** — konfetti, natija, "To'plamni ochish" (Telegram'ning pastki tugmasi).
+- Majburiy obuna va bloklash Mini App'da ham ishlaydi; server har so'rovda Telegram imzosini tekshiradi.
+
+Emoji chizish mantig'i `engine.js` da — bot (`core.js` orqali) va Mini App bir xil faylni ishlatadi.
+Kompyuterdagi oddiy sayt (`../index.html`) alohida va o'zgarmagan.
 
 - **Render'da** hech narsa sozlash shart emas: manzil `RENDER_EXTERNAL_URL/app/` bo'ladi.
 - **Kompyuterda** Telegram faqat HTTPS manzilni ochadi: tunnel (masalan, `ngrok http 3000`) oching va
-  `.env` ga `WEBAPP_URL=https://….ngrok-free.app/app/` yozing. Brauzerda esa `http://localhost:3000/app/` ochiladi
-  (u yerda paketga qo'shish ishlamaydi — faqat TGS yuklab olinadi).
+  `.env` ga `WEBAPP_URL=https://….ngrok-free.app/app/` yozing.
 
 ### Shablon rasmlari (thumbs)
 

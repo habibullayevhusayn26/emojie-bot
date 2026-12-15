@@ -1,0 +1,369 @@
+// Emoji yaratish "dvigateli": shablonlar, tekshiruvlar va matnni vektor yo'llarga aylantirish.
+// Bitta fayl — ikki joyda: bot (Node.js, core.js orqali) va Mini App (brauzer, window.EmojiEngine).
+// Fayl tizimi, gzip va DOM ga bog'liq emas. Shrift (glyphs.json) tashqaridan useGlyphs() bilan beriladi.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.EmojiEngine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  const clone = typeof structuredClone === 'function' ? structuredClone : (value) => JSON.parse(JSON.stringify(value));
+  let GLYPHS = null;
+  /** glyphs.json ma'lumotini beradi (bir marta). */
+  function useGlyphs(data) { GLYPHS = data; }
+
+  const PALETTE_SOURCE = {
+    base: [0.42, 0, 0.85, 1],
+    highlight: [0.85, 0.5, 1, 1],
+    light: [0.917, 0.725, 1, 1]
+  };
+  const DEFAULT_TEXT = 'Emoji';
+  const TEMPLATES = [
+    { id: 'husayn-original', name: 'Original', file: 'husayn-template.json', textTarget: { assetId: 'comp_2', groupName: 't0', groupCount: 2 }, textLayout: { width: 182, height: 56, centerX: 0, centerY: -33 } },
+    { id: 'purple-label', name: 'Binafsha', file: 'custom-emoji-template.json', colorPalette: { base: [0.42, 0, 0.85, 1], highlight: [0.85, 0.5, 1, 1], light: [0.917, 0.725, 1, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
+    { id: 'red-label', name: 'Qizil', file: 'custom-emoji-template.json', colorPalette: { base: [0.65, 0.04, 0.08, 1], highlight: [1, 0.62, 0.65, 1], light: [0.9, 0.36, 0.4, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
+    { id: 'blue-label', name: 'Ko‘k', file: 'custom-emoji-template.json', colorPalette: { base: [0.04, 0.22, 0.65, 1], highlight: [0.42, 0.62, 1, 1], light: [0.36, 0.56, 0.9, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
+    { id: 'black-label', name: 'Qora', file: 'custom-emoji-template.json', colorPalette: { base: [0.08, 0.08, 0.1, 1], highlight: [0.32, 0.32, 0.36, 1], light: [0.42, 0.42, 0.46, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
+    { id: 'username-template', name: 'Ism', file: 'username-template.json', textTarget: { rootLayerLayouts: [
+      { layerIndex: 0, groupCount: 4, layout: { width: 370, height: 86, centerX: 256, centerY: 257 } },
+      { layerIndex: 1, groupCount: 4, layout: { width: 82, height: 20, centerX: 257, centerY: 378 } }
+    ] }, textLayout: { width: 370, height: 86, centerX: 256, centerY: 257 } },
+    { id: 'username-template-2', name: 'Ism 2', file: 'username-template-2.json', textTarget: { rootLayerLayouts: [
+      { layerIndex: 0, groupCount: 4, layout: { width: 370, height: 86, centerX: 256, centerY: 257 } },
+      { layerIndex: 1, groupCount: 4, layout: { width: 82, height: 20, centerX: 257, centerY: 378 } }
+    ] }, textLayout: { width: 370, height: 86, centerX: 256, centerY: 257 } },
+    { id: 'watch-name-template', name: 'Soat', file: 'custom-name-template.json', textTarget: { rootLayerLayouts: [
+      { layerIndex: 18, groupName: 'custom_content', pathCount: 6, layout: { width: 2020, height: 630, centerX: 1040, centerY: -310 } }
+    ] }, textLayout: { width: 2020, height: 630, centerX: 1040, centerY: -310 } },
+    { id: 'emoji-card', name: 'Emoji karta', file: 'emoji-card-template.json', textLayout: { width: 276, height: 49, centerX: 75.5, centerY: -18.2 }, vectorTextTarget: {
+      textTargets: [
+        { layerIndex: 1, groupName: 'content', startPath: 21, pathCount: 9, layout: { width: 276, height: 49, centerX: 75.5, centerY: -18.2 } },
+        { layerIndex: 2, groupName: 'content', startPath: 21, pathCount: 9, layout: { width: 276, height: 49, centerX: 75.5, centerY: -18.2 } }
+      ],
+      letterTargets: [
+        { layerIndex: 1, groupName: 'content', startPath: 30, pathCount: 2, layout: { width: 128, height: 132, centerX: -146, centerY: -6.3 } },
+        { layerIndex: 2, groupName: 'content', startPath: 30, pathCount: 2, layout: { width: 128, height: 132, centerX: -146, centerY: -6.3 } }
+      ],
+      originalLetter: 'A'
+    } },
+    { id: 'bank-card', name: 'Bank karta', file: 'bank-card-template.json', bankCardTarget: {
+      nameTargets: [
+        { layerIndex: 1, groupName: 'name', startPath: 0, pathCount: 16, layout: { width: 326, height: 21, centerX: 0, centerY: 82 } },
+        { layerIndex: 2, groupName: 'name', startPath: 0, pathCount: 16, layout: { width: 326, height: 21, centerX: 0, centerY: 82 } }
+      ],
+      numberTargets: [
+        { layerIndex: 1, groupName: 'number', startPath: 0, pathCount: 32, layout: { width: 399, height: 32, centerX: 0, centerY: 2.7 } },
+        { layerIndex: 2, groupName: 'number', startPath: 0, pathCount: 32, layout: { width: 399, height: 32, centerX: 0, centerY: 2.7 } }
+      ]
+    } },
+    { id: 'wrapped-text', name: 'Ko‘p qatorli', file: 'wrapped-text-template.json', textTarget: {}, textLayout: { width: 410, height: 150, centerX: 307.4, centerY: 396 }, maxTextLength: 24, wrappedTextTarget: {
+      assetId: 'precomp_Shape Layer - SVG', layerIndex: 1, groupName: 'editable-text', maxLineAdvance: 5000, lineSpacing: 0.95,
+      layout: { width: 410, height: 150, centerX: 307.4, centerY: 396 }
+    } }
+  ];
+  const MAX_BYTES = 64 * 1024;
+  const MAX_LENGTH = 12;
+  const MIN_THICKNESS = 0.5;
+  const MAX_THICKNESS = 1.2;
+  const THICKNESSES = ['0.5', '0.6', '0.7', '0.8', '0.9', '1.0', '1.1', '1.2'];
+  const VALID_TEXT = /^[A-Za-zЁёА-Яа-я0-9!?.,:+'";&^%$#@()*_\- ]*$/;
+  const VALID_LETTER = /^[A-Za-zЁёА-Яа-я!?"';&^%$#@()*.,:+_\-]$/;
+  const VALID_NAME = /^[A-Za-zЁёА-Яа-я '’ʼʻ!?";&^%$#@()*.,:+_\-]{0,20}$/;
+  const VALID_CARD_NUMBER = /^[0-9 ]{0,23}$/;
+
+  function getTemplate(id) { return TEMPLATES.find((template) => template.id === id); }
+
+  // --- Tekshiruvlar ---
+  function textLengthLimit(template) { return template.maxTextLength || MAX_LENGTH; }
+  function normalizeText(template, text) {
+    return template.wrappedTextTarget ? text.replace(/\r\n?/g, '\n') : text;
+  }
+  function validText(template, text) {
+    const value = normalizeText(template, text);
+    return [...value].length <= textLengthLimit(template) &&
+      (template.wrappedTextTarget
+        ? value.split('\n').length <= 2 && value.split('\n').every((line) => VALID_TEXT.test(line))
+        : VALID_TEXT.test(value));
+  }
+  function validLetter(letter) { return letter === '' || VALID_LETTER.test(letter); }
+  function validName(text) { return [...text].length <= 20 && VALID_NAME.test(text); }
+  function validCardNumber(text) { return VALID_CARD_NUMBER.test(text) && [...text].filter((char) => /\d/.test(char)).length <= 19; }
+
+  // --- Ranglar ---
+  function applyPalette(animation, palette) {
+    const replacements = new Map(Object.entries(PALETTE_SOURCE).map(([name, color]) => [color.join(','), palette[name]]));
+    const visit = (value) => {
+      if (Array.isArray(value)) { value.forEach(visit); return; }
+      if (!value || typeof value !== 'object') return;
+      for (const [key, nested] of Object.entries(value)) {
+        if (key === 'c' && Array.isArray(nested?.k)) {
+          const replacement = replacements.get(nested.k.join(','));
+          if (replacement) { nested.k = [...replacement]; continue; }
+        }
+        visit(nested);
+      }
+    };
+    visit(animation);
+  }
+
+  // --- Glif va matn yo'llari ---
+  function round(value) { return Math.round(value * 1000) / 1000; }
+  function glyphContour(points) {
+    return points.map(([x, y]) => ({ v: [x, y], i: [0, 0], o: [0, 0] }));
+  }
+  function glyphSegment(x1, y1, x2, y2, width) {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const nx = -(y2 - y1) / length * width / 2, ny = (x2 - x1) / length * width / 2;
+    return glyphContour([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]]);
+  }
+  function transformGlyphContours(contours, scaleX, scaleY, offsetX, offsetY) {
+    return contours.map((contour) => contour.map((point) => ({
+      v: [point.v[0] * scaleX + offsetX, point.v[1] * scaleY + offsetY],
+      i: [point.i[0] * scaleX, point.i[1] * scaleY],
+      o: [point.o[0] * scaleX, point.o[1] * scaleY]
+    })));
+  }
+  function glyphEllipse(centerX, centerY, radiusX, radiusY, start, end, steps) {
+    return glyphContour(Array.from({ length: steps }, (_, index) => {
+      const angle = (start + (end - start) * index / (steps - 1)) * Math.PI / 180;
+      return [centerX + Math.cos(angle) * radiusX, centerY + Math.sin(angle) * radiusY];
+    }));
+  }
+  function punctuationGlyph(font, char, thickness) {
+    const stroke = Math.round(48 + (thickness - MIN_THICKNESS) * 55);
+    const segment = (x1, y1, x2, y2) => glyphSegment(x1, y1, x2, y2, stroke);
+    const g = font.glyphs;
+    switch (char) {
+      case "'": return { advance: 240, contours: [segment(105, 550, 150, 810)] };
+      case '"': return { advance: 360, contours: [segment(95, 550, 135, 810), segment(225, 550, 265, 810)] };
+      case ';': return { advance: 278, contours: [
+        ...transformGlyphContours(g['.'].contours, 1, 1, 0, 430),
+        ...transformGlyphContours(g[','].contours, 1, 1, 0, 0)
+      ] };
+      case '&': return { advance: 620, contours: [...transformGlyphContours(g.S.contours, 1, 1, 0, 0), segment(285, 340, 575, -100)] };
+      case '^': return { advance: 480, contours: [segment(75, 540, 235, 810), segment(235, 810, 395, 540)] };
+      case '%': return { advance: 650, contours: [
+        glyphEllipse(160, 650, 78, 105, 0, 360, 16),
+        glyphEllipse(475, 145, 78, 105, 0, 360, 16),
+        segment(65, -20, 575, 800)
+      ] };
+      case '$': return { advance: 550, contours: [...transformGlyphContours(g.S.contours, 1, 1, 0, 0), segment(265, -60, 265, 870)] };
+      case '#': return { advance: 620, contours: [
+        glyphContour([[145, -10], [205, -10], [275, 820], [215, 820]]),
+        glyphContour([[365, -10], [425, -10], [495, 820], [435, 820]]),
+        glyphContour([[45, 230], [555, 230], [555, 300], [45, 300]]),
+        glyphContour([[65, 510], [575, 510], [575, 580], [65, 580]])
+      ] };
+      case '@': {
+        const outer = glyphEllipse(370, 405, 300, 330, 55, 305, 24);
+        const inner = glyphEllipse(370, 405, 235, 265, 305, 55, 24);
+        const lowercaseA = transformGlyphContours(g.a.contours, 0.75, 0.75, 225, 130);
+        return { advance: 740, contours: [outer, inner.reverse(), ...lowercaseA] };
+      }
+      case '(':
+      case ')': {
+        const points = [[330, 810], [250, 660], [185, 520], [160, 405], [185, 290], [250, 140], [330, 0], [250, 0], [180, 140], [100, 290], [70, 405], [100, 520], [180, 660], [250, 810]];
+        return { advance: 400, contours: [glyphContour(char === '(' ? points : points.map(([x, y]) => [400 - x, y]))] };
+      }
+      case '*': return { advance: 480, contours: [
+        segment(240, 260, 240, 560),
+        segment(110, 325, 370, 495),
+        segment(110, 495, 370, 325)
+      ] };
+      default: return null;
+    }
+  }
+  function getGlyph(font, char, thickness) {
+    if (char !== '_') return font.glyphs[char] || punctuationGlyph(font, char, thickness);
+    const h = Math.round(55 + (thickness - MIN_THICKNESS) * 60);
+    return { advance: 560, contours: [[{ v: [25, -140], i: [0, 0], o: [0, 0] }, { v: [25, -140 + h], i: [0, 0], o: [0, 0] }, { v: [535, -140 + h], i: [0, 0], o: [0, 0] }, { v: [535, -140], i: [0, 0], o: [0, 0] }]] };
+  }
+  function fontFor(thickness) {
+      if (!GLYPHS) throw new Error('Shrift ma’lumoti yuklanmagan (useGlyphs).');
+      return GLYPHS.weights[thickness.toFixed(1)];
+    }
+  function buildTextPaths(text, layout, thickness, lineSpacing = 1) {
+    if (!text.trim()) return [];
+    const font = fontFor(thickness);
+    const runs = [];
+    const lineBounds = new Map();
+    const lineHeight = font.unitsPerEm * lineSpacing;
+    let x = 0, line = 0, minY = Infinity, maxY = -Infinity;
+    for (const char of [...text]) {
+      if (char === '\n') { line += 1; x = 0; continue; }
+      if (char === ' ') { x += font.unitsPerEm * 0.32; continue; }
+      const glyph = getGlyph(font, char, thickness);
+      if (!glyph) throw new Error(`"${char}" belgisi qo‘llab-quvvatlanmaydi.`);
+      runs.push({ glyph, x, line });
+      if (!lineBounds.has(line)) lineBounds.set(line, { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity });
+      for (const contour of glyph.contours) for (const point of contour) {
+        const bounds = lineBounds.get(line);
+        bounds.minX = Math.min(bounds.minX, x + point.v[0]);
+        bounds.maxX = Math.max(bounds.maxX, x + point.v[0]);
+        bounds.minY = Math.min(bounds.minY, point.v[1]);
+        bounds.maxY = Math.max(bounds.maxY, point.v[1]);
+        const y = point.v[1] - line * lineHeight;
+        minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      }
+      x += glyph.advance;
+    }
+    const maxLineWidth = Math.max(...[...lineBounds.values()].map((bounds) => bounds.maxX - bounds.minX));
+    const maxLineHeight = Math.max(...[...lineBounds.values()].map((bounds) => bounds.maxY - bounds.minY));
+    if (!Number.isFinite(maxLineWidth) || maxLineWidth <= 0 || maxY <= minY) throw new Error('Kamida bitta harf yoki raqam kiriting.');
+    const scale = Math.min(layout.height / maxLineHeight, layout.width / maxLineWidth);
+    const left = layout.centerX - maxLineWidth * scale / 2, top = layout.centerY - (maxY - minY) * scale / 2;
+    const paths = [];
+    for (const run of runs) {
+      const bounds = lineBounds.get(run.line);
+      const lineOffset = (maxLineWidth - (bounds.maxX - bounds.minX)) / 2 - bounds.minX;
+      for (const contour of run.glyph.contours) {
+        const v = [], i = [], o = [];
+        for (const point of contour) {
+          const px = run.x + point.v[0] + lineOffset;
+          const py = point.v[1] - run.line * lineHeight;
+          v.push([round(left + px * scale), round(top + (maxY - py) * scale)]);
+          i.push([round(point.i[0] * scale), round(-point.i[1] * scale)]);
+          o.push([round(point.o[0] * scale), round(-point.o[1] * scale)]);
+        }
+        paths.push({ ty: 'sh', ks: { a: 0, k: { c: true, v, i, o } }, nm: 'p', mn: 'ADBE Vector Shape - Group', hd: false });
+      }
+    }
+    return paths;
+  }
+  function measureTextAdvance(text, font, thickness) {
+    return [...text].reduce((width, char) => {
+      if (char === ' ') return width + font.unitsPerEm * 0.32;
+      const glyph = getGlyph(font, char, thickness);
+      if (!glyph) throw new Error(`"${char}" belgisi qo‘llab-quvvatlanmaydi.`);
+      return width + glyph.advance;
+    }, 0);
+  }
+  function wrapTemplateText(text, target, thickness) {
+    const font = fontFor(thickness);
+    const lines = [];
+    for (const paragraph of text.replace(/\r\n?/g, '\n').split('\n')) {
+      const words = paragraph.trim().split(/\s+/).filter(Boolean);
+      if (!words.length) { lines.push(''); continue; }
+      let line = '';
+      for (const word of words) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && measureTextAdvance(candidate, font, thickness) > target.maxLineAdvance) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = candidate;
+        }
+      }
+      lines.push(line);
+    }
+    return lines.join('\n');
+  }
+
+  // --- Shablon ichidagi yozuvni almashtirish ---
+  function replaceVectorText(animation, target, text, thickness) {
+    const layer = animation.layers?.[target.layerIndex];
+    const group = layer?.shapes?.find((shape) => shape.ty === 'gr' && shape.nm === target.groupName);
+    if (!group) throw new Error('TGS shablonida kerakli yozuv guruhi topilmadi.');
+    const shapeItems = group.it.filter((item) => item.ty === 'sh');
+    const selected = shapeItems.slice(target.startPath, target.startPath + target.pathCount);
+    if (selected.length !== target.pathCount) throw new Error('TGS shablonida yozuv shakllari topilmadi.');
+    const insertAt = group.it.indexOf(selected[0]);
+    const selectedSet = new Set(selected);
+    group.it = group.it.filter((item) => !selectedSet.has(item));
+    group.it.splice(insertAt, 0, ...buildTextPaths(text, target.layout, thickness));
+  }
+  function replaceRootLayerText(animation, template, text, thickness) {
+    for (const target of template.textTarget.rootLayerLayouts) {
+      const layer = animation.layers?.[target.layerIndex];
+      if (target.groupName) {
+        const groups = [];
+        const findNamedGroups = (items) => {
+          for (const item of items || []) {
+            if (item.ty === 'gr' && item.nm === target.groupName) groups.push(item);
+            findNamedGroups(item.it);
+          }
+        };
+        findNamedGroups(layer?.shapes);
+        if (groups.length !== 1) throw new Error('TGS shablonida ism yozuvi guruhi topilmadi.');
+        const group = groups[0];
+        const paths = group.it.filter((item) => item.ty === 'sh');
+        if (paths.length !== target.pathCount) throw new Error('TGS shablonida ism yozuvi shakllari topilmadi.');
+        group.it = [
+          ...buildTextPaths(text, target.layout, thickness),
+          ...group.it.filter((item) => !['sh', 'mm'].includes(item.ty))
+        ];
+        continue;
+      }
+      const groups = layer?.shapes?.filter((shape) => shape.ty === 'gr' && shape.it?.some((item) => item.ty === 'sh')) || [];
+      if (groups.length !== target.groupCount) throw new Error('TGS shablonida ism yozuvi qatlamlari topilmadi.');
+      const replacement = clone(groups[0]);
+      replacement.nm = 'editable-text';
+      replacement.it = [
+        ...buildTextPaths(text, target.layout, thickness),
+        ...replacement.it.filter((item) => !['sh', 'mm'].includes(item.ty))
+      ];
+      const groupSet = new Set(groups);
+      const insertAt = layer.shapes.indexOf(groups[0]);
+      layer.shapes = layer.shapes.filter((shape) => !groupSet.has(shape));
+      layer.shapes.splice(insertAt, 0, replacement);
+    }
+  }
+  function replaceText(animation, template, input) {
+    const { text, letter, firstName, lastName, number, thickness } = input;
+    if (template.bankCardTarget) {
+      const target = template.bankCardTarget;
+      const name = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
+      for (const t of target.nameTargets) replaceVectorText(animation, t, name, thickness);
+      for (const t of target.numberTargets) replaceVectorText(animation, t, number, thickness);
+      return;
+    }
+    if (template.wrappedTextTarget) {
+      const target = template.wrappedTextTarget;
+      const composition = animation.assets.find((asset) => asset.id === target.assetId);
+      const group = composition?.layers?.[target.layerIndex]?.shapes?.find((shape) => shape.ty === 'gr' && shape.nm === target.groupName);
+      if (!group) throw new Error('TGS shablonida tahrirlanadigan yozuv guruhi topilmadi.');
+      const paths = buildTextPaths(wrapTemplateText(text, target, thickness), target.layout, thickness, target.lineSpacing);
+      group.it = [...paths, ...group.it.filter((item) => item.ty !== 'sh')];
+      return;
+    }
+    if (template.vectorTextTarget) {
+      const target = template.vectorTextTarget;
+      for (const t of target.letterTargets) replaceVectorText(animation, t, letter, thickness);
+      for (const t of target.textTargets) replaceVectorText(animation, t, text, thickness);
+      return;
+    }
+    if (template.textTarget.rootLayerLayouts) {
+      replaceRootLayerText(animation, template, text, thickness);
+      return;
+    }
+    const target = template.textTarget;
+    const comp = animation.assets.find((asset) => asset.id === target.assetId);
+    if (!comp) throw new Error('TGS shablonida yozuv uchun kerakli composition topilmadi.');
+    const layers = target.layerIndex === undefined ? comp.layers : [comp.layers[target.layerIndex]].filter(Boolean);
+    const groups = layers.flatMap((layer) => layer.ty === 4 ? layer.shapes.filter((shape) => shape.ty === 'gr' && shape.nm === target.groupName) : []);
+    if (groups.length !== target.groupCount) throw new Error('TGS shablonida yozuvning asl vector guruhlari topilmadi.');
+    const paths = buildTextPaths(text, template.textLayout, thickness);
+    if (target.replaceGroups) {
+      const layer = layers[0];
+      const index = layer.shapes.indexOf(groups[0]);
+      const replacement = clone(groups[0]);
+      replacement.it = [...paths.map((p) => clone(p)), ...replacement.it.filter((item) => !['sh', 'mm', 'st'].includes(item.ty))];
+      layer.shapes = layer.shapes.filter((shape) => !groups.includes(shape));
+      layer.shapes.splice(index, 0, replacement);
+    } else {
+      for (const group of groups) group.it = [...paths.map((p) => clone(p)), ...group.it.filter((item) => !['sh', 'st'].includes(item.ty))];
+    }
+  }
+
+  /** { base, highlight, light } — har biri [r, g, b, a], 0..1 oralig'ida. */
+  function validPalette(palette) {
+    return Boolean(palette) && typeof palette === 'object' &&
+      Object.keys(PALETTE_SOURCE).every((name) => Array.isArray(palette[name]) && palette[name].length === 4 &&
+        palette[name].every((value) => typeof value === 'number' && value >= 0 && value <= 1));
+  }
+
+  return {
+    TEMPLATES, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
+    useGlyphs, getTemplate, textLengthLimit, normalizeText, validText, validLetter, validName, validCardNumber, validPalette,
+    applyPalette, replaceText
+  };
+});
