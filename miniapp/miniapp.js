@@ -51,7 +51,7 @@
     profile: null, filter: 'all', screen: 'splash',
     template: null, source: null, loadToken: 0,
     values: { text: '', letter: 'A', firstName: '', lastName: '', number: '' },
-    thickness: 1.2, paletteId: null, palette: null, textSize: 1, colorKeys: null, colors: {}, hue: 0, colorSel: 0, highlight: null,
+    thickness: 1.2, paletteId: null, palette: null, textSize: 1, groupColors: {}, highlight: null,
     anim: null, doneAnim: null, playing: true, bg: 'dark',
     lastAnimation: null, busy: false, result: null, afterGate: null,
     // Premium va "Emoji yuklab olish"
@@ -227,97 +227,72 @@
     }
     openEditor(template, index);
   }
-  // ---------------------------------------------------------------- Erkin ranglar (customColors)
-  function hexToHsl(hex) {
+  // ---------------------------------------------------------------- Ranglar (customColors): 3 ta — asosiy, ikkinchi, yozuv
+  // Guruhdagi boshqa soyalar tanlangan rangga qarab avtomatik o'zgaradi (engine.groupColorMap).
+  function groupValue(group) { return state.groupColors[group.id] || group.ref; }
+  function effectiveColors() { return engine().groupColorMap(state.template, state.groupColors); }
+  function inkFor(hex) {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
-    if (max === min) return [0, 0, l];
-    const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    return [h * 60, s, l];
+    return 0.3 * r + 0.59 * g + 0.11 * b > 0.6 ? '#111' : '#fff';
   }
-  function hslToHex(h, s, l) {
-    const a = s * Math.min(l, 1 - l);
-    const f = (n) => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
-    return '#' + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
-  }
-  function rotateHue(hex, deg) { const [h, s, l] = hexToHsl(hex); return hslToHex(((h + deg) % 360 + 360) % 360, s, l); }
-  /** Rangning hozirgi qiymati: qo'lda tanlangan > umumiy ton (yozuvdan tashqari) > asl. */
-  function currentColor(key, index) {
-    return state.colors[key] || (state.hue && index > 0 ? rotateHue(key, state.hue) : key);
-  }
-  function effectiveColors() {
-    const map = {};
-    (state.colorKeys || []).forEach((key, i) => { const value = currentColor(key, i); if (value !== key) map[key] = value; });
-    return map;
-  }
-  function inkFor(hex) { const [, , l] = hexToHsl(hex); return l > 0.6 ? '#111' : '#fff'; }
-  /** Rang nomi — emojining qayeri (engine: template.colorNames). */
-  function colorName(key, i) { return state.template?.colorNames?.[key] || (i === 0 ? 'Yozuv' : `Rang ${i + 1}`); }
   function paintColors() {
-    const items = $('colorList').children;
-    (state.colorKeys || []).forEach((key, i) => {
-      const el = items[i]; if (!el) return;
-      const value = currentColor(key, i);
-      el.style.background = value; el.style.color = inkFor(value);
-      el.setAttribute('aria-checked', String(i === state.colorSel));
-      el.classList.toggle('is-changed', value !== key);
-    });
-    const key = state.colorKeys?.[state.colorSel];
-    if (key) {
-      const value = currentColor(key, state.colorSel);
-      $('cselDot').style.background = value;
-      $('cselName').textContent = colorName(key, state.colorSel);
-      $('cselHex').textContent = value === key ? value : `${value} · asli ${key}`;
-      $('cselInput').value = value;
+    const groups = state.template?.colorGroups || [];
+    for (const row of $('colorList').children) {
+      const group = groups.find((g) => g.id === row.dataset.group);
+      if (!group) continue;
+      const value = groupValue(group);
+      const dot = row.querySelector('.crow-pick');
+      dot.style.background = value; dot.style.color = inkFor(value);
+      row.querySelector('input').value = value;
+      row.classList.toggle('is-changed', value !== group.ref);
     }
-    $('colorsReset').hidden = !state.hue && !Object.keys(state.colors).length;
-    $('hueOut').textContent = `${state.hue > 0 ? '+' : ''}${state.hue}°`;
+    $('colorsReset').hidden = !Object.keys(state.groupColors).length;
   }
   function buildColors() {
     const t = state.template, block = $('colorsBlock'), box = $('colorList');
-    block.hidden = !t?.customColors || !state.colorKeys;
+    block.hidden = !t?.customColors || !t.colorGroups;
     box.textContent = '';
     if (block.hidden) return;
-    $('hue').value = String(state.hue);
-    if (state.colorSel >= state.colorKeys.length) state.colorSel = 0;
-    state.colorKeys.forEach((key, i) => {
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = 'cpick' + (i === 0 ? ' is-text' : '');
-      el.setAttribute('role', 'radio');
-      el.setAttribute('aria-label', colorName(key, i));
-      el.title = colorName(key, i);
-      el.innerHTML = i === 0 ? '<b>Aa</b>' : '';
-      el.addEventListener('click', () => {
-        haptic('select');
-        state.colorSel = i;
+    for (const group of t.colorGroups) {
+      const row = document.createElement('div');
+      row.className = 'crow'; row.dataset.group = group.id;
+      row.innerHTML =
+        `<label class="crow-pick">${group.id === 'text' ? '<b>Aa</b>' : ''}<input type="color" aria-label="${esc(group.name)}"></label>` +
+        `<span class="crow-info"><b>${esc(group.name)}</b><small>${esc(group.hint || '')}</small></span>` +
+        `<button class="crow-show" type="button" aria-label="Qayerda ekanini ko‘rsatish">👁</button>`;
+      const input = row.querySelector('input');
+      input.addEventListener('input', (e) => {
+        stopHighlight(false);
+        const value = e.target.value.toLowerCase();
+        if (value === group.ref) delete state.groupColors[group.id]; else state.groupColors[group.id] = value;
         paintColors();
-        flashColor();
+        clearTimeout(renderTimer); renderTimer = setTimeout(render, 60);
       });
-      box.append(el);
-    });
+      input.addEventListener('change', () => haptic('select'));
+      row.querySelector('.crow-show').addEventListener('click', () => { haptic('tap'); flashColor(group); });
+      box.append(row);
+    }
     paintColors();
   }
-  /** Tanlangan rang emojining qayerida ekanini ko'rsatadi: o'sha joylar pushti, qolgani kulrang (bir necha soniya). */
+  /** Rang emojining qayerida ekanini ko'rsatadi: o'sha joylar pushti, qolgani kulrang (bir necha soniya). */
   let highlightTimer = null;
-  function flashColor() {
-    const key = state.colorKeys?.[state.colorSel];
-    if (!key) return;
+  function flashColor(group) {
     clearTimeout(highlightTimer);
-    state.highlight = key;
+    state.highlight = group.colors;
     const stage = $('stage');
-    stage.dataset.hl = `👆 ${colorName(key, state.colorSel)}`;
+    stage.dataset.hl = `👆 ${group.name}`;
     stage.classList.add('is-hl');
+    for (const row of $('colorList').children) row.classList.toggle('is-shown', row.dataset.group === group.id);
     render();
-    highlightTimer = setTimeout(stopHighlight, 2200);
+    highlightTimer = setTimeout(() => stopHighlight(), 2200);
   }
-  function stopHighlight() {
+  function stopHighlight(redraw = true) {
     clearTimeout(highlightTimer);
     $('stage').classList.remove('is-hl');
+    for (const row of $('colorList').children) row.classList.remove('is-shown');
     if (!state.highlight) return;
     state.highlight = null;
-    render();
+    if (redraw) render();
   }
 
   const SIZE_LABELS = { 1: 'Odatiy', 1.2: 'Katta', 1.4: 'Juda katta', 1.6: 'Eng katta' };
@@ -357,7 +332,7 @@
     $('edName').textContent = meta.title || template.name;
     $('edSub').textContent = meta.sub || '';
     $('thick').value = String(state.thickness); $('thickOut').textContent = state.thickness.toFixed(1);
-    state.colorKeys = null; state.colors = {}; state.hue = 0; state.colorSel = 0; state.highlight = null;
+    state.groupColors = {}; state.highlight = null;
     clearTimeout(highlightTimer); $('stage').classList.remove('is-hl');
     buildFields();
     buildSwatches();
@@ -546,9 +521,8 @@
         text: t.wrappedTextTarget ? E.normalizeText(t, v.text) : v.text.trim(),
         letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, thickness: state.thickness, textSize: state.textSize
       });
-      // Erkin ranglar: ro'yxat birinchi chizishda olinadi, keyin tanlangan ranglar qo'llanadi (server ham xuddi shunday qiladi).
+      // Ranglar: 3 ta tanlangan rangdan barcha soyalar hisoblanadi (server ham xuddi shu xaritani qo'llaydi).
       if (t.customColors) {
-        if (!state.colorKeys) { state.colorKeys = E.colorKeys(animation, t); buildColors(); }
         const colors = effectiveColors();
         // "Qayerda?" ko'rinishi: asl rang bo'yicha belgilanadi (tanlangan ranglar o'rniga).
         if (state.highlight) E.highlightColor(animation, state.highlight);
@@ -1129,26 +1103,10 @@
       clearTimeout(renderTimer); renderTimer = setTimeout(render, 90);
     });
     $('thick').addEventListener('change', () => haptic('select'));
-    $('cselShow').addEventListener('click', () => { haptic('tap'); flashColor(); });
-    $('cselInput').addEventListener('input', (e) => {
-      const key = state.colorKeys?.[state.colorSel];
-      if (!key) return;
-      state.colors[key] = e.target.value.toLowerCase();
-      state.highlight = null; clearTimeout(highlightTimer); $('stage').classList.remove('is-hl');
-      paintColors();
-      clearTimeout(renderTimer); renderTimer = setTimeout(render, 60);
-    });
-    $('cselInput').addEventListener('change', () => haptic('select'));
-    $('hue').addEventListener('input', (e) => {
-      stopHighlight();
-      state.hue = Number(e.target.value) || 0;
-      paintColors();
-      clearTimeout(renderTimer); renderTimer = setTimeout(render, 90);
-    });
-    $('hue').addEventListener('change', () => haptic('select'));
     $('colorsReset').addEventListener('click', () => {
       haptic('tap');
-      state.colors = {}; state.hue = 0; $('hue').value = '0';
+      stopHighlight(false);
+      state.groupColors = {};
       paintColors();
       render();
     });

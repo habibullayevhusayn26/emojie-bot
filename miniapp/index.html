@@ -100,16 +100,8 @@
 
       <div class="block" id="colorsBlock" hidden>
         <p class="block-label">Ranglar <button class="link-btn" id="colorsReset" type="button" hidden>↺ Asl ranglar</button></p>
-        <p class="hint colors-hint">Rangni bosing — u emojining qayerida ekanligi <b class="hl-word">pushti</b> bilan ko‘rsatiladi.</p>
-        <div class="cpicks" id="colorList" role="radiogroup" aria-label="Ranglar"></div>
-        <div class="csel" id="csel">
-          <span class="csel-dot" id="cselDot"></span>
-          <span class="csel-info"><b id="cselName">Yozuv</b><small id="cselHex">#000000</small></span>
-          <button class="csel-btn soft" id="cselShow" type="button" aria-label="Qayerda ekanini ko‘rsatish">👁</button>
-          <label class="csel-btn" id="cselPick">🎨 O‘zgartirish<input type="color" id="cselInput" aria-label="Yangi rang"></label>
-        </div>
-        <p class="block-label">Umumiy ton <em id="hueOut">0°</em></p>
-        <input type="range" class="hue" id="hue" min="-180" max="180" step="5" value="0" aria-label="Umumiy ton" />
+        <p class="hint colors-hint">Rang doirasini bosib, yangi rang tanlang. Boshqa soyalar o‘zi moslashadi. 👁 — emojining qayerida ekanini <b class="hl-word">pushti</b> bilan ko‘rsatadi.</p>
+        <div class="crows" id="colorList"></div>
       </div>
 
       <div class="block" id="sizeBlock" hidden>

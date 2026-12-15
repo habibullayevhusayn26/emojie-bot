@@ -122,6 +122,14 @@ async function featureFlow() {
     const after = core.colorKeys(JSON.parse(zlib.gunzipSync(core.generateSticker({ templateId: id, text: 'OK', colors }))), t);
     check(`ranglar: ${id} — ${keys.length} ta rang, yozuv ${keys[0]} → ${after[0]}`, keys.length >= 9 && after[0] === '#ffffff' && after.length === 2);
   }
+  // 3 ta rang guruhi: har bir rang aynan bitta guruhda; tanlangan 3 rangdan barcha soyalar hisoblanadi.
+  for (const id of ['shield', 'key']) {
+    const t = core.getTemplate(id);
+    const keys = core.colorKeys(JSON.parse(zlib.gunzipSync(core.generateSticker({ templateId: id, text: 'OK' }))), t);
+    const all = t.colorGroups.flatMap((g) => g.colors);
+    const map = core.groupColorMap(t, { main: '#fde047', second: '#15803d', text: '#ffffff' });
+    check(`ranglar: ${id} — 3 guruh, ${keys.length} rang hammasi guruhda`, t.colorGroups.length === 3 && all.length === keys.length && keys.every((k) => all.includes(k)) && Object.keys(map).length === keys.length && map['#0b1f44'] === '#ffffff');
+  }
   check('ranglar: noto‘g‘ri qiymat e‘tiborsiz', core.generateSticker({ templateId: 'key', text: 'OK', colors: { '#0b1f44': 'red' } }).equals(core.generateSticker({ templateId: 'key', text: 'OK' })));
   check('ranglar: oddiy shablonga ta‘sir qilmaydi', core.generateSticker({ templateId: 'red-label', text: 'OK', colors: { '#ffffff': '#000000' } }).equals(core.generateSticker({ templateId: 'red-label', text: 'OK' })));
   check('premium: Bayroq va Tugma premium', core.getTemplate('shield').premium && core.getTemplate('key').premium && !core.getTemplate('black-label').premium);
