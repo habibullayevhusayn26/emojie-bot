@@ -98,6 +98,19 @@
         </div>
       </div>
 
+      <div class="block" id="colorsBlock" hidden>
+        <p class="block-label">Ranglar <button class="link-btn" id="colorsReset" type="button" hidden>↺ Asl ranglar</button></p>
+        <p class="hint colors-hint">Istalgan rangni bosing va o‘zingiz tanlang. <b>Aa</b> — yozuv rangi.</p>
+        <div class="cpicks" id="colorList" role="list"></div>
+        <p class="block-label">Umumiy ton <em id="hueOut">0°</em></p>
+        <input type="range" class="hue" id="hue" min="-180" max="180" step="5" value="0" aria-label="Umumiy ton" />
+      </div>
+
+      <div class="block" id="sizeBlock" hidden>
+        <p class="block-label">Harf kattaligi <em id="sizeOut">Odatiy</em></p>
+        <div class="sizes" id="sizes" role="radiogroup" aria-label="Harf kattaligi"></div>
+      </div>
+
       <p class="msg" id="edMsg" role="status" aria-live="polite"></p>
       <button class="cta" id="ctaBtn" type="button" hidden>✨ To‘plamga qo‘shish</button>
     </div>

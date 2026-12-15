@@ -173,7 +173,7 @@ function templatesKeyboard() {
   core.TEMPLATES.forEach((template, index) => {
     if (index % 4 === 0) rows.push([]); // har qatorda 4 ta tugma
     const look = ui.TEMPLATE_BUTTONS[template.id] || {};
-    rows.at(-1).push(ui.button(`${index + 1}`, `tpl:${template.id}`, look));
+    rows.at(-1).push(ui.button(`${index + 1}${template.premium ? ' 💎' : ''}`, `tpl:${template.id}`, look));
   });
   // Mini App: ko'proq sozlama (rang, qalinlik, jonli ko'rinish) bilan yaratish.
   // Premium: bitta matndan barcha shablonlar va rasmdan emoji.
@@ -239,11 +239,26 @@ async function askFirstStep(ctx, s) {
 }
 const warn = (text) => `${e('warn')} ${text}`;
 
+// Harf kattaligi (textSizes: true shablonlar — Bayroq, Tugma).
+const SIZE_LABELS = { 1: 'Odatiy', 1.2: 'Katta', 1.4: 'Juda katta', 1.6: 'Eng katta' };
+function sizeKeyboard() {
+  const buttons = core.TEXT_SIZES.map((size, i) => ({ text: SIZE_LABELS[size], callback_data: `size:${i}`, style: i === core.TEXT_SIZES.length - 1 ? 'success' : undefined }));
+  return InlineKeyboard.from([buttons.slice(0, 2), buttons.slice(2), [{ text: '✖️ Bekor qilish', callback_data: 'cancel', style: 'danger' }]]);
+}
+/** Premium shablon — obunasi yo'qlarga taklif ko'rsatiladi. true — davom etish mumkin. */
+async function premiumTemplateAllowed(ctx, template) {
+  if (!template?.premium || (await premium.isPremium(ctx.from.id))) return true;
+  await ctx.reply(`💎 <b>${escapeHtml(template.name)}</b> shabloni — faqat <b>Premium</b> obunachilar uchun.\nPremium bilan harf kattaligini ham o‘zingiz tanlaysiz.`,
+    { parse_mode: 'HTML', reply_markup: premium.offerKeyboard() });
+  return false;
+}
+
 // Tayyor emoji foydalanuvchiga yuborilmaydi — uning shaxsiy emoji pack'iga qo'shiladi.
 // Hozir emojisi yaratilayotgan foydalanuvchilar (bir vaqtda faqat bittasi).
 const busyUsers = new Set();
 async function sendSticker(ctx, s, input) {
   const userId = ctx.from.id;
+  if (!(await premiumTemplateAllowed(ctx, core.getTemplate(input.templateId)))) return;
   if (busyUsers.has(userId)) {
     return say(ctx, `${e('wait')} Oldingi emoji hali yaratilmoqda — biroz kuting.`);
   }
@@ -361,7 +376,9 @@ function parseAppInput(body) {
   const base = {
     templateId: template.id,
     thickness: thickness >= 0.5 && thickness <= core.MAX_THICKNESS ? thickness : core.MAX_THICKNESS,
-    palette: body.palette
+    palette: body.palette,
+    textSize: core.TEXT_SIZES.includes(Number(body.textSize)) ? Number(body.textSize) : 1,
+    colors: template.customColors && core.validColors(body.colors) ? body.colors : undefined
   };
   if (template.bankCardTarget) {
     const firstName = str(body.firstName).trim(), lastName = str(body.lastName).trim(), number = str(body.number).trim();
@@ -396,6 +413,9 @@ async function createEmojiFromApp(user, body) {
   }
   const { input, error } = parseAppInput(body || {});
   if (error) return fail(400, error);
+  if (core.getTemplate(input.templateId).premium && !(await premium.isPremium(user.id))) {
+    return fail(402, 'Bu shablon — faqat Premium obunachilar uchun.', { reason: 'premium' });
+  }
   if (busyUsers.has(user.id)) return fail(429, 'Oldingi emoji hali yaratilmoqda — biroz kuting.');
 
   let pack;
@@ -540,6 +560,7 @@ bot.callbackQuery(/^tpl:(.+)$/, async (ctx) => {
   const template = core.getTemplate(ctx.match[1]);
   await ctx.answerCallbackQuery();
   if (!template) return say(ctx, warn('Shablon topilmadi, /shablonlar ni qayta bosing.'));
+  if (!(await premiumTemplateAllowed(ctx, template))) return;
   const s = session(ctx.chat.id);
   s.templateId = template.id;
   // Oldingi tanlov xabarlari o'chiriladi; menyu esa qoladi (boshqa shablonni ham tanlash mumkin).
@@ -571,6 +592,15 @@ bot.callbackQuery('cancel', async (ctx) => {
   await showTemplates(ctx);
 });
 
+bot.callbackQuery(/^size:(\d)$/, async (ctx) => {
+  const s = session(ctx.chat.id);
+  const size = core.TEXT_SIZES[Number(ctx.match[1])];
+  const template = s.templateId && core.getTemplate(s.templateId);
+  if (!size || s.step !== 'size' || !s.draft?.text || !template?.textSizes) return ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Shablonni qayta tanlang.' });
+  await ctx.answerCallbackQuery({ text: `🔠 ${SIZE_LABELS[size]}` });
+  return sendSticker(ctx, s, { templateId: template.id, text: s.draft.text, textSize: size });
+});
+
 // Eski xabarlardagi qalinlik tugmalari uchun.
 bot.callbackQuery(/^th:/, (ctx) => ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Qalinlik endi avtomatik.' }));
 
@@ -595,11 +625,17 @@ bot.on('message:text', async (ctx) => {
   if (!s.step) resetSteps(s);
 
   switch (s.step) {
+    case 'size': // kattalik tanlanmay yangi matn yuborildi — matn yangilanadi
     case 'text': {
       const text = core.normalizeText(template, template.wrappedTextTarget ? raw : raw.trim());
       if (!core.validText(template, text)) {
         return say(ctx, warn(`Matnda qo‘llab-quvvatlanmaydigan belgi bor yoki uzunligi <b>${core.textLengthLimit(template)}</b> belgidan oshdi.` +
           (template.wrappedTextTarget ? ' Ko‘pi bilan 2 qator bo‘lishi mumkin.' : '') + ' Qayta yuboring.'));
+      }
+      if (template.textSizes) {
+        s.draft.text = text;
+        s.step = 'size';
+        return say(ctx, `🔠 <b>Harf kattaligini</b> tanlang:`, { reply_markup: sizeKeyboard() });
       }
       if (template.vectorTextTarget) {
         s.draft.text = text;

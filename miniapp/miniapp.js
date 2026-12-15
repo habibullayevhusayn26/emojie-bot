@@ -51,7 +51,7 @@
     profile: null, filter: 'all', screen: 'splash',
     template: null, source: null, loadToken: 0,
     values: { text: '', letter: 'A', firstName: '', lastName: '', number: '' },
-    thickness: 1.2, paletteId: null, palette: null,
+    thickness: 1.2, paletteId: null, palette: null, textSize: 1, colorKeys: null, colors: {}, hue: 0,
     anim: null, doneAnim: null, playing: true, bg: 'dark',
     lastAnimation: null, busy: false, result: null, afterGate: null,
     // Premium va "Emoji yuklab olish"
@@ -198,9 +198,9 @@
       card.style.setProperty('--glow', meta.glow);
       card.style.setProperty('--i', String(grid.children.length));
       card.innerHTML =
-        `<span class="tpl-art"><img src="thumbs/${template.id}.webp" alt="" loading="lazy" decoding="async" width="160" height="160"><b class="tpl-no">${index + 1}</b></span>` +
+        `<span class="tpl-art"><img src="thumbs/${template.id}.webp" alt="" loading="lazy" decoding="async" width="160" height="160"><b class="tpl-no">${index + 1}</b>${template.premium ? '<b class="tpl-prem">💎 Premium</b>' : ''}</span>` +
         `<span class="tpl-name">${esc(meta.title)}</span><span class="tpl-sub">${esc(meta.sub)}</span>`;
-      card.addEventListener('click', () => { haptic('tap'); openEditor(template, index); });
+      card.addEventListener('click', () => { haptic('tap'); openTemplate(template, index); });
       grid.append(card);
     });
   }
@@ -219,11 +219,103 @@
       firstName, lastName: '', number: '0000 0000 0000 0000'
     };
   }
+  /** Premium shablon — avval bot Premium obunasi tekshiriladi. */
+  async function openTemplate(template, index) {
+    if (template.premium && !state.premium?.premium) {
+      await refreshPremium().catch(() => null); // botda hozirgina sotib olingan bo'lishi mumkin — har safar yangilanadi
+      if (!state.premium?.premium) { toast('💎 Bu shablon — faqat Premium obunachilar uchun'); openPremium(); return; }
+    }
+    openEditor(template, index);
+  }
+  // ---------------------------------------------------------------- Erkin ranglar (customColors)
+  function hexToHsl(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+    if (max === min) return [0, 0, l];
+    const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h * 60, s, l];
+  }
+  function hslToHex(h, s, l) {
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+    return '#' + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  }
+  function rotateHue(hex, deg) { const [h, s, l] = hexToHsl(hex); return hslToHex(((h + deg) % 360 + 360) % 360, s, l); }
+  /** Rangning hozirgi qiymati: qo'lda tanlangan > umumiy ton (yozuvdan tashqari) > asl. */
+  function currentColor(key, index) {
+    return state.colors[key] || (state.hue && index > 0 ? rotateHue(key, state.hue) : key);
+  }
+  function effectiveColors() {
+    const map = {};
+    (state.colorKeys || []).forEach((key, i) => { const value = currentColor(key, i); if (value !== key) map[key] = value; });
+    return map;
+  }
+  function inkFor(hex) { const [, , l] = hexToHsl(hex); return l > 0.6 ? '#111' : '#fff'; }
+  function paintColors() {
+    const items = $('colorList').children;
+    (state.colorKeys || []).forEach((key, i) => {
+      const el = items[i]; if (!el) return;
+      const value = currentColor(key, i);
+      el.style.background = value; el.style.color = inkFor(value);
+      el.querySelector('input').value = value;
+      el.classList.toggle('is-changed', value !== key);
+    });
+    $('colorsReset').hidden = !state.hue && !Object.keys(state.colors).length;
+    $('hueOut').textContent = `${state.hue > 0 ? '+' : ''}${state.hue}°`;
+  }
+  function buildColors() {
+    const t = state.template, block = $('colorsBlock'), box = $('colorList');
+    block.hidden = !t?.customColors || !state.colorKeys;
+    box.textContent = '';
+    if (block.hidden) return;
+    $('hue').value = String(state.hue);
+    state.colorKeys.forEach((key, i) => {
+      const el = document.createElement('label');
+      el.className = 'cpick' + (i === 0 ? ' is-text' : '');
+      el.setAttribute('role', 'listitem');
+      el.innerHTML = (i === 0 ? '<b>Aa</b>' : '') + `<input type="color" aria-label="${i === 0 ? 'Yozuv rangi' : 'Rang ' + (i + 1)}">`;
+      el.querySelector('input').addEventListener('input', (e) => {
+        state.colors[key] = e.target.value.toLowerCase();
+        paintColors();
+        clearTimeout(renderTimer); renderTimer = setTimeout(render, 60);
+      });
+      el.querySelector('input').addEventListener('change', () => haptic('select'));
+      box.append(el);
+    });
+    paintColors();
+  }
+
+  const SIZE_LABELS = { 1: 'Odatiy', 1.2: 'Katta', 1.4: 'Juda katta', 1.6: 'Eng katta' };
+  function buildSizes() {
+    const t = state.template, block = $('sizeBlock'), box = $('sizes');
+    block.hidden = !t.textSizes;
+    box.textContent = '';
+    if (!t.textSizes) return;
+    $('sizeOut').textContent = SIZE_LABELS[state.textSize];
+    engine().TEXT_SIZES.forEach((size, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(size === state.textSize));
+      b.setAttribute('aria-label', SIZE_LABELS[size]);
+      b.style.fontSize = `${0.8 + i * 0.16}rem`;
+      b.textContent = 'Aa';
+      b.addEventListener('click', () => {
+        haptic('select');
+        state.textSize = size;
+        storage.set('es-size', String(size));
+        buildSizes();
+        render();
+      });
+      box.append(b);
+    });
+  }
   async function openEditor(template, index) {
     const meta = META[template.id] || {};
     state.template = template;
     state.values = defaultValues(template);
     state.thickness = Number(storage.get('es-thick')) || 1.2;
+    state.textSize = engine().TEXT_SIZES.includes(Number(storage.get('es-size'))) ? Number(storage.get('es-size')) : 1;
     const paletteId = PALETTE_OF_TEMPLATE[template.id];
     state.paletteId = template.colorPalette ? paletteId : null;
     state.palette = template.colorPalette ? clone(PALETTES.find((p) => p.id === paletteId)) : null;
@@ -231,8 +323,11 @@
     $('edName').textContent = meta.title || template.name;
     $('edSub').textContent = meta.sub || '';
     $('thick').value = String(state.thickness); $('thickOut').textContent = state.thickness.toFixed(1);
+    state.colorKeys = null; state.colors = {}; state.hue = 0;
     buildFields();
     buildSwatches();
+    buildSizes();
+    buildColors();
     $('stage').classList.remove('is-ready');
     destroyAnim('anim');
     show('editor');
@@ -414,8 +509,14 @@
       const v = state.values;
       E.replaceText(animation, t, {
         text: t.wrappedTextTarget ? E.normalizeText(t, v.text) : v.text.trim(),
-        letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, thickness: state.thickness
+        letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, thickness: state.thickness, textSize: state.textSize
       });
+      // Erkin ranglar: ro'yxat birinchi chizishda olinadi, keyin tanlangan ranglar qo'llanadi (server ham xuddi shunday qiladi).
+      if (t.customColors) {
+        if (!state.colorKeys) { state.colorKeys = E.colorKeys(animation, t); buildColors(); }
+        const colors = effectiveColors();
+        if (Object.keys(colors).length) E.recolor(animation, colors);
+      }
       // Bepul foydalanuvchi: emojida bot nomi (suv belgisi) bo'ladi — oldindan ko'rsatamiz.
       if (state.profile?.watermark && E.addWatermark) E.addWatermark(animation, state.profile.watermark);
     } catch (error) {
@@ -440,7 +541,7 @@
       templateId: t.id,
       text: t.wrappedTextTarget ? E.normalizeText(t, v.text) : v.text.trim(),
       letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number,
-      thickness: state.thickness, palette: t.colorPalette ? state.palette && { base: state.palette.base, highlight: state.palette.highlight, light: state.palette.light } : undefined
+      thickness: state.thickness, textSize: state.textSize, colors: t.customColors && Object.keys(effectiveColors()).length ? effectiveColors() : undefined, palette: t.colorPalette ? state.palette && { base: state.palette.base, highlight: state.palette.highlight, light: state.palette.light } : undefined
     };
   }
   async function submit() {
@@ -455,6 +556,7 @@
       const result = await api('emoji', bodyForApi());
       if (!result.ok) {
         if (result.reason === 'subscribe') { state.afterGate = 'editor'; showGate(result.subscribe || []); return; }
+        if (result.reason === 'premium') { toast('💎 Bu shablon — faqat Premium obunachilar uchun'); openPremium(); return; }
         throw new Error(result.error || 'Xatolik yuz berdi.');
       }
       state.result = result;
@@ -990,6 +1092,18 @@
       clearTimeout(renderTimer); renderTimer = setTimeout(render, 90);
     });
     $('thick').addEventListener('change', () => haptic('select'));
+    $('hue').addEventListener('input', (e) => {
+      state.hue = Number(e.target.value) || 0;
+      paintColors();
+      clearTimeout(renderTimer); renderTimer = setTimeout(render, 90);
+    });
+    $('hue').addEventListener('change', () => haptic('select'));
+    $('colorsReset').addEventListener('click', () => {
+      haptic('tap');
+      state.colors = {}; state.hue = 0; $('hue').value = '0';
+      paintColors();
+      render();
+    });
     for (const b of document.querySelectorAll('.bg-switch button')) {
       b.addEventListener('click', () => {
         haptic('select');

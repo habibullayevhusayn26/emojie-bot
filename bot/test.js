@@ -108,6 +108,24 @@ async function featureFlow() {
   check('suv belgisi: qatlam qo‘shildi', layers[0].nm === 'watermark');
   check(`suv belgisi: hajm ${(marked.length / 1024).toFixed(1)} KB < 64 KB`, marked.length < 64 * 1024 && marked.length > plain.length);
 
+  // Harf kattaligi: Bayroq/Tugma da 1.6 — kattaroq, boshqa shablonlarda e'tiborsiz.
+  const textBox = (buf) => { const j = JSON.parse(zlib.gunzipSync(buf)); const ys = []; const walk = (it) => it.forEach((x) => { if (x.ty === 'gr') walk(x.it); if (x.ty === 'sh') x.ks.k.v.forEach((p) => ys.push(p[1])); }); walk(j.layers[0].shapes.find((g) => g.nm === 'ATS text').it); return Math.max(...ys) - Math.min(...ys); };
+  const small = textBox(core.generateSticker({ templateId: 'shield', text: 'OK' })), big = textBox(core.generateSticker({ templateId: 'shield', text: 'OK', textSize: 1.6 }));
+  check(`kattalik: bayroq OK 1 → 1.6 (${small.toFixed(0)} → ${big.toFixed(0)})`, big > small * 1.5);
+  check('kattalik: logo olib tashlangan', !JSON.parse(zlib.gunzipSync(core.generateSticker({ templateId: 'key', text: 'OK' }))).layers[10].shapes.some((g) => g.nm === 'Star'));
+  check('kattalik: oddiy shablonga ta‘sir qilmaydi', core.generateSticker({ templateId: 'black-label', text: 'OK', textSize: 1.6 }).equals(core.generateSticker({ templateId: 'black-label', text: 'OK' })));
+  // Erkin ranglar: har bir rang alohida almashadi; noto'g'ri qiymatlar e'tiborsiz.
+  for (const id of ['shield', 'key']) {
+    const t = core.getTemplate(id);
+    const keys = core.colorKeys(JSON.parse(zlib.gunzipSync(core.generateSticker({ templateId: id, text: 'OK' }))), t);
+    const colors = Object.fromEntries(keys.map((k, i) => [k, i === 0 ? '#ffffff' : '#12ab34']));
+    const after = core.colorKeys(JSON.parse(zlib.gunzipSync(core.generateSticker({ templateId: id, text: 'OK', colors }))), t);
+    check(`ranglar: ${id} — ${keys.length} ta rang, yozuv ${keys[0]} → ${after[0]}`, keys.length >= 9 && after[0] === '#ffffff' && after.length === 2);
+  }
+  check('ranglar: noto‘g‘ri qiymat e‘tiborsiz', core.generateSticker({ templateId: 'key', text: 'OK', colors: { '#0b1f44': 'red' } }).equals(core.generateSticker({ templateId: 'key', text: 'OK' })));
+  check('ranglar: oddiy shablonga ta‘sir qilmaydi', core.generateSticker({ templateId: 'red-label', text: 'OK', colors: { '#ffffff': '#000000' } }).equals(core.generateSticker({ templateId: 'red-label', text: 'OK' })));
+  check('premium: Bayroq va Tugma premium', core.getTemplate('shield').premium && core.getTemplate('key').premium && !core.getTemplate('black-label').premium);
+
   // Rasmdan emoji: 100x100 WEBP, shaffof burchaklar.
   const sharp = require('sharp');
   const { makePhotoEmoji } = require('./photo-emoji');
