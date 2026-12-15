@@ -83,6 +83,33 @@ const premium = createPremium({ store, isAdmin, adminIds: [...ADMIN_IDS], token,
 const referral = createReferral({ store, premium });
 bot.use(referral.capture);
 
+// Pastki doimiy menyu (oddiy tugmalar). Tugma bosilsa — matn mos buyruqqa aylantiriladi,
+// shuning uchun barcha tekshiruvlar (obuna, premium) buyruqlardagidek ishlaydi.
+const MENU = [
+  [['🎨 Shablonlar', 'shablonlar'], ['📦 Mening paketim', 'paket']],
+  [['🎁 Hammasi bitta matndan', 'hammasi'], ['📸 Rasmdan emoji', 'rasm']],
+  [['💎 Premium', 'premium'], ['👥 Do‘stlar', 'referal']],
+  [['❓ Yordam', 'help']]
+];
+const MENU_COMMANDS = new Map(MENU.flat());
+function mainKeyboard(userId) {
+  const rows = MENU.map((row) => row.map(([text]) => ({ text })));
+  if (isAdmin(userId)) rows.at(-1).push({ text: '🛠 Admin panel' });
+  return { keyboard: rows, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Matn yozing yoki menyudan tanlang' };
+}
+MENU_COMMANDS.set('🛠 Admin panel', 'admin');
+bot.use((ctx, next) => {
+  const message = ctx.message;
+  const command = message?.text && ctx.chat.type === 'private' ? MENU_COMMANDS.get(message.text.trim()) : null;
+  if (command) {
+    const s = session(ctx.chat.id);
+    if (s.step === 'bulk') s.step = null; // boshqa tugma bosildi — kutilayotgan matn bekor
+    message.text = '/' + command;
+    message.entities = [{ type: 'bot_command', offset: 0, length: command.length + 1 }];
+  }
+  return next();
+});
+
 // 3) Majburiy obuna (adminlar tekshirilmaydi). Obuna tasdiqlangach — shablonlar menyusi.
 const subscription = createSubscription({ store, isAdmin, onPassed: (ctx) => showTemplates(ctx) });
 bot.use(subscription.middleware);
@@ -475,9 +502,14 @@ async function runBulk(ctx, s, raw) {
   await deliverResult(ctx, s, pack);
 }
 bot.command('hammasi', askBulk);
+bot.command('rasm', photoHelp); // photoHelp — pastda (rasmdan emoji bo'limi)
 bot.callbackQuery('bulk', async (ctx) => { await ctx.answerCallbackQuery(); await askBulk(ctx); });
 
 bot.command(['start', 'shablonlar'], async (ctx) => {
+  // /start da pastki menyu (oddiy tugmalar) o'rnatiladi.
+  if (ctx.message.text.startsWith('/start')) {
+    await ctx.reply('👇 Pastdagi menyudan ham foydalanishingiz mumkin.', { reply_markup: mainKeyboard(ctx.from.id) }).catch(() => {});
+  }
   await showTemplates(ctx, `${e('wave')} <b>Salom!</b> Men matnli animatsion emojilar yasayman ${e('star')}\nHar bir emoji sizning shaxsiy emoji paketingizga qo‘shiladi.\n\n${e('palette')} Shablonni tanlang:`);
 });
 
@@ -619,12 +651,12 @@ bot.on(['message:photo', 'message:document'], async (ctx, next) => {
   s.photo = doc ? doc.file_id : ctx.message.photo.at(-1).file_id;
   return say(ctx, '📸 Emoji <b>shaklini</b> tanlang:', { reply_markup: { inline_keyboard: photoEmoji.shapeButtons() } });
 });
-bot.callbackQuery('photo:help', async (ctx) => {
-  await ctx.answerCallbackQuery();
+async function photoHelp(ctx) {
   const premiumUser = await premium.isPremium(ctx.from.id);
   return say(ctx, '📸 <b>Rasmdan emoji</b>\n\nMenga rasm yuboring (yuz yoki narsa markazda bo‘lsin) — uni doira, yumaloq yoki kvadrat emojiga aylantirib, to‘plamingizga qo‘shaman.' +
     (premiumUser ? '' : '\n\n💎 <i>Bu — Premium funksiya.</i>'), premiumUser ? {} : { reply_markup: premium.offerKeyboard() });
-});
+}
+bot.callbackQuery('photo:help', async (ctx) => { await ctx.answerCallbackQuery(); await photoHelp(ctx); });
 bot.callbackQuery(/^photo:(circle|round|square|cutout|cancel)$/, async (ctx) => {
   const shape = ctx.match[1];
   const s = session(ctx.chat.id);
@@ -674,6 +706,7 @@ bot.api.setMyCommands([
   { command: 'premium', description: 'Premium — TGS fayllar' },
   { command: 'hammasi', description: 'Bitta matndan butun paket' },
   { command: 'referal', description: 'Do‘stlar — bepul Premium' },
+  { command: 'rasm', description: 'Rasmdan emoji' },
   { command: 'help', description: 'Yordam' }
 ]).catch(() => {});
 
