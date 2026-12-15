@@ -73,10 +73,14 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     const active = isActive(user);
     const status = isAdmin(userId) ? '👑 admin — cheklovsiz'
       : active ? `✅ faol — <b>${formatDate(user.premiumUntil)}</b> gacha` : '❌ faol emas';
-    let text = '💎 <b>Premium obuna</b>\n\n' +
+    let text = '💎 <b>Premium obuna</b>\n\n<b>Premium bilan nimalar qila olasiz:</b>\n' +
       '📥 Har bir yaratgan emojingizning <b>.tgs</b> faylini olasiz\n' +
-      '🧩 Istalgan custom emoji yoki stikerni menga yuboring — faylini qaytaraman\n\n' +
-      `Holat: ${status}`;
+      '🧩 Istalgan custom emoji yoki stikerni yuborsangiz — <b>.tgs</b> faylini qaytaraman\n' +
+      '🖼 Studio’da istalgan emoji paketidan emojini <b>TGS + PNG</b> qilib olasiz (Telegram Premium shart emas)\n' +
+      '🎁 <b>Bitta matndan butun paket</b> — matn barcha shablonlarda birdan yasaladi (/hammasi)\n' +
+      '📸 <b>Rasmdan emoji</b> — rasmingiz doira yoki kvadrat emojiga aylanadi (/rasm)\n' +
+      (s.watermark ? '💧 Emojilaringizda <b>suv belgisi bo‘lmaydi</b>\n' : '') +
+      '\n' + `Holat: ${status}`;
     let kb;
     if (onSale(s)) {
       text += `\n💰 Narx: <b>${formatSum(s.price)} so‘m</b> / ${s.days} kun`;
