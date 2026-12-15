@@ -25,7 +25,8 @@ const CONFIRM_WAIT = MIN;          // "To'lov qildim" dan keyin shuncha kutiladi
 const CONFIRM_STEP = 10 * 1000;    // kutish paytida har 10 soniyada tekshiriladi
 const REMIND_BEFORE = 3 * DAY;     // tugashidan oldin eslatma
 const MAX_FILES = 10;              // bitta xabardan ko'pi bilan nechta fayl
-const DEFAULTS = { enabled: false, price: 0, days: 30, card: '', holder: '' };
+// watermark — bepul foydalanuvchilar emojisida kichik bot nomi; ref* — referal: refNeed ta do'st → refDays kun premium.
+const DEFAULTS = { enabled: false, price: 0, days: 30, card: '', holder: '', watermark: true, refEnabled: true, refNeed: 3, refDays: 7 };
 const html = { parse_mode: 'HTML' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -82,6 +83,11 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
       kb = InlineKeyboard.from([[{ text: active ? '🔄 Uzaytirish' : '💳 Sotib olish', callback_data: 'prem:buy', style: 'success' }]]);
     } else if (!isAdmin(userId)) {
       text += '\n\n<i>Premium hozircha sotuvda emas. Keyinroq urinib ko‘ring.</i>';
+    }
+    if (s.refEnabled && !isAdmin(userId)) {
+      text += `\n\n🎁 Yoki bepul: <b>${s.refNeed} ta do‘st</b> taklif qiling — <b>${s.refDays} kun</b> Premium.`;
+      const refButton = { text: '🎁 Do‘stlar orqali bepul olish', callback_data: 'ref:info', style: 'primary' };
+      kb = kb ? kb.row(refButton) : InlineKeyboard.from([[refButton]]);
     }
     return { text, reply_markup: kb };
   }

@@ -58,7 +58,12 @@
     { id: 'wrapped-text', name: 'Ko‘p qatorli', file: 'wrapped-text-template.json', textTarget: {}, textLayout: { width: 410, height: 150, centerX: 307.4, centerY: 396 }, maxTextLength: 24, wrappedTextTarget: {
       assetId: 'precomp_Shape Layer - SVG', layerIndex: 1, groupName: 'editable-text', maxLineAdvance: 5000, lineSpacing: 0.95,
       layout: { width: 410, height: 150, centerX: 307.4, centerY: 396 }
-    } }
+    } },
+    // 12–15: rangli belgilar (custom-emoji-template.json, boshqa palitra)
+    { id: 'green-label', name: 'Yashil', file: 'custom-emoji-template.json', colorPalette: { base: [0.04, 0.5, 0.24, 1], highlight: [0.55, 1, 0.7, 1], light: [0.4, 0.85, 0.55, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
+    { id: 'gold-label', name: 'Oltin', file: 'custom-emoji-template.json', colorPalette: { base: [0.8, 0.55, 0.02, 1], highlight: [1, 0.9, 0.5, 1], light: [0.98, 0.8, 0.35, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
+    { id: 'pink-label', name: 'Pushti', file: 'custom-emoji-template.json', colorPalette: { base: [0.85, 0.15, 0.5, 1], highlight: [1, 0.72, 0.86, 1], light: [0.98, 0.55, 0.75, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
+    { id: 'cyan-label', name: 'Moviy', file: 'custom-emoji-template.json', colorPalette: { base: [0.02, 0.52, 0.68, 1], highlight: [0.55, 0.95, 1, 1], light: [0.35, 0.85, 0.95, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } }
   ];
   const MAX_BYTES = 64 * 1024;
   const MAX_LENGTH = 12;
@@ -354,6 +359,33 @@
     }
   }
 
+  /**
+   * Watermark: emoji pastiga kichik yozuv (masalan, "@emojieee_bot") — bepul foydalanuvchilar uchun.
+   * Oq harflar, to'q chegara — har qanday fonda o'qiladi. Eng ustki qatlam sifatida qo'shiladi.
+   */
+  function addWatermark(animation, text, thickness = MAX_THICKNESS) {
+    const mark = String(text || '').trim();
+    if (!mark) return animation;
+    const w = animation.w || 512, h = animation.h || 512;
+    const paths = buildTextPaths(mark, { width: w * 0.5, height: h * 0.055, centerX: w / 2, centerY: h * 0.94 }, thickness);
+    const ind = Math.max(0, ...animation.layers.map((layer) => layer.ind || 0)) + 1;
+    const prop = (k) => ({ a: 0, k });
+    animation.layers.unshift({
+      ddd: 0, ind, ty: 4, nm: 'watermark', sr: 1, ao: 0, bm: 0, st: 0,
+      ip: animation.ip || 0, op: animation.op,
+      ks: { o: prop(85), r: prop(0), p: prop([0, 0, 0]), a: prop([0, 0, 0]), s: prop([100, 100, 100]) },
+      shapes: [{
+        ty: 'gr', nm: 'watermark', it: [
+          ...paths,
+          { ty: 'fl', c: prop([1, 1, 1, 1]), o: prop(100), r: 1, nm: 'f' },
+          { ty: 'st', c: prop([0.05, 0.05, 0.1, 1]), o: prop(100), w: prop(h * 0.008), lc: 2, lj: 2, nm: 's' },
+          { ty: 'tr', p: prop([0, 0]), a: prop([0, 0]), s: prop([100, 100]), r: prop(0), o: prop(100), sk: prop(0), sa: prop(0), nm: 't' }
+        ]
+      }]
+    });
+    return animation;
+  }
+
   /** { base, highlight, light } — har biri [r, g, b, a], 0..1 oralig'ida. */
   function validPalette(palette) {
     return Boolean(palette) && typeof palette === 'object' &&
@@ -364,6 +396,6 @@
   return {
     TEMPLATES, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
     useGlyphs, getTemplate, textLengthLimit, normalizeText, validText, validLetter, validName, validCardNumber, validPalette,
-    applyPalette, replaceText
+    applyPalette, replaceText, addWatermark
   };
 });

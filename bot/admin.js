@@ -64,7 +64,7 @@ function panelKeyboard() {
 
 // --- Premium ---
 async function premiumView(store, premium) {
-  const [s, count, pay] = await Promise.all([premium.settings(), store.countPremium(), store.paymentStats()]);
+  const [s, count, pay, ref] = await Promise.all([premium.settings(), store.countPremium(), store.paymentStats(), store.referralStats()]);
   const bot = premium.userbotStatus();
   const userbotLine = bot.connected
     ? `🟢 ulangan — ${escapeHtml(bot.account)} → @${escapeHtml(bot.cardBot)}`
@@ -79,6 +79,8 @@ async function premiumView(store, premium) {
     `👥 Premium foydalanuvchilar: <b>${count}</b>\n` +
     `💵 Bugun: <b>${pay.today.count}</b> ta · ${formatSum(pay.today.total)} so‘m\n` +
     `💵 Jami: <b>${pay.all.count}</b> ta · ${formatSum(pay.all.total)} so‘m\n\n` +
+    `💧 Watermark (bepul emojilarda bot nomi): ${s.watermark ? '🟢 yoqilgan' : '🔴 o‘chiq'}\n` +
+    `🎁 Referal: ${s.refEnabled ? `🟢 ${s.refNeed} ta do‘st → ${s.refDays} kun` : '🔴 o‘chiq'} · kelgan: <b>${ref.joined}</b>, hisoblangan: <b>${ref.credited}</b>\n\n` +
     '<i>Foydalanuvchi noyob summa (narx + 1…99 so‘m) o‘tkazadi — @CardXabarBot xabari kelishi bilan premium avtomatik yoqiladi.</i>';
   const reply_markup = InlineKeyboard.from([
     [{ text: s.enabled ? '⏸ Sotuvni to‘xtatish' : '▶️ Sotuvni yoqish', callback_data: 'adm:prem:toggle', style: s.enabled ? 'danger' : 'success' }],
@@ -89,6 +91,14 @@ async function premiumView(store, premium) {
     [
       { text: '💳 Karta', callback_data: 'adm:prem:set:card', style: 'primary' },
       { text: '👤 Karta egasi', callback_data: 'adm:prem:set:holder', style: 'primary' }
+    ],
+    [
+      { text: s.watermark ? '💧 Watermark: o‘chirish' : '💧 Watermark: yoqish', callback_data: 'adm:prem:flag:watermark' },
+      { text: s.refEnabled ? '🎁 Referal: o‘chirish' : '🎁 Referal: yoqish', callback_data: 'adm:prem:flag:refEnabled' }
+    ],
+    [
+      { text: '🎁 Necha do‘st', callback_data: 'adm:prem:set:refNeed', style: 'primary' },
+      { text: '🎁 Necha kun', callback_data: 'adm:prem:set:refDays', style: 'primary' }
     ],
     [
       { text: '🧾 Oxirgi to‘lovlar', callback_data: 'adm:prem:list' },
@@ -105,7 +115,9 @@ const PREMIUM_PROMPTS = {
   price: '💰 <b>Narx</b> (so‘mda) yuboring. Masalan: <code>15000</code>',
   days: '📅 <b>Muddat</b> (kunda) yuboring. Masalan: <code>30</code>',
   card: '💳 <b>Karta raqami</b>ni yuboring (16 raqam). Bu kartaga @CardXabarBot ulangan bo‘lishi kerak.',
-  holder: '👤 <b>Karta egasining ismi</b>ni yuboring (foydalanuvchiga ko‘rsatiladi). O‘chirish uchun <code>-</code>'
+  holder: '👤 <b>Karta egasining ismi</b>ni yuboring (foydalanuvchiga ko‘rsatiladi). O‘chirish uchun <code>-</code>',
+  refNeed: '🎁 Necha <b>do‘st</b> taklif qilsa premium beriladi? Masalan: <code>3</code>',
+  refDays: '🎁 Taklif uchun necha <b>kun</b> premium beriladi? Masalan: <code>7</code>'
 };
 function parsePremiumInput(field, raw) {
   const text = raw.trim();
@@ -116,6 +128,10 @@ function parsePremiumInput(field, raw) {
   if (field === 'days') {
     const n = Number(text);
     return Number.isInteger(n) && n >= 1 && n <= 3650 ? { value: n } : { error: 'Muddat 1 dan 3650 kungacha butun son bo‘lsin.' };
+  }
+  if (field === 'refNeed' || field === 'refDays') {
+    const n = Number(text);
+    return Number.isInteger(n) && n >= 1 && n <= 365 ? { value: n } : { error: '1 dan 365 gacha butun son yuboring.' };
   }
   if (field === 'card') {
     const digits = text.replace(/\D/g, '');
@@ -467,7 +483,13 @@ function createAdmin({ store, session, subscription, premium }) {
     await ctx.answerCallbackQuery({ text: note, show_alert: next.enabled && !premium.onSale(next) });
     await showPremium(ctx);
   });
-  only.callbackQuery(/^adm:prem:set:(price|days|card|holder)$/, async (ctx) => {
+  only.callbackQuery(/^adm:prem:flag:(watermark|refEnabled)$/, async (ctx) => {
+    const key = ctx.match[1];
+    const s = await premium.saveSettings({ [key]: !(await premium.settings())[key] });
+    await ctx.answerCallbackQuery({ text: s[key] ? 'Yoqildi' : 'O‘chirildi' });
+    await showPremium(ctx);
+  });
+  only.callbackQuery(/^adm:prem:set:(price|days|card|holder|refNeed|refDays)$/, async (ctx) => {
     await ctx.answerCallbackQuery();
     const field = ctx.match[1];
     session(ctx.chat.id).admin = { mode: 'premset', field };

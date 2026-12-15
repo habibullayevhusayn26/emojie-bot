@@ -25,6 +25,9 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 - `premium.js` — premium obuna: to'lov hisoblari, TGS fayllar, eslatmalar.
 - `userbot.js` / `userbot-login.js` — admin akkaunti orqali @CardXabarBot xabarlarini o'qish / sessiya olish.
 - `card-parser.js` — karta bildirishnomasidan summa va kirim/chiqimni ajratish.
+- `referral.js` — referal (do'stlarni taklif qilish → bepul Premium).
+- `inline.js` — inline rejim (`@bot matn` istalgan chatda).
+- `photo-emoji.js` — rasmdan emoji (100×100 WEBP, `sharp`).
 
 ## Admin panel
 
@@ -90,6 +93,28 @@ hech narsa yubormaydi.
 (Пополнение, To'ldirish, ➕ …) va birinchi "summa + UZS/so'm" ni qidiradi. Karta raqami kiritilgan bo'lsa, xabardagi `*1234`
 shu kartaga mos kelishi kerak. **Ishga tushirishdan oldin** `/admin` → 💎 Premium → **🧪 Xabarni tekshirish** ga haqiqiy
 to'lov xabarini forward qilib, summa va "🟢 Kirim" to'g'ri aniqlanishini tekshiring.
+
+## Qo'shimcha funksiyalar
+
+| Funksiya | Kim uchun | Qanday |
+|---|---|---|
+| 🎁 Referal | hamma | `/referal` — shaxsiy havola. Do'st **yangi** bo'lsa va **birinchi emojisini** yaratsa, hisoblanadi. Har *N* ta do'st → *K* kun Premium (admin panel → 💎 Premium → 👥). |
+| 💧 Suv belgisi | bepul foydalanuvchilar | Emoji pastida bot nomi chiqadi. Premium/adminlarda yo'q. Admin panelda o'chirib qo'yish mumkin. Studio'da ham oldindan ko'rinadi. |
+| ⚡ Inline | hamma | Istalgan chatda `@bot_username Salom` — 6 ta tayyor emoji (stiker). |
+| 🎨 Shablonlar | hamma | 15 ta: yangi Yashil, Oltin, Pushti, Moviy belgilar (12–15). |
+| 📸 Rasmdan emoji | Premium | Rasm yuboring → doira / yumaloq / kvadrat (yoki fonsiz) emoji. |
+| 🎁 Hammasi | Premium | `/hammasi` — bitta matndan barcha shablonlarda emoji (~14 ta). |
+
+### Inline rejimni yoqish
+
+1. @BotFather → `/setinline` → botni tanlang → placeholder yozing (masalan: `Matn yozing...`).
+2. Inline stikerlar avval "ombor" chatga yuklanadi va darhol o'chiriladi. Standart — birinchi admin (`ADMIN_IDS`)ning
+   bot bilan chati. Xohlasangiz, alohida kanal/guruh oching, botni admin qiling va `INLINE_STORAGE_CHAT_ID` ga ID sini yozing.
+
+### Fonsiz rasm (ixtiyoriy)
+
+"🪄 Fonsiz" shakli uchun https://www.remove.bg API kaliti kerak (`REMOVE_BG_API_KEY`). Pullik servis va rasm
+uchinchi tomonga yuboriladi — kalit bo'lmasa, bu tugma ko'rinmaydi.
 
 ## MongoDB
 

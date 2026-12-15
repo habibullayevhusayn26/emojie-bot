@@ -10,6 +10,7 @@
 //   payments — { _id, userId, amount, price, days, status: pending|paid|cancelled, createdAt, expiresAt, paidAt, txId, by, message }
 //              (premium to'lovlari; txId — @CardXabarBot xabari: bitta xabar faqat bitta to'lovni yopadi)
 // users.premiumUntil — premium tugash vaqti; users.premiumNotice — oxirgi eslatma (qayta yuborilmasligi uchun).
+// users.referredBy — kim taklif qilgan; refCredited — taklif hisoblanganmi (birinchi emojidan keyin); refCount — taklif qilganlari.
 const { MongoClient } = require('mongodb');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -139,6 +140,20 @@ function mongoStore(uri, dbName) {
       return { limit, used: clusterUsed ?? botUsed, botUsed, dataSize: st.dataSize, objects: st.objects, databases, botDb: dbName };
     },
 
+    // --- Referal ---
+    /** Taklif qilgan odamni bir marta yozadi (oldin yozilgan bo'lsa — o'zgarmaydi). */
+    async setReferrer(id, refId) {
+      const res = await users.updateOne({ _id: id, referredBy: { $exists: false } }, { $set: { referredBy: refId } });
+      return res.modifiedCount === 1;
+    },
+    /** Atomik: taklif hali hisoblanmagan bo'lsa — hisoblangan deb belgilaydi va foydalanuvchini qaytaradi. */
+    creditReferral: (id) => users.findOneAndUpdate({ _id: id, referredBy: { $type: 'number' }, refCredited: { $ne: true } }, { $set: { refCredited: true } }),
+    incRefCount: (id) => users.findOneAndUpdate({ _id: id }, { $inc: { refCount: 1 } }, { returnDocument: 'after' }),
+    async referralStats() {
+      const [joined, credited] = await Promise.all([users.countDocuments({ referredBy: { $type: 'number' } }), users.countDocuments({ refCredited: true })]);
+      return { joined, credited };
+    },
+
     // --- Premium ---
     /** Premiumni `days` kunga uzaytiradi (tugagan bo'lsa — hozirdan boshlab). */
     addPremium(id, days) {
@@ -234,6 +249,15 @@ function memoryStore() {
     async setSetting(key, value) { settings.set(key, value); },
     async deleteSetting(key) { settings.delete(key); },
     async storageInfo() { return null; },
+
+    async setReferrer(id, refId) { const u = users.get(id); if (!u || u.referredBy !== undefined) return false; u.referredBy = refId; return true; },
+    async creditReferral(id) {
+      const u = users.get(id);
+      if (!u || typeof u.referredBy !== 'number' || u.refCredited) return null;
+      u.refCredited = true; return u;
+    },
+    async incRefCount(id) { const u = users.get(id); if (!u) return null; u.refCount = (u.refCount || 0) + 1; return u; },
+    async referralStats() { const all = [...users.values()]; return { joined: all.filter((u) => typeof u.referredBy === 'number').length, credited: all.filter((u) => u.refCredited).length }; },
 
     async addPremium(id, days) {
       const u = users.get(id); if (!u) return null;

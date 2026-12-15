@@ -37,7 +37,12 @@ const TEMPLATE_BUTTONS = {
   'watch-name-template': { style: 'success', icon: { emoji: '⌚', id: '5238114523331734676' } },
   'emoji-card':          { style: 'primary', icon: { emoji: '🅰️', id: '5237877754669609037' } },
   'bank-card':           { style: 'success', icon: { emoji: '💳', id: '5235817922714182728' } },
-  'wrapped-text':        { style: 'danger',  icon: { emoji: '📝', id: '5238134194281950010' } }
+  'wrapped-text':        { style: 'danger',  icon: { emoji: '📝', id: '5238134194281950010' } },
+  // 12–15: yangi rangli belgilar (premium emoji id — botga premium emoji yuborib oling va shu yerga qo'ying)
+  'green-label':         { style: 'success', icon: { emoji: '💚', id: '' } },
+  'gold-label':          { style: null,      icon: { emoji: '💛', id: '' } },
+  'pink-label':          { style: 'danger',  icon: { emoji: '🩷', id: '' } },
+  'cyan-label':          { style: 'primary', icon: { emoji: '🩵', id: '' } }
 };
 
 // Stiker tagidagi tugmalar.

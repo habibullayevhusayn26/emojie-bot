@@ -7,6 +7,9 @@ const { createStore } = require('./db');
 const { createAdmin, isAdmin, notifyNewUser, announceEmoji, ADMIN_IDS } = require('./admin');
 const { createPremium } = require('./premium');
 const { createStudioApi } = require('./studio-api');
+const { createReferral } = require('./referral');
+const { createInline } = require('./inline');
+const photoEmoji = require('./photo-emoji');
 const { createSubscription } = require('./subscription');
 const { createServer } = require('./webapp');
 const { e, escapeHtml } = ui;
@@ -74,16 +77,35 @@ bot.use(async (ctx, next) => {
   return next();
 });
 
+// Premium (sozlamalar, to'lov) va referal. /start ref_… majburiy obunadan OLDIN yozib olinadi —
+// aks holda obuna bo'lmagan yangi foydalanuvchining taklif havolasi yo'qolardi.
+const premium = createPremium({ store, isAdmin, adminIds: [...ADMIN_IDS], token, api: bot.api });
+const referral = createReferral({ store, premium });
+bot.use(referral.capture);
+
 // 3) Majburiy obuna (adminlar tekshirilmaydi). Obuna tasdiqlangach — shablonlar menyusi.
 const subscription = createSubscription({ store, isAdmin, onPassed: (ctx) => showTemplates(ctx) });
 bot.use(subscription.middleware);
 
 // 4) Admin panel (/admin, /id, /ban, /unban, majburiy obuna kanallari, premium sozlamalari).
-const premium = createPremium({ store, isAdmin, adminIds: [...ADMIN_IDS], token, api: bot.api });
 bot.use(createAdmin({ store, session, subscription, premium }));
 
 // 5) Premium: /premium, to'lov, "📥 TGS fayl" tugmasi, custom emoji / stiker yuborilsa — fayli.
 bot.use(premium.composer);
+
+// 6) Referal (/referal) va inline rejim (istalgan chatda "@bot Salom").
+bot.use(referral.composer);
+bot.use(createInline({
+  core, store, isAdmin, watermarkFor,
+  storageChat: () => Number(process.env.INLINE_STORAGE_CHAT_ID) || [...ADMIN_IDS][0] || null
+}).composer);
+
+/** Watermark matni (bot nomi) — bepul foydalanuvchilar uchun; premium, admin yoki o'chirilgan bo'lsa — null. */
+async function watermarkFor(userId) {
+  const s = await premium.settings();
+  if (!s.watermark || await premium.isPremium(userId)) return null;
+  return bot.botInfo?.username || null;
+}
 
 /**
  * Barcha xabarlar HTML rejimida (premium emoji uchun kerak).
@@ -127,6 +149,11 @@ function templatesKeyboard() {
     rows.at(-1).push(ui.button(`${index + 1}`, `tpl:${template.id}`, look));
   });
   // Mini App: ko'proq sozlama (rang, qalinlik, jonli ko'rinish) bilan yaratish.
+  // Premium: bitta matndan barcha shablonlar va rasmdan emoji.
+  rows.push([
+    { text: '🎁 Hammasi bitta matndan', callback_data: 'bulk', style: 'primary' },
+    { text: '📸 Rasmdan emoji', callback_data: 'photo:help', style: 'primary' }
+  ]);
   if (WEBAPP_URL) rows.push([{ text: '🎨 Studio’da ochish', web_app: { url: WEBAPP_URL }, style: 'success' }]);
   return InlineKeyboard.from(rows);
 }
@@ -217,10 +244,11 @@ async function createSticker(ctx, s, input) {
   let pack;
   try {
     await ctx.replyWithChatAction('choose_sticker').catch(() => {});
+    const watermark = await watermarkFor(ctx.from.id).catch(() => null);
     let data;
     try {
-      // Qalinlik har doim eng qalin — 1.2.
-      data = core.generateSticker({ ...input, thickness: core.MAX_THICKNESS });
+      // Qalinlik har doim eng qalin — 1.2. Bepul foydalanuvchilarda — watermark.
+      data = core.generateSticker({ ...input, thickness: core.MAX_THICKNESS, watermark });
     } catch (error) {
       return fail(warn(escapeHtml(error.message)));
     }
@@ -246,15 +274,16 @@ function shareToChannel(input, pack) {
   announceEmoji(bot.api, store, { pack, input, botUsername: bot.botInfo.username })
     .catch((error) => console.error('Emoji kanalga yuborib bo‘lmadi:', error.description || error.message));
 }
-/** Statistika uchun bazaga yozish (karta raqami saqlanmaydi). */
-function logEmoji(userId, input, pack) {
-  return store.logEmoji({
+/** Statistika uchun bazaga yozish (karta raqami saqlanmaydi). Birinchi emoji bo'lsa — referal hisoblanadi. */
+async function logEmoji(userId, input, pack) {
+  await store.logEmoji({
     userId,
     templateId: input.templateId,
     text: input.text ?? [input.firstName, input.lastName].filter(Boolean).join(' '),
     packName: pack.name,
     customEmojiId: pack.customEmojiId || null
   }).catch((error) => console.error('Emojini bazaga yozib bo‘lmadi:', error.message));
+  referral.onEmoji(bot.api, userId).catch((error) => console.error('Referal xatosi:', error.message));
 }
 /** Natija xabari: yangi emoji, paket nomi, soni va tugmalar. */
 async function deliverResult(ctx, s, pack) {
@@ -278,9 +307,10 @@ async function deliverResult(ctx, s, pack) {
 async function getProfileFromApp(user, body) {
   const dbUser = await store.touchUser(user).catch(() => null);
   if (dbUser?.banned && !isAdmin(user.id)) return { status: 403, body: { ok: false, error: 'Siz botdan foydalanishdan bloklangansiz.' } };
-  const [pack, missing] = await Promise.all([
+  const [pack, missing, watermark] = await Promise.all([
     emojiPack.findPack(bot.api, { userId: user.id, botUsername: bot.botInfo.username }).catch(() => null),
-    subscription.listMissing(bot.api, user.id, Boolean(body?.recheck))
+    subscription.listMissing(bot.api, user.id, Boolean(body?.recheck)),
+    watermarkFor(user.id).catch(() => null)
   ]);
   return {
     status: 200,
@@ -289,7 +319,8 @@ async function getProfileFromApp(user, body) {
       name: user.first_name || '',
       bot: bot.botInfo.username,
       pack: pack ? { link: pack.link, title: pack.title, count: pack.count, max: emojiPack.MAX_PER_PACK } : null,
-      subscribe: missing
+      subscribe: missing,
+      watermark // Studio ko'rinishida ham shu yozuv chiziladi (natija bilan bir xil bo'lsin)
     }
   };
 }
@@ -343,7 +374,7 @@ async function createEmojiFromApp(user, body) {
   let pack;
   busyUsers.add(user.id);
   try {
-    const tgs = core.generateSticker(input);
+    const tgs = core.generateSticker({ ...input, watermark: await watermarkFor(user.id).catch(() => null) });
     pack = await emojiPack.addEmoji(bot.api, { from: user, botUsername: bot.botInfo.username, tgs });
   } catch (err) {
     console.error('Mini App emoji xatosi:', err instanceof GrammyError ? err.description : err.message);
@@ -378,6 +409,74 @@ function studioApi() {
   });
 }
 
+// ---------------------------------------------------------------- Bitta matndan hammasi (Premium)
+/** Matn mos keladigan barcha shablonlar uchun kirishlar (bank karta — alohida ma'lumot kerak, o'tkazib yuboriladi). */
+function bulkInputs(raw) {
+  const inputs = [];
+  for (const template of core.TEMPLATES) {
+    if (template.bankCardTarget) continue;
+    const text = core.normalizeText(template, template.wrappedTextTarget ? raw : raw.trim());
+    if (!text.trim() || !core.validText(template, text)) continue;
+    const input = { templateId: template.id, text };
+    if (template.vectorTextTarget) {
+      const letter = [...text.replace(/[^A-Za-zЁёА-Яа-я]/g, '')][0]?.toUpperCase();
+      if (!letter || !core.validLetter(letter)) continue;
+      input.letter = letter;
+    }
+    inputs.push(input);
+  }
+  return inputs;
+}
+async function askBulk(ctx) {
+  const s = session(ctx.chat.id);
+  if (!(await premium.isPremium(ctx.from.id))) {
+    return ctx.reply('🎁 <b>Bitta matndan hammasi</b> — Premium funksiya.\nBir matn yozasiz — u barcha shablonlarda emoji bo‘lib, to‘plamingizga qo‘shiladi.',
+      { parse_mode: 'HTML', reply_markup: premium.offerKeyboard() });
+  }
+  await startNewAction(ctx, s);
+  s.templateId = null;
+  s.step = 'bulk';
+  return ask(ctx, `🎁 <b>Bitta matndan hammasi</b>\n\nMatnni yuboring (<b>${core.MAX_LENGTH}</b> belgigacha) — u barcha shablonlarda emoji bo‘lib, to‘plamingizga qo‘shiladi.`);
+}
+async function runBulk(ctx, s, raw) {
+  const userId = ctx.from.id;
+  if (!(await premium.isPremium(userId))) { s.step = null; return askBulk(ctx); }
+  const inputs = bulkInputs(raw);
+  if (!inputs.length) return say(ctx, warn(`Matn hech bir shablonga mos kelmadi: lotin/rus harflari va raqamlar, ${core.MAX_LENGTH} belgigacha. Qayta yuboring.`));
+  if (busyUsers.has(userId)) return say(ctx, `${e('wait')} Oldingi emoji hali yaratilmoqda — biroz kuting.`);
+  busyUsers.add(userId);
+  s.step = null;
+  await clearFlow(ctx, s);
+  const progress = await say(ctx, `${e('wait')} <i>Yaratilmoqda... 0/${inputs.length}</i>`).catch(() => null);
+  let pack = null, done = 0;
+  try {
+    for (const input of inputs) {
+      try {
+        const tgs = core.generateSticker({ ...input, thickness: core.MAX_THICKNESS });
+        pack = await emojiPack.addEmoji(ctx.api, { from: ctx.from, botUsername: ctx.me.username, tgs });
+        done++;
+        await logEmoji(userId, input, pack);
+      } catch (error) {
+        console.error(`Hammasi: ${input.templateId} —`, error instanceof GrammyError ? error.description : error.message);
+      }
+      if (progress) {
+        await ctx.api.editMessageText(ctx.chat.id, progress.message_id, `${e('wait')} <i>Yaratilmoqda... ${done}/${inputs.length}</i>`, { parse_mode: 'HTML' }).catch(() => {});
+      }
+    }
+  } finally {
+    busyUsers.delete(userId);
+    if (progress) {
+      s.flow = s.flow.filter((id) => id !== progress.message_id);
+      await ctx.api.deleteMessage(ctx.chat.id, progress.message_id).catch(() => {});
+    }
+  }
+  if (!pack) return say(ctx, warn('Emojilarni yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.'));
+  await say(ctx, `🎁 <b>${done} ta emoji</b> to‘plamingizga qo‘shildi!`, { keep: true });
+  await deliverResult(ctx, s, pack);
+}
+bot.command('hammasi', askBulk);
+bot.callbackQuery('bulk', async (ctx) => { await ctx.answerCallbackQuery(); await askBulk(ctx); });
+
 bot.command(['start', 'shablonlar'], async (ctx) => {
   await showTemplates(ctx, `${e('wave')} <b>Salom!</b> Men matnli animatsion emojilar yasayman ${e('star')}\nHar bir emoji sizning shaxsiy emoji paketingizga qo‘shiladi.\n\n${e('palette')} Shablonni tanlang:`);
 });
@@ -396,7 +495,11 @@ bot.command('help', (ctx) => say(ctx,
   '1. /shablonlar — shablonni tanlang\n' +
   '2. Matnni yuboring\n' +
   '3. Emoji shaxsiy emoji paketingizga qo‘shiladi (/paket — paket havolasi).\n\n' +
-  '💎 <b>Premium</b> (/premium): har bir emojining <b>.tgs</b> faylini olish; istalgan custom emoji yoki stikerni yuborsangiz — faylini qaytaraman.\n\n' +
+  '💎 <b>Premium</b> (/premium): har bir emojining <b>.tgs</b> faylini olish; istalgan custom emoji yoki stikerni yuborsangiz — faylini qaytaraman; suv belgisisiz emojilar.\n' +
+  '🎁 /hammasi — bitta matndan hamma shablonlarda emoji (Premium).\n' +
+  '📸 Rasm yuboring — rasmdan emoji (Premium).\n' +
+  '👥 /referal — do‘stlarni taklif qiling va Premium’ni bepul oling.\n' +
+  '⚡ Istalgan chatda <code>@' + (bot.botInfo?.username || 'bot') + ' matn</code> yozing — emoji tayyor.\n\n' +
   '<b>Ruxsat etilgan belgilar:</b> lotin va rus harflari, raqamlar va <code>! ? . , : + \' " ; &amp; ^ % $ # @ ( ) * _ -</code>',
   { keep: true }
 ));
@@ -451,6 +554,7 @@ bot.on('message:text', async (ctx) => {
   const s = session(ctx.chat.id);
   const raw = ctx.message.text;
   if (raw.startsWith('/')) return say(ctx, 'Noma’lum buyruq. /help ni bosing.');
+  if (s.step === 'bulk') return runBulk(ctx, s, raw);
   if (!s.templateId) {
     return showTemplates(ctx, `${e('palette')} Avval shablonni tanlang:`);
   }
@@ -501,6 +605,62 @@ bot.on('message:text', async (ctx) => {
   }
 });
 
+// ---------------------------------------------------------------- Rasmdan emoji (Premium)
+bot.on(['message:photo', 'message:document'], async (ctx, next) => {
+  if (ctx.chat.type !== 'private') return next();
+  const doc = ctx.message.document;
+  if (doc && !/^image\/(jpeg|png|webp)$/.test(doc.mime_type || '')) return next();
+  if (!(await premium.isPremium(ctx.from.id))) {
+    return ctx.reply('📸 <b>Rasmdan emoji</b> — Premium funksiya.\nRasmingiz doira yoki kvadrat shaklidagi emojiga aylanadi va to‘plamingizga qo‘shiladi.',
+      { parse_mode: 'HTML', reply_markup: premium.offerKeyboard() });
+  }
+  const s = session(ctx.chat.id);
+  await startNewAction(ctx, s);
+  s.photo = doc ? doc.file_id : ctx.message.photo.at(-1).file_id;
+  return say(ctx, '📸 Emoji <b>shaklini</b> tanlang:', { reply_markup: { inline_keyboard: photoEmoji.shapeButtons() } });
+});
+bot.callbackQuery('photo:help', async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const premiumUser = await premium.isPremium(ctx.from.id);
+  return say(ctx, '📸 <b>Rasmdan emoji</b>\n\nMenga rasm yuboring (yuz yoki narsa markazda bo‘lsin) — uni doira, yumaloq yoki kvadrat emojiga aylantirib, to‘plamingizga qo‘shaman.' +
+    (premiumUser ? '' : '\n\n💎 <i>Bu — Premium funksiya.</i>'), premiumUser ? {} : { reply_markup: premium.offerKeyboard() });
+});
+bot.callbackQuery(/^photo:(circle|round|square|cutout|cancel)$/, async (ctx) => {
+  const shape = ctx.match[1];
+  const s = session(ctx.chat.id);
+  if (shape === 'cancel') { await ctx.answerCallbackQuery({ text: 'Bekor qilindi' }); s.photo = null; return clearFlow(ctx, s); }
+  if (!s.photo) return ctx.answerCallbackQuery({ text: 'Rasm topilmadi — qaytadan yuboring.' });
+  if (!(await premium.isPremium(ctx.from.id))) return ctx.answerCallbackQuery({ text: '💎 Premium kerak', show_alert: true });
+  if (shape === 'cutout' && !photoEmoji.removeBgKey()) return ctx.answerCallbackQuery({ text: 'Bu shakl hozir mavjud emas.' });
+  if (busyUsers.has(ctx.from.id)) return ctx.answerCallbackQuery({ text: 'Oldingi emoji hali yaratilmoqda — kuting.' });
+  await ctx.answerCallbackQuery({ text: '⏳ Yaratilmoqda...' });
+  const fileId = s.photo;
+  s.photo = null;
+  await clearFlow(ctx, s);
+  busyUsers.add(ctx.from.id);
+  const progress = await say(ctx, `${e('wait')} <i>Rasm emojiga aylantirilmoqda...</i>`).catch(() => null);
+  let pack;
+  try {
+    const source = await photoEmoji.downloadFile(ctx.api, token, fileId);
+    const webp = await photoEmoji.makePhotoEmoji(source, shape);
+    pack = await emojiPack.addEmoji(ctx.api, { from: ctx.from, botUsername: ctx.me.username, tgs: webp, format: 'static', emoji: '🖼' });
+  } catch (error) {
+    console.error('Rasmdan emoji xatosi:', error instanceof GrammyError ? error.description : error.message);
+    const text = warn(escapeHtml(error instanceof GrammyError ? 'Emojini to‘plamga qo‘shib bo‘lmadi. Keyinroq urinib ko‘ring.' : error.message));
+    if (progress) await ctx.api.editMessageText(ctx.chat.id, progress.message_id, text, { parse_mode: 'HTML' }).catch(() => {});
+    return;
+  } finally {
+    busyUsers.delete(ctx.from.id);
+  }
+  if (progress) {
+    s.flow = s.flow.filter((id) => id !== progress.message_id);
+    await ctx.api.deleteMessage(ctx.chat.id, progress.message_id).catch(() => {});
+  }
+  // Foydalanuvchi rasmi emoji kanalga yuborilmaydi (shaxsiy).
+  await logEmoji(ctx.from.id, { templateId: 'photo', text: '' }, pack);
+  await deliverResult(ctx, s, pack);
+});
+
 bot.on('message', (ctx) => say(ctx, `${e('write')} Menga matn yuboring yoki /shablonlar ni bosing.`));
 
 bot.catch((err) => {
@@ -512,6 +672,8 @@ bot.api.setMyCommands([
   { command: 'shablonlar', description: 'Shablonni tanlash' },
   { command: 'paket', description: 'Mening emoji paketim' },
   { command: 'premium', description: 'Premium — TGS fayllar' },
+  { command: 'hammasi', description: 'Bitta matndan butun paket' },
+  { command: 'referal', description: 'Do‘stlar — bepul Premium' },
   { command: 'help', description: 'Yordam' }
 ]).catch(() => {});
 
@@ -522,6 +684,7 @@ bot.api.setMyDescription(
   '1. Shablonni tanlang\n' +
   '2. Matningizni yuboring\n' +
   '3. Tayyor emoji shaxsiy emoji paketingizga qo‘shiladi\n\n' +
+  '📸 Rasmdan emoji, 🎁 bitta matndan butun paket, 💎 TGS fayllar — Premium’da.\n' +
   '🎨 Studio’da rang va qalinlikni o‘zingiz sozlashingiz mumkin.'
 ).catch((error) => console.error('Bot tavsifini o‘rnatib bo‘lmadi:', error.description || error.message));
 bot.api.setMyShortDescription('✨ Matnli animatsion emojilar yasayman — matn yuboring, emoji paketingizga qo‘shaman.')

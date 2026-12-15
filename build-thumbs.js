@@ -9,9 +9,9 @@ const zlib = require('zlib');
 const { execFileSync } = require('child_process');
 const core = require('./bot/core');
 
-const SIZE = 144;      // px (64–72 px ko'rinishi uchun 2x)
+const SIZE = Number(process.env.THUMB_SIZE) || 144;      // px (64–72 px ko'rinishi uchun 2x)
 const QUALITY = 0.82;
-const OUT = path.join(__dirname, 'thumbs');
+const OUT = process.env.THUMB_OUT || path.join(__dirname, 'thumbs');
 
 function findChrome() {
   const candidates = [
@@ -30,7 +30,8 @@ function findChrome() {
 const FRAMES = {
   'husayn-original': 170, 'purple-label': 170, 'red-label': 170, 'blue-label': 170, 'black-label': 170,
   'username-template': 170, 'username-template-2': 170, 'watch-name-template': 100,
-  'emoji-card': 170, 'bank-card': 140, 'wrapped-text': 140
+  'emoji-card': 170, 'bank-card': 140, 'wrapped-text': 140,
+  'green-label': 170, 'gold-label': 170, 'pink-label': 170, 'cyan-label': 170
 };
 // Sinov: node build-thumbs.js --try=0,40,80,120,160  → thumbs/_try/<id>-<kadr>.webp (tanlash uchun)
 const tryFrames = (process.argv.find((a) => a.startsWith('--try=')) || '').slice(6).split(',').filter(Boolean).map(Number);

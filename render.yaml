@@ -22,3 +22,7 @@ services:
         sync: false
       - key: USERBOT_SESSION
         sync: false
+      - key: INLINE_STORAGE_CHAT_ID
+        sync: false
+      - key: REMOVE_BG_API_KEY
+        sync: false

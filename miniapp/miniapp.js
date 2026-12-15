@@ -10,7 +10,7 @@
   const BRAND = '#7C5CFF';
 
   // ---------------------------------------------------------------- Ma'lumotlar
-  // Raqamlar (1–11) — botdagi tugmalar va rasmdagi raqamlar bilan bir xil (engine.TEMPLATES tartibi).
+  // Raqamlar (1–15) — botdagi tugmalar va rasmdagi raqamlar bilan bir xil (engine.TEMPLATES tartibi).
   const META = {
     'husayn-original':     { title: 'Muz', sub: 'Muzli belgi', cat: 'label', glow: '#38bdf8' },
     'purple-label':        { title: 'Binafsha', sub: 'Neon belgi', cat: 'label', glow: '#a855f7' },
@@ -22,7 +22,11 @@
     'watch-name-template': { title: 'Soat', sub: 'Ism yozuvi', cat: 'name', glow: '#cbd5e1' },
     'emoji-card':          { title: 'Emoji karta', sub: 'Harf + matn', cat: 'card', glow: '#e2e8f0' },
     'bank-card':           { title: 'Bank karta', sub: 'Ism + raqam', cat: 'card', glow: '#cbd5e1' },
-    'wrapped-text':        { title: 'Ko‘p qatorli', sub: '2 qatorgacha', cat: 'text', glow: '#facc15' }
+    'wrapped-text':        { title: 'Ko‘p qatorli', sub: '2 qatorgacha', cat: 'text', glow: '#facc15' },
+    'green-label':         { title: 'Yashil', sub: 'Yangi belgi', cat: 'label', glow: '#22c55e' },
+    'gold-label':          { title: 'Oltin', sub: 'Yangi belgi', cat: 'label', glow: '#f59e0b' },
+    'pink-label':          { title: 'Pushti', sub: 'Yangi belgi', cat: 'label', glow: '#ec4899' },
+    'cyan-label':          { title: 'Moviy', sub: 'Yangi belgi', cat: 'label', glow: '#06b6d4' }
   };
   const CATS = [['all', '✨ Hammasi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn']];
   const c = (r, g, b) => [r, g, b, 1];
@@ -37,7 +41,8 @@
     { id: 'pink', name: 'Pushti', base: c(0.85, 0.15, 0.5), highlight: c(1, 0.72, 0.86), light: c(0.98, 0.55, 0.75) },
     { id: 'cyan', name: 'Moviy', base: c(0.02, 0.52, 0.68), highlight: c(0.55, 0.95, 1), light: c(0.35, 0.85, 0.95) }
   ];
-  const PALETTE_OF_TEMPLATE = { 'purple-label': 'purple', 'red-label': 'red', 'blue-label': 'blue', 'black-label': 'black' };
+  const PALETTE_OF_TEMPLATE = { 'purple-label': 'purple', 'red-label': 'red', 'blue-label': 'blue', 'black-label': 'black',
+    'green-label': 'green', 'gold-label': 'gold', 'pink-label': 'pink', 'cyan-label': 'cyan' };
   const SUGGEST = ['Salom', 'Love', 'Boss', 'Wow', 'OK!', 'Hey', 'Top', '2026', 'GG'];
 
   const state = {
@@ -409,6 +414,8 @@
         text: t.wrappedTextTarget ? E.normalizeText(t, v.text) : v.text.trim(),
         letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, thickness: state.thickness
       });
+      // Bepul foydalanuvchi: emojida bot nomi (suv belgisi) bo'ladi — oldindan ko'rsatamiz.
+      if (state.profile?.watermark && E.addWatermark) E.addWatermark(animation, state.profile.watermark);
     } catch (error) {
       setMsg(error.message, true);
       return;

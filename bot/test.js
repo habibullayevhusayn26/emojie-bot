@@ -97,7 +97,60 @@ async function premiumFlow() {
   check(`muddat 30 kun (${days})`, days === 30);
 }
 
-premiumFlow().catch((error) => { failed++; console.log('✗ premium:', error.message); }).finally(() => {
+async function featureFlow() {
+  const check = (name, ok) => { if (!ok) failed++; console.log(`${ok ? '✓' : '✗'} ${name}`); };
+
+  // Suv belgisi: yuqori qatlam sifatida qo'shiladi, fayl hajmi chegarada qoladi.
+  const template = core.getTemplate('black-label');
+  const plain = core.generateSticker({ templateId: template.id, text: 'Salom' });
+  const marked = core.generateSticker({ templateId: template.id, text: 'Salom', watermark: 'emojibot' });
+  const layers = JSON.parse(zlib.gunzipSync(marked)).layers;
+  check('suv belgisi: qatlam qo‘shildi', layers[0].nm === 'watermark');
+  check(`suv belgisi: hajm ${(marked.length / 1024).toFixed(1)} KB < 64 KB`, marked.length < 64 * 1024 && marked.length > plain.length);
+
+  // Rasmdan emoji: 100x100 WEBP, shaffof burchaklar.
+  const sharp = require('sharp');
+  const { makePhotoEmoji } = require('./photo-emoji');
+  const photo = await sharp({ create: { width: 640, height: 480, channels: 3, background: '#3a7bd5' } }).jpeg().toBuffer();
+  for (const shape of ['circle', 'round', 'square']) {
+    const webp = await makePhotoEmoji(photo, shape);
+    const meta = await sharp(webp).metadata();
+    const corner = await sharp(webp).ensureAlpha().extract({ left: 0, top: 0, width: 1, height: 1 }).raw().toBuffer();
+    const cornerOk = shape === 'square' ? corner[3] === 255 : corner[3] === 0;
+    check(`rasm: ${shape} → ${meta.format} ${meta.width}x${meta.height}, burchak alfa ${corner[3]}`, meta.format === 'webp' && meta.width === 100 && meta.height === 100 && cornerOk);
+  }
+
+  // Referal: har 3 do'st (birinchi emojisi bilan) — 7 kun premium.
+  const { createStore } = require('./db');
+  const { createPremium } = require('./premium');
+  const { createReferral } = require('./referral');
+  const store = createStore();
+  const sent = [];
+  const api = { sendMessage: async (id, text) => { sent.push({ id, text }); } };
+  const premium = createPremium({ store, isAdmin: () => false, adminIds: [], token: 'x', api });
+  const referral = createReferral({ store, premium });
+  await store.touchUser({ id: 1, first_name: 'Ota' });
+  const start = (id, text) => referral.capture({ from: { id }, chat: { type: 'private' }, message: { text } }, async () => {});
+  for (const id of [2, 3, 4]) {
+    await store.touchUser({ id, first_name: 'Do‘st' + id });
+    await start(id, '/start ref_1');
+  }
+  await start(1, '/start ref_1'); // o'zini taklif qila olmaydi
+  check('referal: o‘zini taklif qilolmaydi', !(await store.getUser(1)).referredBy);
+  await store.touchUser({ id: 5, first_name: 'Eski' });
+  check('referal: ikkinchi marta yozilmaydi', !(await store.setReferrer(2, 5)));
+  await referral.onEmoji(api, 2);
+  await referral.onEmoji(api, 2); // ikkinchi emoji hisoblanmaydi
+  await referral.onEmoji(api, 3);
+  check('referal: 2 ta do‘st — hali premium yo‘q', !(await premium.isPremium(1)) && (await store.getUser(1)).refCount === 2);
+  await referral.onEmoji(api, 4);
+  check('referal: 3 ta do‘st — premium berildi', await premium.isPremium(1));
+  check('referal: xabarlar yuborildi', sent.filter((m) => m.id === 1).length >= 3);
+  const stats = await store.referralStats();
+  check(`referal: statistika ${JSON.stringify(stats)}`, stats.joined === 3 && stats.credited === 3);
+}
+
+premiumFlow().then(featureFlow).catch((error) => { failed++; console.log('✗ test:', error.stack); }).finally(() => {
   console.log(failed ? `\n${failed} ta xato` : `\nHammasi o‘tdi. Fayllar: ${outDir}`);
   process.exit(failed ? 1 : 0);
 });

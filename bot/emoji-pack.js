@@ -59,14 +59,15 @@ function queued(userId, task) {
 }
 
 /**
- * TGS ni foydalanuvchining emoji pack'iga qo'shadi (pack bo'lmasa yaratadi).
+ * Emojini foydalanuvchining emoji pack'iga qo'shadi (pack bo'lmasa yaratadi).
  * from — Telegram foydalanuvchisi (ctx.from): pack nomi uning ismidan olinadi.
+ * tgs — fayl (Buffer); format — 'animated' (.tgs, standart) yoki 'static' (.webp 100×100, rasmdan emoji).
  * Qaytaradi: { name, link, title, count, customEmojiId, created }
  */
-function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI }) {
+function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format = 'animated' }) {
   const userId = from.id;
   return queued(userId, async () => {
-    const input = () => ({ sticker: new InputFile(tgs, 'emoji.tgs'), format: 'animated', emoji_list: [emoji] });
+    const input = () => ({ sticker: new InputFile(tgs, format === 'static' ? 'emoji.webp' : 'emoji.tgs'), format, emoji_list: [emoji] });
     for (let index = 1; index <= MAX_PACKS; index++) {
       const name = packName(userId, botUsername, index);
       const title = packTitle(displayName(from), index);

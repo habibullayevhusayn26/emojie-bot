@@ -14,7 +14,8 @@ engine.useGlyphs(loadFile('glyphs.json'));
 
 /**
  * Stiker yaratadi va gzip qilingan .tgs Buffer qaytaradi.
- * input: { templateId, text, letter, firstName, lastName, number, thickness, palette? }
+ * input: { templateId, text, letter, firstName, lastName, number, thickness, palette?, watermark? }
+ *   watermark — emoji pastidagi kichik yozuv (bepul foydalanuvchilar uchun, masalan "@emojieee_bot")
  */
 function generateSticker(input) {
   const template = engine.getTemplate(input.templateId);
@@ -32,6 +33,7 @@ function generateSticker(input) {
   // Rangli shablonlarda foydalanuvchi o'z ranglarini berishi mumkin (Mini App); aks holda shablon ranglari.
   if (template.colorPalette) engine.applyPalette(animation, engine.validPalette(input.palette) ? input.palette : template.colorPalette);
   engine.replaceText(animation, template, options);
+  if (input.watermark) engine.addWatermark(animation, input.watermark);
   const data = zlib.gzipSync(JSON.stringify(animation), { level: 9 });
   if (data.byteLength > engine.MAX_BYTES) throw new Error(`Stiker hajmi ${(data.byteLength / 1024).toFixed(1)} KB — Telegram limiti 64 KB. Qisqaroq matn yozing.`);
   return data;
