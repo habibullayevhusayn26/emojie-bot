@@ -146,6 +146,19 @@ async function featureFlow() {
     check(`rasm: ${shape} → ${meta.format} ${meta.width}x${meta.height}, burchak alfa ${corner[3]}`, meta.format === 'webp' && meta.width === 100 && meta.height === 100 && cornerOk);
   }
 
+  // GIF/video → video emoji: WEBM (VP9), ≤256 KB.
+  const pe = require('./photo-emoji');
+  if (pe.videoSupported()) {
+    const os = require('os'), { execFileSync } = require('child_process');
+    const src = path.join(os.tmpdir(), 'emoji-test.mp4');
+    execFileSync(require('ffmpeg-static'), ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=30:duration=4', '-pix_fmt', 'yuv420p', src]);
+    const webm = await pe.makeVideoEmoji(fs.readFileSync(src), 'circle');
+    fs.rmSync(src, { force: true });
+    check(`video: circle → webm ${(webm.length / 1024).toFixed(1)} KB`, webm.readUInt32BE(0) === 0x1a45dfa3 && webm.length <= 256 * 1024);
+  } else {
+    console.log('– video: ffmpeg yo‘q, o‘tkazib yuborildi');
+  }
+
   // Referal: har 3 do'st (birinchi emojisi bilan) — 7 kun premium.
   const { createStore } = require('./db');
   const { createPremium } = require('./premium');

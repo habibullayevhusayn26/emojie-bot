@@ -28,9 +28,10 @@
     'pink-label':          { title: 'Pushti', sub: 'Yangi belgi', cat: 'label', glow: '#ec4899' },
     'cyan-label':          { title: 'Moviy', sub: 'Yangi belgi', cat: 'label', glow: '#06b6d4' },
     'shield':              { title: 'Bayroq', sub: 'Qalqon belgi', cat: 'label', glow: '#3b82f6' },
-    'key':                 { title: 'Tugma', sub: '3D tugma', cat: 'label', glow: '#93c5fd' }
+    'key':                 { title: 'Tugma', sub: '3D tugma', cat: 'label', glow: '#93c5fd' },
+    'adaptive-text':       { title: 'Adaptiv matn', sub: 'Matn rangiga moslashadi', cat: 'adaptive', glow: '#a78bfa' }
   };
-  const CATS = [['all', '✨ Hammasi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn']];
+  const CATS = [['all', '✨ Hammasi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn'], ['adaptive', '🌗 Adaptiv']];
   const c = (r, g, b) => [r, g, b, 1];
   // Rangli belgilar uchun tayyor palitralar (base — asosiy, highlight — yaltirash, light — och).
   const PALETTES = [
@@ -198,7 +199,7 @@
       card.style.setProperty('--glow', meta.glow);
       card.style.setProperty('--i', String(grid.children.length));
       card.innerHTML =
-        `<span class="tpl-art"><img src="thumbs/${template.id}.webp" alt="" loading="lazy" decoding="async" width="160" height="160"><b class="tpl-no">${index + 1}</b>${template.premium ? '<b class="tpl-prem">💎 Premium</b>' : ''}</span>` +
+        `<span class="tpl-art"><img src="thumbs/${template.id}.webp" alt="" loading="lazy" decoding="async" width="160" height="160"><b class="tpl-no">${template.adaptive ? '🌗' : index + 1}</b>${template.premium ? '<b class="tpl-prem">💎 Premium</b>' : ''}</span>` +
         `<span class="tpl-name">${esc(meta.title)}</span><span class="tpl-sub">${esc(meta.sub)}</span>`;
       card.addEventListener('click', () => { haptic('tap'); openTemplate(template, index); });
       grid.append(card);
@@ -328,7 +329,7 @@
     const paletteId = PALETTE_OF_TEMPLATE[template.id];
     state.paletteId = template.colorPalette ? paletteId : null;
     state.palette = template.colorPalette ? clone(PALETTES.find((p) => p.id === paletteId)) : null;
-    $('edNo').textContent = String(index + 1);
+    $('edNo').textContent = template.adaptive ? '🌗' : String(index + 1);
     $('edName').textContent = meta.title || template.name;
     $('edSub').textContent = meta.sub || '';
     $('thick').value = String(state.thickness); $('thickOut').textContent = state.thickness.toFixed(1);
@@ -530,6 +531,8 @@
       }
       // Bepul foydalanuvchi: emojida bot nomi (suv belgisi) bo'ladi — oldindan ko'rsatamiz.
       if (state.profile?.watermark && E.addWatermark) E.addWatermark(animation, state.profile.watermark);
+      // Adaptiv emoji oq (Telegram matn rangiga bo'yaydi) — oq fonda ko'rinishi uchun ko'rinishda to'q rang.
+      if (t.adaptive && state.bg === 'light') E.recolor(animation, { '#ffffff': '#16161d' });
     } catch (error) {
       setMsg(error.message, true);
       return;
@@ -1114,6 +1117,7 @@
       b.addEventListener('click', () => {
         haptic('select');
         state.bg = b.dataset.bg; storage.set('es-bg', state.bg);
+        if (state.template?.adaptive) render();
         $('stage').dataset.bg = state.bg;
         for (const x of document.querySelectorAll('.bg-switch button')) x.setAttribute('aria-pressed', String(x === b));
       });

@@ -78,7 +78,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
       '🧩 Istalgan custom emoji yoki stikerni yuborsangiz — <b>.tgs</b> faylini qaytaraman\n' +
       '🖼 Studio’da istalgan emoji paketidan emojini <b>TGS + PNG</b> qilib olasiz (Telegram Premium shart emas)\n' +
       '🎁 <b>Bitta matndan butun paket</b> — matn barcha shablonlarda birdan yasaladi (/hammasi)\n' +
-      '📸 <b>Rasmdan emoji</b> — rasmingiz doira yoki kvadrat emojiga aylanadi (/rasm)\n' +
       (s.watermark ? '💧 Emojilaringizda <b>suv belgisi bo‘lmaydi</b>\n' : '') +
       '\n' + `Holat: ${status}`;
     let kb;

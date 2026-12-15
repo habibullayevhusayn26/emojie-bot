@@ -1,13 +1,21 @@
-// Rasmdan emoji (Premium): foydalanuvchi rasm yuboradi — bot uni 100×100 WEBP custom emojiga aylantirib,
-// shaxsiy emoji to'plamiga qo'shadi.
+// Rasm / GIF / video → emoji (bepul): foydalanuvchi yuborgan mediani custom emojiga aylantirib, shaxsiy to'plamiga qo'shadi.
+//   rasm        → 100×100 WEBP (statik emoji, sharp)
+//   GIF / video → 100×100 WEBM VP9, ≤3 s, ≤30 fps, ovozsiz, ≤256 KB (video emoji, ffmpeg-static)
 //
 // Shakllar: ⭕ doira, ▢ yumaloq kvadrat, ⬛ kvadrat — va (REMOVE_BG_API_KEY bo'lsa) 🪄 fonsiz.
 // Fonni olib tashlash remove.bg xizmati orqali (https://www.remove.bg/api — kalit .env dagi REMOVE_BG_API_KEY).
 // Diqqat: "fonsiz" tanlansa, rasm remove.bg serveriga yuboriladi. Kalit bo'lmasa — bu tugma ko'rinmaydi.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFile } = require('child_process');
 const sharp = require('sharp');
 
 const SIZE = 100;                         // Telegram: statik custom emoji — aynan 100×100
-const MAX_INPUT = 15 * 1024 * 1024;       // yuklab olinadigan rasm hajmi
+const MAX_INPUT = 20 * 1024 * 1024;       // Bot API getFile limiti — 20 MB
+const VIDEO_SECONDS = 2.9;                 // Telegram: video emoji ≤ 3 s
+const VIDEO_MAX_BYTES = 256 * 1024;       // Telegram: video emoji ≤ 256 KB
+const VIDEO_FPS = 30;
 const SHAPES = {
   circle: { label: '⭕ Doira', radius: SIZE / 2 },
   round: { label: '▢ Yumaloq', radius: 22 },
@@ -17,9 +25,9 @@ const removeBgKey = () => process.env.REMOVE_BG_API_KEY || '';
 
 async function downloadFile(api, token, fileId) {
   const file = await api.getFile(fileId);
-  if (file.file_size && file.file_size > MAX_INPUT) throw new Error('Rasm juda katta (15 MB gacha).');
+  if (file.file_size && file.file_size > MAX_INPUT) throw new Error('Fayl juda katta (20 MB gacha).');
   const res = await fetch(`https://api.telegram.org/file/bot${token}/${file.file_path}`);
-  if (!res.ok) throw new Error(`Rasmni yuklab bo‘lmadi (${res.status})`);
+  if (!res.ok) throw new Error(`Faylni yuklab bo‘lmadi (${res.status})`);
   return Buffer.from(await res.arrayBuffer());
 }
 
@@ -54,13 +62,76 @@ async function makePhotoEmoji(buffer, shape) {
   return sharp(square).composite([{ input: mask, blend: 'dest-in' }]).webp({ quality: 92 }).toBuffer();
 }
 
-/** Tanlash tugmalari (fonsiz — faqat kalit bo'lsa). */
-function shapeButtons() {
+// ---------------------------------------------------------------- GIF / video → video emoji (WEBM)
+const ffmpegPath = (() => {
+  try { const p = require('ffmpeg-static'); if (p && fs.existsSync(p)) return p; } catch { /* o'rnatilmagan */ }
+  return process.env.FFMPEG_PATH || null;
+})();
+const videoSupported = () => Boolean(ffmpegPath);
+
+// Bir vaqtda ko'pi bilan 2 ta ffmpeg (bepul serverni ortiqcha yuklamaslik uchun).
+const MAX_JOBS = 2;
+let running = 0;
+const waiting = [];
+async function withSlot(task) {
+  if (running >= MAX_JOBS) await new Promise((resolve) => waiting.push(resolve));
+  running++;
+  try { return await task(); } finally { running--; waiting.shift()?.(); }
+}
+function runFfmpeg(args) {
+  return new Promise((resolve, reject) => {
+    execFile(ffmpegPath, args, { timeout: 90 * 1000, maxBuffer: 4 * 1024 * 1024 }, (error, _stdout, stderr) => {
+      if (error) { console.error('ffmpeg xatosi:', String(stderr || error.message).slice(-400)); reject(new Error('Videoni emojiga aylantirib bo‘lmadi. Boshqa fayl yuboring.')); }
+      else resolve();
+    });
+  });
+}
+/** Shakl niqobi: oq — ko'rinadigan joy, qora — shaffof (ffmpeg alphamerge uchun). */
+function maskPng(radius) {
+  return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}"><rect width="${SIZE}" height="${SIZE}" fill="#000"/><rect width="${SIZE}" height="${SIZE}" rx="${radius}" ry="${radius}" fill="#fff"/></svg>`)).png().toBuffer();
+}
+/**
+ * GIF / video → 100×100 WEBM (VP9, shaffof burchaklar). Markazdan kvadrat kesiladi, birinchi ~3 soniya olinadi.
+ * Hajm 256 KB dan oshsa — sifat pasaytirilib qayta kodlanadi.
+ */
+async function makeVideoEmoji(buffer, shape) {
+  if (!ffmpegPath) throw new Error('GIF/video → emoji hozircha mavjud emas.');
+  const { radius } = SHAPES[shape] || SHAPES.circle;
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'vemoji-'));
+  try {
+    const input = path.join(dir, 'input'), mask = path.join(dir, 'mask.png'), output = path.join(dir, 'emoji.webm');
+    await fs.promises.writeFile(input, buffer);
+    await fs.promises.writeFile(mask, await maskPng(radius));
+    const video = `[0:v]fps=${VIDEO_FPS},scale=${SIZE}:${SIZE}:force_original_aspect_ratio=increase,crop=${SIZE}:${SIZE},setsar=1,format=yuva420p`;
+    const filter = radius
+      ? `${video}[v];[1:v]format=gray,scale=${SIZE}:${SIZE}[m];[v][m]alphamerge,format=yuva420p[out]`
+      : `${video}[out]`;
+    return await withSlot(async () => {
+      for (const crf of [32, 40, 48, 56]) {
+        await runFfmpeg([
+          '-y', '-hide_banner', '-loglevel', 'error', '-t', String(VIDEO_SECONDS + 0.5), '-i', input,
+          ...(radius ? ['-loop', '1', '-i', mask] : []),
+          '-filter_complex', filter, '-map', '[out]', '-t', String(VIDEO_SECONDS), '-an',
+          '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '0', '-crf', String(crf),
+          '-deadline', 'good', '-cpu-used', '4', '-row-mt', '1', '-auto-alt-ref', '0', output
+        ]);
+        const data = await fs.promises.readFile(output);
+        if (data.length <= VIDEO_MAX_BYTES) return data;
+      }
+      throw new Error('Video juda murakkab — emoji 256 KB dan oshib ketdi. Qisqaroq yoki oddiyroq video yuboring.');
+    });
+  } finally {
+    fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/** Tanlash tugmalari (fonsiz — faqat rasm uchun va kalit bo'lsa). */
+function shapeButtons({ video = false } = {}) {
   const buttons = Object.entries(SHAPES).map(([id, s]) => ({ text: s.label, callback_data: `photo:${id}`, style: 'primary' }));
   const rows = [buttons];
-  if (removeBgKey()) rows.push([{ text: '🪄 Fonsiz (fonni olib tashlash)', callback_data: 'photo:cutout', style: 'success' }]);
+  if (!video && removeBgKey()) rows.push([{ text: '🪄 Fonsiz (fonni olib tashlash)', callback_data: 'photo:cutout', style: 'success' }]);
   rows.push([{ text: '✖️ Bekor qilish', callback_data: 'photo:cancel', style: 'danger' }]);
   return rows;
 }
 
-module.exports = { makePhotoEmoji, downloadFile, shapeButtons, SHAPES, removeBgKey };
+module.exports = { makePhotoEmoji, makeVideoEmoji, videoSupported, downloadFile, shapeButtons, SHAPES, removeBgKey, MAX_INPUT };

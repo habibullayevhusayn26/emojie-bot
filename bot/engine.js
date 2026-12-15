@@ -81,7 +81,13 @@
       { id: 'text', name: 'Yozuv rangi', hint: 'Markazdagi yozuv', ref: '#0b1f44', colors: ['#0b1f44'] }
     ], textTarget: { rootLayerLayouts: [
       { layerIndex: 10, groupName: 'ATS text', pathCount: 3, removeGroups: ['Star'], layout: { width: 136, height: 62, centerX: 251, centerY: 189 }, maxLayout: { width: 190, height: 100 } }
-    ] }, textLayout: { width: 136, height: 62, centerX: 251, centerY: 189 } }
+    ] }, textLayout: { width: 136, height: 62, centerX: 251, centerY: 189 } },
+    // Adaptiv emojilar (adaptive: true) — rangsiz (oq), Telegram ularni matn rangiga bo'yaydi (needs_repainting).
+    // Asosiy ro'yxatda raqamsiz, alohida "🌗 Adaptiv emojilar" menyusida; alohida adaptiv pack'ga qo'shiladi.
+    // adaptiveText: matn iloji boricha katta — 1 yoki 2 qatordan qaysi biri kattaroq chiqsa, shu tanlanadi.
+    { id: 'adaptive-text', name: 'Adaptiv matn', file: 'adaptive-text.json', adaptive: true, maxTextLength: 16, textTarget: {},
+      adaptiveText: { layerIndex: 0, groupName: 'text', width: 470, height: 400, centerX: 256, centerY: 256, lineSpacing: 0.92 },
+      textLayout: { width: 470, height: 400, centerX: 256, centerY: 256 } }
   ];
   const MAX_BYTES = 64 * 1024;
   const MAX_LENGTH = 12;
@@ -439,8 +445,37 @@
       layer.shapes.splice(insertAt, 0, replacement);
     }
   }
+  /** Yo'llar to'plamining chegaralari. */
+  function pathsBox(paths) {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const p of paths) for (const [x, y] of p.ks.k.v) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+    return { width: maxX - minX, height: maxY - minY };
+  }
+  /** Matnni qutiga iloji boricha katta joylaydi: bitta qator yoki bo'shliqdan bo'lingan 2 qator — kattarog'i. */
+  function fitBiggestText(text, box, thickness, lineSpacing = 1) {
+    const clean = text.replace(/\s+/g, ' ').trim();
+    const words = clean.split(' ');
+    const candidates = [clean];
+    for (let i = 1; i < words.length; i++) candidates.push(`${words.slice(0, i).join(' ')}\n${words.slice(i).join(' ')}`);
+    const PROBE = 1000;
+    let best = null;
+    for (const candidate of candidates) {
+      // Harf balandligi bir xil (PROBE) bo'lganda o'lchanadi — shunda nomzodlarni to'g'ri solishtirish mumkin.
+      const probe = pathsBox(buildTextPaths(candidate, { width: 1e7, height: PROBE, centerX: 0, centerY: 0 }, thickness, lineSpacing));
+      const k = Math.min(box.width / probe.width, box.height / probe.height);
+      if (!best || k > best.k) best = { candidate, k };
+    }
+    return buildTextPaths(best.candidate, { width: 1e7, height: PROBE * best.k, centerX: box.centerX, centerY: box.centerY }, thickness, lineSpacing);
+  }
   function replaceText(animation, template, input) {
     const { text, letter, firstName, lastName, number, thickness, textSize } = input;
+    if (template.adaptiveText) {
+      const target = template.adaptiveText;
+      const group = animation.layers?.[target.layerIndex]?.shapes?.find((shape) => shape.ty === 'gr' && shape.nm === target.groupName);
+      if (!group) throw new Error('TGS shablonida yozuv guruhi topilmadi.');
+      group.it = [...fitBiggestText(text, target, thickness, target.lineSpacing), ...group.it.filter((item) => item.ty !== 'sh')];
+      return;
+    }
     if (template.bankCardTarget) {
       const target = template.bankCardTarget;
       const name = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');

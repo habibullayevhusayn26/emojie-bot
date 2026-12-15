@@ -27,7 +27,7 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 - `card-parser.js` — karta bildirishnomasidan summa va kirim/chiqimni ajratish.
 - `referral.js` — referal (do'stlarni taklif qilish → bepul Premium).
 - `inline.js` — inline rejim (`@bot matn` istalgan chatda).
-- `photo-emoji.js` — rasmdan emoji (100×100 WEBP, `sharp`).
+- `photo-emoji.js` — rasm / GIF / video → emoji (rasm: 100×100 WEBP, `sharp`; GIF/video: 100×100 WEBM VP9, `ffmpeg-static`).
 
 ## Admin panel
 
@@ -102,7 +102,8 @@ to'lov xabarini forward qilib, summa va "🟢 Kirim" to'g'ri aniqlanishini teksh
 | 💧 Suv belgisi | bepul foydalanuvchilar | Emoji pastida bot nomi chiqadi. Premium/adminlarda yo'q. Admin panelda o'chirib qo'yish mumkin. Studio'da ham oldindan ko'rinadi. |
 | ⚡ Inline | hamma | Istalgan chatda `@bot_username Salom` — 6 ta tayyor emoji (stiker). |
 | 🎨 Shablonlar | hamma | 17 ta: Yashil, Oltin, Pushti, Moviy belgilar (12–15), Bayroq (qalqon) va 3D Tugma (16–17) — ularda faqat yozuv o‘zgaradi. |
-| 📸 Rasmdan emoji | Premium | Rasm yuboring → doira / yumaloq / kvadrat (yoki fonsiz) emoji. |
+| 🌗 Adaptiv emoji | hamma | `/adaptiv` yoki menyudagi "🌗 Adaptiv emojilar" — rangsiz (oq) matn, Telegram uni matn rangiga bo'yaydi. Matn iloji boricha katta (kerak bo'lsa 2 qator). Alohida **adaptiv paket**ga qo'shiladi (`needs_repainting`). |
+| 📸 Rasm / GIF / video → emoji | hamma (bepul) | Rasm, GIF yoki video yuboring → doira / yumaloq / kvadrat (rasmda yana fonsiz) emoji. GIF/video — harakatlanuvchi video emoji (birinchi 3 s, ovozsiz, ≤256 KB). ffmpeg `ffmpeg-static` paketidan olinadi (`npm install` da yuklanadi; bo‘lmasa `FFMPEG_PATH`). |
 | 🎁 Hammasi | Premium | `/hammasi` — bitta matndan barcha shablonlarda emoji (~14 ta). |
 
 ### Inline rejimni yoqish
