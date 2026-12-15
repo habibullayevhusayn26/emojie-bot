@@ -490,6 +490,18 @@ bot.api.setMyCommands([
   { command: 'help', description: 'Yordam' }
 ]).catch(() => {});
 
+// Bot tavsifi: description — bo'sh chatda "Start" tugmasi ustida, short description — bot profilida.
+// Har ishga tushganda qayta yoziladi (bir xil matn — hech narsa o'zgarmaydi).
+bot.api.setMyDescription(
+  '✨ Matnli animatsion emojilar yasaydigan bot.\n\n' +
+  '1. Shablonni tanlang\n' +
+  '2. Matningizni yuboring\n' +
+  '3. Tayyor emoji shaxsiy emoji paketingizga qo‘shiladi\n\n' +
+  '🎨 Studio’da rang va qalinlikni o‘zingiz sozlashingiz mumkin.'
+).catch((error) => console.error('Bot tavsifini o‘rnatib bo‘lmadi:', error.description || error.message));
+bot.api.setMyShortDescription('✨ Matnli animatsion emojilar yasayman — matn yuboring, emoji paketingizga qo‘shaman.')
+  .catch((error) => console.error('Qisqa tavsifni o‘rnatib bo‘lmadi:', error.description || error.message));
+
 // Render (yoki boshqa hosting) — webhook rejimi; kompyuterda — polling.
 // Render RENDER_EXTERNAL_URL ni o'zi beradi; boshqa hostingda WEBHOOK_URL ni qo'lda bering.
 const publicUrl = (process.env.WEBHOOK_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '') || null;
