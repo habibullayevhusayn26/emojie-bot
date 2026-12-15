@@ -66,11 +66,20 @@
     { id: 'cyan-label', name: 'Moviy', file: 'custom-emoji-template.json', colorPalette: { base: [0.02, 0.52, 0.68, 1], highlight: [0.55, 0.95, 1, 1], light: [0.35, 0.85, 0.95, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     // 16–17: bayroq (qalqon) va 3D tugma — asl 'ATS' yozuvi va logo o'rniga markazda faqat foydalanuvchi yozuvi.
     // premium — faqat bot Premium obunachilari uchun; textSizes — foydalanuvchi harf kattaligini tanlaydi (maxLayout gacha);
-    // customColors — Studio'da har bir rangni alohida o'zgartirish (colorKeys / recolor).
-    { id: 'shield', name: 'Bayroq', file: 'bayroq.json', premium: true, textSizes: true, customColors: true, textTarget: { rootLayerLayouts: [
+    // customColors — Studio'da har bir rangni alohida o'zgartirish (colorKeys / recolor); colorNames — har bir rang emojining qayeri ekanligi.
+    { id: 'shield', name: 'Bayroq', file: 'bayroq.json', premium: true, textSizes: true, customColors: true, colorNames: {
+      '#0b1f44': 'Yozuv', '#3aa6f0': 'Tashqi hoshiya', '#1b5ccf': 'Ichki hoshiya', '#f7fbff': 'Fon — yuqori qismi', '#d3e6fb': 'Fon — pastki qismi',
+      '#6fa2ea': 'Buklanish izlari — och', '#1a44a8': 'Buklanish izlari — to‘q', '#b5d3f7': 'Burchak buklanishi — och', '#1f4fb8': 'Burchak buklanishi — to‘q'
+    }, textTarget: { rootLayerLayouts: [
       { layerIndex: 0, groupName: 'ATS text', pathCount: 3, removeGroups: ['Star'], layout: { width: 700, height: 330, centerX: 456, centerY: 505 }, maxLayout: { width: 1000, height: 530 } }
     ] }, textLayout: { width: 700, height: 330, centerX: 456, centerY: 505 } },
-    { id: 'key', name: 'Tugma', file: 'tugma.json', premium: true, textSizes: true, customColors: true, textTarget: { rootLayerLayouts: [
+    { id: 'key', name: 'Tugma', file: 'tugma.json', premium: true, textSizes: true, customColors: true, colorNames: {
+      '#0b1f44': 'Yozuv', '#d0dff7': 'Tepa yuz — asosiy rang', '#366fd5': 'Tepa yuz soyasi va pastki qirra', '#ebf3fc': 'Tepa yuz yaltirashi',
+      '#f7fbff': 'Tepa yuzdagi uchqun', '#f0f6fd': 'Qirralar yorug‘ligi', '#779ee3': 'Tepa yuz pastki hoshiyasi', '#c4d6f4': 'Chap qirra chizig‘i',
+      '#9cb9eb': 'Old qirra chiziqlari', '#d9e5f8': 'Old devor', '#e0ebfa': 'Yon devorlar yorug‘ligi', '#e8f0fc': 'Chap devor yorug‘ligi',
+      '#1b5ccf': 'Yon devor — to‘q (bosilganda)', '#4379d8': 'O‘ng qirra', '#2261d0': 'O‘ng qirra — to‘q', '#618fde': 'Pastki chiziq (bosilganda)',
+      '#3aa6f0': 'Bosilish izi (yorug‘ chiziq)', '#4f81da': 'Yon devor soyasi', '#5787dc': 'Yon devor soyasi 2', '#467bd8': 'Yon devor soyasi 3'
+    }, textTarget: { rootLayerLayouts: [
       { layerIndex: 10, groupName: 'ATS text', pathCount: 3, removeGroups: ['Star'], layout: { width: 136, height: 62, centerX: 251, centerY: 189 }, maxLayout: { width: 190, height: 100 } }
     ] }, textLayout: { width: 136, height: 62, centerX: 251, centerY: 189 } }
   ];
@@ -170,6 +179,17 @@
     eachColor(animation, (arr, o) => {
       const next = map.get(toHex(arr[o], arr[o + 1], arr[o + 2]));
       if (next) { arr[o] = next[0]; arr[o + 1] = next[1]; arr[o + 2] = next[2]; }
+    });
+    return animation;
+  }
+  /** Rang qayerdaligini ko'rsatish: tanlangan rang — yorqin pushti, qolganlari — och kulrang. */
+  const HIGHLIGHT = [1, 0.12, 0.75];
+  function highlightColor(animation, key) {
+    const target = String(key).toLowerCase();
+    eachColor(animation, (arr, o) => {
+      if (toHex(arr[o], arr[o + 1], arr[o + 2]) === target) { arr[o] = HIGHLIGHT[0]; arr[o + 1] = HIGHLIGHT[1]; arr[o + 2] = HIGHLIGHT[2]; return; }
+      const grey = 0.72 + 0.2 * (0.3 * arr[o] + 0.59 * arr[o + 1] + 0.11 * arr[o + 2]);
+      arr[o] = grey; arr[o + 1] = grey; arr[o + 2] = grey;
     });
     return animation;
   }
@@ -467,7 +487,7 @@
 
   return {
     TEMPLATES, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
-    useGlyphs, getTemplate, colorKeys, recolor, validColors, textLengthLimit, normalizeText, validText, validLetter, validName, validCardNumber, validPalette,
+    useGlyphs, getTemplate, colorKeys, recolor, highlightColor, validColors, textLengthLimit, normalizeText, validText, validLetter, validName, validCardNumber, validPalette,
     applyPalette, replaceText, addWatermark
   };
 });

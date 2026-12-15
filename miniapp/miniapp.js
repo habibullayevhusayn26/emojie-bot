@@ -51,7 +51,7 @@
     profile: null, filter: 'all', screen: 'splash',
     template: null, source: null, loadToken: 0,
     values: { text: '', letter: 'A', firstName: '', lastName: '', number: '' },
-    thickness: 1.2, paletteId: null, palette: null, textSize: 1, colorKeys: null, colors: {}, hue: 0,
+    thickness: 1.2, paletteId: null, palette: null, textSize: 1, colorKeys: null, colors: {}, hue: 0, colorSel: 0, highlight: null,
     anim: null, doneAnim: null, playing: true, bg: 'dark',
     lastAnimation: null, busy: false, result: null, afterGate: null,
     // Premium va "Emoji yuklab olish"
@@ -252,15 +252,25 @@
     return map;
   }
   function inkFor(hex) { const [, , l] = hexToHsl(hex); return l > 0.6 ? '#111' : '#fff'; }
+  /** Rang nomi — emojining qayeri (engine: template.colorNames). */
+  function colorName(key, i) { return state.template?.colorNames?.[key] || (i === 0 ? 'Yozuv' : `Rang ${i + 1}`); }
   function paintColors() {
     const items = $('colorList').children;
     (state.colorKeys || []).forEach((key, i) => {
       const el = items[i]; if (!el) return;
       const value = currentColor(key, i);
       el.style.background = value; el.style.color = inkFor(value);
-      el.querySelector('input').value = value;
+      el.setAttribute('aria-checked', String(i === state.colorSel));
       el.classList.toggle('is-changed', value !== key);
     });
+    const key = state.colorKeys?.[state.colorSel];
+    if (key) {
+      const value = currentColor(key, state.colorSel);
+      $('cselDot').style.background = value;
+      $('cselName').textContent = colorName(key, state.colorSel);
+      $('cselHex').textContent = value === key ? value : `${value} · asli ${key}`;
+      $('cselInput').value = value;
+    }
     $('colorsReset').hidden = !state.hue && !Object.keys(state.colors).length;
     $('hueOut').textContent = `${state.hue > 0 ? '+' : ''}${state.hue}°`;
   }
@@ -270,20 +280,44 @@
     box.textContent = '';
     if (block.hidden) return;
     $('hue').value = String(state.hue);
+    if (state.colorSel >= state.colorKeys.length) state.colorSel = 0;
     state.colorKeys.forEach((key, i) => {
-      const el = document.createElement('label');
+      const el = document.createElement('button');
+      el.type = 'button';
       el.className = 'cpick' + (i === 0 ? ' is-text' : '');
-      el.setAttribute('role', 'listitem');
-      el.innerHTML = (i === 0 ? '<b>Aa</b>' : '') + `<input type="color" aria-label="${i === 0 ? 'Yozuv rangi' : 'Rang ' + (i + 1)}">`;
-      el.querySelector('input').addEventListener('input', (e) => {
-        state.colors[key] = e.target.value.toLowerCase();
+      el.setAttribute('role', 'radio');
+      el.setAttribute('aria-label', colorName(key, i));
+      el.title = colorName(key, i);
+      el.innerHTML = i === 0 ? '<b>Aa</b>' : '';
+      el.addEventListener('click', () => {
+        haptic('select');
+        state.colorSel = i;
         paintColors();
-        clearTimeout(renderTimer); renderTimer = setTimeout(render, 60);
+        flashColor();
       });
-      el.querySelector('input').addEventListener('change', () => haptic('select'));
       box.append(el);
     });
     paintColors();
+  }
+  /** Tanlangan rang emojining qayerida ekanini ko'rsatadi: o'sha joylar pushti, qolgani kulrang (bir necha soniya). */
+  let highlightTimer = null;
+  function flashColor() {
+    const key = state.colorKeys?.[state.colorSel];
+    if (!key) return;
+    clearTimeout(highlightTimer);
+    state.highlight = key;
+    const stage = $('stage');
+    stage.dataset.hl = `👆 ${colorName(key, state.colorSel)}`;
+    stage.classList.add('is-hl');
+    render();
+    highlightTimer = setTimeout(stopHighlight, 2200);
+  }
+  function stopHighlight() {
+    clearTimeout(highlightTimer);
+    $('stage').classList.remove('is-hl');
+    if (!state.highlight) return;
+    state.highlight = null;
+    render();
   }
 
   const SIZE_LABELS = { 1: 'Odatiy', 1.2: 'Katta', 1.4: 'Juda katta', 1.6: 'Eng katta' };
@@ -323,7 +357,8 @@
     $('edName').textContent = meta.title || template.name;
     $('edSub').textContent = meta.sub || '';
     $('thick').value = String(state.thickness); $('thickOut').textContent = state.thickness.toFixed(1);
-    state.colorKeys = null; state.colors = {}; state.hue = 0;
+    state.colorKeys = null; state.colors = {}; state.hue = 0; state.colorSel = 0; state.highlight = null;
+    clearTimeout(highlightTimer); $('stage').classList.remove('is-hl');
     buildFields();
     buildSwatches();
     buildSizes();
@@ -515,7 +550,9 @@
       if (t.customColors) {
         if (!state.colorKeys) { state.colorKeys = E.colorKeys(animation, t); buildColors(); }
         const colors = effectiveColors();
-        if (Object.keys(colors).length) E.recolor(animation, colors);
+        // "Qayerda?" ko'rinishi: asl rang bo'yicha belgilanadi (tanlangan ranglar o'rniga).
+        if (state.highlight) E.highlightColor(animation, state.highlight);
+        else if (Object.keys(colors).length) E.recolor(animation, colors);
       }
       // Bepul foydalanuvchi: emojida bot nomi (suv belgisi) bo'ladi — oldindan ko'rsatamiz.
       if (state.profile?.watermark && E.addWatermark) E.addWatermark(animation, state.profile.watermark);
@@ -1092,7 +1129,18 @@
       clearTimeout(renderTimer); renderTimer = setTimeout(render, 90);
     });
     $('thick').addEventListener('change', () => haptic('select'));
+    $('cselShow').addEventListener('click', () => { haptic('tap'); flashColor(); });
+    $('cselInput').addEventListener('input', (e) => {
+      const key = state.colorKeys?.[state.colorSel];
+      if (!key) return;
+      state.colors[key] = e.target.value.toLowerCase();
+      state.highlight = null; clearTimeout(highlightTimer); $('stage').classList.remove('is-hl');
+      paintColors();
+      clearTimeout(renderTimer); renderTimer = setTimeout(render, 60);
+    });
+    $('cselInput').addEventListener('change', () => haptic('select'));
     $('hue').addEventListener('input', (e) => {
+      stopHighlight();
       state.hue = Number(e.target.value) || 0;
       paintColors();
       clearTimeout(renderTimer); renderTimer = setTimeout(render, 90);
