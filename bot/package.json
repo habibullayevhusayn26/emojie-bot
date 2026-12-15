@@ -1,0 +1,18 @@
+{
+  "name": "sticker-template-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Matnli animatsion TGS stikerlar yasaydigan Telegram bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env index.js",
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=22.9"
+  },
+  "dependencies": {
+    "grammy": "1.48.0",
+    "mongodb": "7.9.1"
+  }
+}

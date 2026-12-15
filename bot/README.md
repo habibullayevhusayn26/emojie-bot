@@ -1,0 +1,57 @@
+# Sticker Template Bot
+
+Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../templates/` papkasidan o'qiladi.
+
+## Ishga tushirish
+
+1. @BotFather'da `/newbot` orqali bot yarating va token oling.
+2. `.env.example` faylini `.env` nomi bilan nusxalang va `BOT_TOKEN` ni yozing.
+3. Quyidagilarni bajaring:
+   ```
+   npm install
+   npm start
+   ```
+
+`npm test` tokensiz ishlaydi: har bir shablon uchun stiker yaratib, `test-output/` papkasiga saqlaydi.
+
+## Fayllar
+
+- `core.js` — stiker yaratish (`../app.js` dagi mantiqdan ko'chirilgan). Saytda shablon qo'shsangiz yoki o'zgartirsangiz, bu yerni ham yangilang.
+- `index.js` — Telegram bilan muloqot (grammY).
+- `ui.js` — emojilar (premium emoji ID lari) va tugma ranglari.
+- `emoji-pack.js` — foydalanuvchining shaxsiy custom emoji pack'i.
+- `db.js` — MongoDB (foydalanuvchilar, sessiyalar, emojilar). `MONGODB_URI` bo'lmasa — xotira.
+- `admin.js` — admin panel.
+
+## Admin panel
+
+1. Botga `/id` yuboring — o'z Telegram ID ingizni olasiz.
+2. Uni `.env` dagi `ADMIN_IDS` ga yozing (bir nechta bo'lsa vergul bilan) va botni qayta ishga tushiring.
+3. `/admin` — panel: 📊 statistika, 📢 hammaga xabar yuborish, 🔎 foydalanuvchini topish va bloklash.
+   Buyruqlar: `/ban 123456789`, `/unban 123456789`.
+
+### Majburiy obuna
+
+`/admin` → **📌 Majburiy obuna** → **➕ Kanal / guruh qo'shish** → pastdagi **📢 Kanal tanlash** yoki
+**👥 Guruh tanlash** tugmasi. Telegram ro'yxatda siz admin bo'lgan chatlarni ko'rsatadi; tanlaganingizda bot
+o'sha yerga avtomatik admin qilib qo'shiladi (huquq: foydalanuvchi qo'shish). Yopiq kanal/guruh uchun bot
+taklif havolasini o'zi yaratadi. Foydalanuvchi hammasiga obuna bo'lmaguncha bot ishlamaydi (adminlarga tegmaydi).
+Kanalni o'chirish — ro'yxatdagi 🗑 tugmasi.
+
+## MongoDB
+
+`MONGODB_URI` ni `.env` ga (Render'da — Environment bo'limiga) yozing. Atlas'da **Network Access** bo'limida
+serverning IP manziliga ruxsat bering (Render uchun `0.0.0.0/0`).
+
+## Emoji pack
+
+Tayyor emoji foydalanuvchiga fayl sifatida yuborilmaydi — uning shaxsiy custom emoji pack'iga qo'shiladi
+(birinchi emojida pack yaratiladi). Pack nomi: `Ism Familiya by @emojieee`. Pack havolasi foydalanuvchi
+ID sidan `BOT_TOKEN` bilan hash qilib olinadi, shuning uchun baza kerak emas.
+
+Diqqat: `BOT_TOKEN` o'zgartirilsa (revoke), foydalanuvchilarga yangi pack'lar yaratiladi — eskilari o'z joyida qoladi.
+Bitta pack'ga 200 ta emoji sig'adi; to'lsa, avtomatik `#2` pack ochiladi.
+
+## Premium emoji
+
+Premium emoji faqat bot egasida Telegram Premium bo'lsa ishlaydi. ID olish uchun botga premium emojini yuboring — u tayyor qatorni qaytaradi, uni `ui.js` dagi kerakli joyning `id` maydoniga qo'ying va botni qayta ishga tushiring. Telegram rad etsa, bot avtomatik oddiy emojilarga o'tadi.

@@ -1,0 +1,9 @@
+{
+  "name": "sticker-template-studio",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm --prefix bot install",
+    "start": "npm --prefix bot start",
+    "test": "npm --prefix bot test"
+  }
+}

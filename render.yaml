@@ -1,0 +1,18 @@
+# Render Blueprint: Telegram bot (bot/ papkasi, shablonlar templates/ dan o'qiladi).
+services:
+  - type: web
+    name: sticker-template-bot
+    runtime: node
+    plan: free
+    buildCommand: cd bot && npm install
+    startCommand: cd bot && npm start
+    healthCheckPath: /
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: emojieee_bot
+      - key: ADMIN_IDS
+        sync: false
