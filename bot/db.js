@@ -5,6 +5,7 @@
 //   sessions — { _id: chatId, data, updatedAt }  (bot qayta ishga tushsa ham suhbat holati saqlanadi)
 //   emojis   — { userId, templateId, text, packName, customEmojiId, createdAt }
 //   channels — { _id: chatId, title, username, inviteLink, type, addedBy, addedAt }  (majburiy obuna)
+//   settings — { _id: kalit, value }  (masalan, emojiChannel — yangi emojilar yuboriladigan kanal)
 const { MongoClient } = require('mongodb');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -16,13 +17,13 @@ function profile(from) {
 // ---------------------------------------------------------------- MongoDB
 function mongoStore(uri, dbName) {
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 15000 });
-  let users, sessions, emojis, channels;
+  let users, sessions, emojis, channels, settings;
   return {
     kind: 'MongoDB',
     async connect() {
       await client.connect();
       const db = client.db(dbName);
-      users = db.collection('users'); sessions = db.collection('sessions'); emojis = db.collection('emojis'); channels = db.collection('channels');
+      users = db.collection('users'); sessions = db.collection('sessions'); emojis = db.collection('emojis'); channels = db.collection('channels'); settings = db.collection('settings');
       await Promise.all([
         users.createIndex({ username: 1 }),
         users.createIndex({ createdAt: 1 }),
@@ -76,6 +77,10 @@ function mongoStore(uri, dbName) {
     saveChannel: (channel) => channels.updateOne({ _id: channel._id }, { $set: channel, $setOnInsert: { addedAt: new Date() } }, { upsert: true }),
     removeChannel: (id) => channels.deleteOne({ _id: id }),
 
+    async getSetting(key) { return (await settings.findOne({ _id: key }))?.value ?? null; },
+    setSetting: (key, value) => settings.updateOne({ _id: key }, { $set: { value, updatedAt: new Date() } }, { upsert: true }),
+    deleteSetting: (key) => settings.deleteOne({ _id: key }),
+
     /** Xotira bandligi: butun klaster (Atlas limiti shunga qo'llanadi) va botning o'z bazasi. */
     async storageInfo() {
       const limit = (Number(process.env.MONGODB_LIMIT_MB) || 512) * 1024 * 1024; // Atlas M0 (bepul) — 512 MB
@@ -100,7 +105,7 @@ function mongoStore(uri, dbName) {
 
 // ---------------------------------------------------------------- Xotira
 function memoryStore() {
-  const users = new Map(), sessions = new Map(), emojis = [], channels = new Map();
+  const users = new Map(), sessions = new Map(), emojis = [], channels = new Map(), settings = new Map();
   return {
     kind: 'xotira (MONGODB_URI yo‘q — ma’lumotlar saqlanmaydi)',
     async connect() {}, async close() {},
@@ -141,6 +146,9 @@ function memoryStore() {
     async listChannels() { return [...channels.values()]; },
     async saveChannel(channel) { channels.set(channel._id, { addedAt: new Date(), ...channels.get(channel._id), ...channel }); },
     async removeChannel(id) { channels.delete(id); },
+    async getSetting(key) { return settings.get(key) ?? null; },
+    async setSetting(key, value) { settings.set(key, value); },
+    async deleteSetting(key) { settings.delete(key); },
     async storageInfo() { return null; },
     async broadcastIds() { return [...users.values()].filter((u) => !u.banned && !u.botBlocked).map((u) => u._id); }
   };

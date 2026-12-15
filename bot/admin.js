@@ -12,6 +12,12 @@ const html = { parse_mode: 'HTML' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function templateName(id) { return core.getTemplate(id)?.name || id; }
+/** Shablon emojisi — botdagi tugmalardagi bilan bir xil (ui.js → TEMPLATE_BUTTONS). */
+function templateEmoji(id) {
+  const icon = ui.TEMPLATE_BUTTONS[id]?.icon;
+  if (!icon) return '✨';
+  return icon.id ? `<tg-emoji emoji-id="${icon.id}">${icon.emoji}</tg-emoji>` : icon.emoji;
+}
 function formatSize(bytes) {
   if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   return `${(bytes / 1024).toFixed(0)} KB`;
@@ -46,7 +52,10 @@ function panelKeyboard() {
       { text: '🔎 Foydalanuvchi', callback_data: 'adm:user', style: 'primary' },
       { text: '📌 Majburiy obuna', callback_data: 'adm:subs', style: 'success' }
     ],
-    [{ text: '✖️ Yopish', callback_data: 'adm:close', style: 'danger' }]
+    [
+      { text: '📣 Emoji kanal', callback_data: 'adm:ech', style: 'primary' },
+      { text: '✖️ Yopish', callback_data: 'adm:close', style: 'danger' }
+    ]
   ]);
 }
 
@@ -63,7 +72,41 @@ function rights(extra) {
 }
 const BOT_RIGHTS = rights();                                   // bot: a'zolarni ko'rish + taklif havolasi
 const USER_RIGHTS = rights({ can_promote_members: true });     // admin: botni admin qila olishi kerak
-const REQUEST_CHANNEL = 1, REQUEST_GROUP = 2;
+const REQUEST_CHANNEL = 1, REQUEST_GROUP = 2, REQUEST_EMOJI_CHANNEL = 3;
+// Emoji kanal: bot kanalga xabar yoza olishi kerak.
+const POST_BOT_RIGHTS = rights({ can_invite_users: false, can_post_messages: true });
+const POST_USER_RIGHTS = rights({ can_invite_users: false, can_post_messages: true, can_promote_members: true });
+function pickEmojiChannelKeyboard() {
+  return {
+    keyboard: [
+      [{ text: '📣 Kanal tanlash', style: 'primary', request_chat: {
+        request_id: REQUEST_EMOJI_CHANNEL, chat_is_channel: true,
+        user_administrator_rights: POST_USER_RIGHTS, bot_administrator_rights: POST_BOT_RIGHTS,
+        request_title: true, request_username: true
+      } }],
+      [{ text: CANCEL_TEXT, style: 'danger' }]
+    ],
+    resize_keyboard: true,
+    one_time_keyboard: true
+  };
+}
+function channelLink(chat) { return chat.username ? `https://t.me/${chat.username}` : null; }
+function emojiChannelView(chat) {
+  const current = chat
+    ? (channelLink(chat) ? `<a href="${channelLink(chat)}">${escapeHtml(chat.title)}</a>` : `<b>${escapeHtml(chat.title)}</b>`)
+    : '<i>tanlanmagan</i>';
+  const kb = new InlineKeyboard()
+    .row({ text: chat ? '🔄 Kanalni almashtirish' : '➕ Kanal tanlash', callback_data: 'adm:echset', style: 'success' });
+  if (chat) kb.row({ text: '🧪 Sinov xabari', callback_data: 'adm:echtest', style: 'primary' }, { text: '🗑 O‘chirish', callback_data: 'adm:echdel', style: 'danger' });
+  kb.row({ text: '⬅️ Orqaga', callback_data: 'adm:home' });
+  return {
+    text: '📣 <b>Emoji kanal</b>\n\n' +
+      `Kanal: ${current}\n\n` +
+      'Har bir yangi yaratilgan emoji shu kanalga avtomatik yuboriladi: emojining o‘zi, nomi va havolasi — ' +
+      '«Emoji to‘plamni ochish» va «Botni ochish» tugmalari bilan.',
+    reply_markup: kb
+  };
+}
 const CANCEL_TEXT = '✖️ Bekor qilish';
 function pickChatKeyboard() {
   const request = (request_id, chat_is_channel) => ({
@@ -155,7 +198,7 @@ function createAdmin({ store, session, subscription }) {
       store.storageInfo().catch((error) => { console.error('Xotira ma’lumotini olib bo‘lmadi:', error.message); return null; })
     ]);
     const top = st.top.length
-      ? st.top.map((item, i) => `${i + 1}. ${escapeHtml(templateName(item._id))} — <b>${item.count}</b>`).join('\n')
+      ? st.top.map((item, i) => `${i + 1}. ${templateEmoji(item._id)} ${escapeHtml(templateName(item._id))} — <b>${item.count}</b>`).join('\n')
       : '—';
     await edit(ctx,
       '📊 <b>Statistika</b>\n\n' +
@@ -297,12 +340,63 @@ function createAdmin({ store, session, subscription }) {
     await showSubs(ctx);
   });
 
+  // --- Emoji kanal ---
+  const showEmojiChannel = async (ctx, asNew = false) => {
+    const { text, reply_markup } = emojiChannelView(await store.getSetting('emojiChannel'));
+    const options = { ...html, reply_markup, link_preview_options: { is_disabled: true } };
+    return asNew ? ctx.reply(text, options) : ctx.editMessageText(text, options).catch(() => ctx.reply(text, options));
+  };
+  only.callbackQuery('adm:ech', async (ctx) => {
+    await ctx.answerCallbackQuery();
+    session(ctx.chat.id).admin = null;
+    await showEmojiChannel(ctx);
+  });
+  only.callbackQuery('adm:echset', async (ctx) => {
+    await ctx.answerCallbackQuery();
+    session(ctx.chat.id).admin = { mode: 'echset' };
+    await ctx.reply(
+      '📣 <b>Emoji kanalni tanlash</b>\n\n' +
+      'Pastdagi tugmani bosing va kanalni tanlang. Bot u yerga <b>xabar yozish huquqi bilan avtomatik admin</b> qilinadi.\n\n' +
+      '<i>Ro‘yxatda faqat siz admin bo‘lgan (admin qo‘shish huquqi bor) kanallar chiqadi.</i>',
+      { ...html, reply_markup: pickEmojiChannelKeyboard() }
+    );
+  });
+  only.callbackQuery('adm:echdel', async (ctx) => {
+    await store.deleteSetting('emojiChannel');
+    await ctx.answerCallbackQuery({ text: 'O‘chirildi — emojilar endi kanalga yuborilmaydi.' });
+    await showEmojiChannel(ctx);
+  });
+  only.callbackQuery('adm:echtest', async (ctx) => {
+    const chat = await store.getSetting('emojiChannel');
+    if (!chat) return ctx.answerCallbackQuery({ text: 'Kanal tanlanmagan.' });
+    try {
+      await ctx.api.sendMessage(chat.id, '🧪 Sinov xabari: emoji kanal to‘g‘ri ulangan ✅');
+      await ctx.answerCallbackQuery({ text: '✅ Kanalga yuborildi' });
+    } catch (error) {
+      await ctx.answerCallbackQuery({ text: `⚠️ Yuborib bo‘lmadi: ${error.description || error.message}`.slice(0, 190), show_alert: true });
+    }
+  });
+
   // Admin kanal/guruhni tanladi — bot u yerga admin bo'lib qo'shilgan.
   only.on('message:chat_shared', async (ctx) => {
     const s = session(ctx.chat.id);
     s.admin = null;
     const shared = ctx.message.chat_shared;
     const removeKeyboard = { reply_markup: { remove_keyboard: true } };
+
+    if (shared.request_id === REQUEST_EMOJI_CHANNEL) {
+      try {
+        const me = await ctx.api.getChatMember(shared.chat_id, ctx.me.id);
+        if (me.status !== 'administrator' || me.can_post_messages === false) throw new Error('bot xabar yoza olmaydi');
+        const chat = await ctx.api.getChat(shared.chat_id);
+        await store.setSetting('emojiChannel', { id: shared.chat_id, title: chat.title || shared.title || String(shared.chat_id), username: chat.username || null });
+        await ctx.reply(`✅ <b>${escapeHtml(chat.title || shared.title || '')}</b> emoji kanal qilib belgilandi. Yangi emojilar shu yerga yuboriladi.`, { ...html, ...removeKeyboard });
+      } catch (error) {
+        console.error('Emoji kanal xatosi:', error.description || error.message);
+        await ctx.reply('⚠️ Kanalni ulab bo‘lmadi: bot u yerda admin emas yoki xabar yozish huquqi yo‘q. Qayta urinib ko‘ring.', removeKeyboard);
+      }
+      return showEmojiChannel(ctx, true);
+    }
     try {
       const me = await ctx.api.getChatMember(shared.chat_id, ctx.me.id);
       if (me.status !== 'administrator') throw new Error('bot admin emas');
@@ -339,11 +433,11 @@ function createAdmin({ store, session, subscription }) {
     const mode = s.admin?.mode;
     if (!mode || ctx.message.text?.startsWith('/')) return next();
 
-    if (mode === 'subadd') {
+    if (mode === 'subadd' || mode === 'echset') {
       s.admin = null;
       if (ctx.message.text === CANCEL_TEXT) {
         await ctx.reply('Bekor qilindi.', { reply_markup: { remove_keyboard: true } });
-        return showSubs(ctx, true);
+        return mode === 'subadd' ? showSubs(ctx, true) : showEmojiChannel(ctx, true);
       }
       return next();
     }
@@ -395,4 +489,27 @@ async function notifyNewUser(api, store, from) {
   ));
 }
 
-module.exports = { createAdmin, isAdmin, notifyNewUser, ADMIN_IDS };
+/**
+ * Yangi emoji — emoji kanalga (admin paneldan tanlangan bo'lsa).
+ * pack — emoji-pack.addEmoji natijasi, input — yaratish ma'lumoti, botUsername — "Botni ochish" uchun.
+ */
+async function announceEmoji(api, store, { pack, input, botUsername }) {
+  const chat = await store.getSetting('emojiChannel').catch(() => null);
+  if (!chat) return;
+  const preview = pack.customEmojiId ? `<tg-emoji emoji-id="${pack.customEmojiId}">✨</tg-emoji>` : '✨';
+  // Karta raqami hech qachon e'lon qilinmaydi.
+  const caption = input.text ?? [input.firstName, input.lastName].filter(Boolean).join(' ');
+  const text =
+    `${preview} <b>Yangi emoji!</b>\n\n` +
+    `${templateEmoji(input.templateId)} Shablon: <b>${escapeHtml(templateName(input.templateId))}</b>\n` +
+    (caption ? `✍️ Yozuv: <b>${escapeHtml(caption)}</b>\n` : '') +
+    `📦 To‘plam: <b>${escapeHtml(pack.title)}</b> (${pack.count} ta)\n` +
+    `🔗 ${pack.link}`;
+  const reply_markup = InlineKeyboard.from([[
+    { text: '📦 Emoji to‘plamni ochish', url: pack.link, style: 'success' },
+    { text: '🤖 Botni ochish', url: `https://t.me/${botUsername}`, style: 'primary' }
+  ]]);
+  await api.sendMessage(chat.id, text, { ...html, reply_markup, link_preview_options: { is_disabled: true } });
+}
+
+module.exports = { createAdmin, isAdmin, notifyNewUser, announceEmoji, ADMIN_IDS };

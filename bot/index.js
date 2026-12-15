@@ -4,7 +4,7 @@ const core = require('./core');
 const ui = require('./ui');
 const emojiPack = require('./emoji-pack');
 const { createStore } = require('./db');
-const { createAdmin, isAdmin, notifyNewUser } = require('./admin');
+const { createAdmin, isAdmin, notifyNewUser, announceEmoji } = require('./admin');
 const { createSubscription } = require('./subscription');
 const { createServer } = require('./webapp');
 const { e, escapeHtml } = ui;
@@ -224,10 +224,16 @@ async function createSticker(ctx, s, input) {
     if (!errorShown) await removeProgress();
   }
   await logEmoji(ctx.from.id, input, pack);
+  shareToChannel(input, pack);
   s.step = null;
   await deliverResult(ctx, s, pack);
 }
 
+/** Yangi emoji — admin tanlagan emoji kanalga (fonda; foydalanuvchi kutmaydi). */
+function shareToChannel(input, pack) {
+  announceEmoji(bot.api, store, { pack, input, botUsername: bot.botInfo.username })
+    .catch((error) => console.error('Emoji kanalga yuborib bo‘lmadi:', error.description || error.message));
+}
 /** Statistika uchun bazaga yozish (karta raqami saqlanmaydi). */
 function logEmoji(userId, input, pack) {
   return store.logEmoji({
@@ -314,6 +320,7 @@ async function createEmojiFromApp(user, body) {
     busyUsers.delete(user.id);
   }
   await logEmoji(user.id, input, pack);
+  shareToChannel(input, pack);
 
   // Natija botga ham yuboriladi (paket havolasi va tugmalar bilan).
   const s = await loadSession(user.id);
