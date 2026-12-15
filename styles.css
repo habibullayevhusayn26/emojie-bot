@@ -26,7 +26,7 @@
 html { background:var(--bg); scroll-behavior:smooth; scrollbar-width:none; }
 html::-webkit-scrollbar { display:none; }
 body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font:15px/1.5 var(--body); -webkit-font-smoothing:antialiased; overflow-x:hidden; }
-button,input { font:inherit; color:inherit; }
+button,input,textarea { font:inherit; color:inherit; }
 [hidden] { display:none!important; }
 code { font-size:.85em; padding:1px 6px; border-radius:6px; background:var(--surface-2); border:1px solid var(--line); }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -136,7 +136,7 @@ kbd { padding:1px 6px; border:1px solid var(--line-strong); border-radius:6px; b
   .page { padding-block:14px 120px; }
   .brand-text small { display:none; }
   .steps li { padding-right:10px; font-size:.78rem; }
-  .template-list { display:flex; flex-wrap:nowrap; overflow-x:auto; gap:8px; margin-inline:-16px; padding:2px 16px 8px; scroll-snap-type:x proximity; scrollbar-width:none; }
+  .template-list { display:flex; flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; gap:8px; margin-inline:-16px; padding:2px 16px 8px; scroll-snap-type:x proximity; scrollbar-width:none; }
   .template-list::-webkit-scrollbar { display:none; }
   .template-item { flex:none; width:68px; scroll-snap-align:start; }
   .stage { aspect-ratio:1; border-radius:20px; }
@@ -150,4 +150,87 @@ kbd { padding:1px 6px; border:1px solid var(--line-strong); border-radius:6px; b
   .actions .btn-ghost { grid-column:2; grid-row:2; padding-block:8px; font-size:.84rem; }
   .toast { bottom:calc(96px + env(safe-area-inset-bottom,0px)); }
 }
+/* --- Shablon kartochkasidagi statik rasm (thumbs/*.webp) va raqam --- */
+.template-preview { background:#11131f; }
+.template-thumb { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transition:opacity .2s; }
+.template-preview.live .template-thumb { opacity:0; }
+.template-preview:not(.live) .template-preview-media { opacity:0; }
+.template-no { position:absolute; z-index:2; top:3px; left:3px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; color:#fff; background:rgba(0,0,0,.55); font:700 10px/16px system-ui,sans-serif; text-align:center; }
+
+/* ============================================================
+   TELEGRAM MINI APP — Telegram mavzusi ranglari, telefon uchun ixcham tartib.
+   (telegram-web-app.js <html> ga --tg-theme-* o'zgaruvchilarini qo'yadi)
+   ============================================================ */
+:root.in-telegram, :root.in-telegram[data-theme] {
+  --bg: var(--tg-theme-secondary-bg-color, #efeff4);
+  --surface: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #fff));
+  --surface-2: var(--tg-theme-secondary-bg-color, #efeff4);
+  --ink: var(--tg-theme-text-color, #000);
+  --muted: var(--tg-theme-hint-color, #8e8e93);
+  --accent: var(--tg-theme-button-color, #2481cc);
+  --accent-2: var(--tg-theme-button-color, #2481cc);
+  --accent-ink: var(--tg-theme-button-text-color, #fff);
+  --accent-soft: color-mix(in srgb, var(--accent) 15%, transparent);
+  --line: color-mix(in srgb, var(--muted) 22%, transparent);
+  --line-strong: color-mix(in srgb, var(--muted) 42%, transparent);
+  --danger: var(--tg-theme-destructive-text-color, #e53935);
+  --shadow: none;
+  --display: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  --body: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+}
+.in-telegram body { font-size:15px; }
+.in-telegram .blob, .in-telegram .skip-link, .in-telegram .intro, .in-telegram .spec-chip, .in-telegram #themeBtn,
+.in-telegram .template-hint, .in-telegram .hint, .in-telegram .foot, .in-telegram .actions, .in-telegram .step3,
+.in-telegram .step-no, .in-telegram .template-label small, .in-telegram #editorHint { display:none!important; }
+
+/* Tartib: ko'rinish → shablonlar → sozlamalar */
+.in-telegram .page { display:flex; flex-direction:column; gap:10px; max-width:560px;
+  padding:10px 12px calc(20px + var(--tg-safe-area-inset-bottom, 0px) + env(safe-area-inset-bottom, 0px)); }
+.in-telegram .workspace { display:contents; }
+.in-telegram .topbar { order:0; margin:0; }
+.in-telegram .left { order:1; }
+.in-telegram .templates { order:2; margin:0; }
+.in-telegram .controls { order:3; position:static; }
+.in-telegram .brand { gap:10px; }
+.in-telegram .brand-mark { width:30px; height:30px; border-radius:9px; box-shadow:none; }
+.in-telegram .brand-text strong { font-size:1rem; font-weight:700; }
+.in-telegram .brand-text small { display:none; }
+
+/* Ko'rinish oynasi: yozuv yozayotganda ham ko'rinib turishi uchun yuqorida "yopishib" turadi */
+.in-telegram .left { position:sticky; top:0; z-index:5; margin-inline:-12px; padding:0 12px 6px; background:var(--bg); }
+.in-telegram .stage { aspect-ratio:auto; height:clamp(220px, 40vh, 340px); border-radius:18px; border:0; }
+.in-telegram .lottie-container { width:min(86cqh, 92cqw); height:min(86cqh, 92cqw); margin-top:0; border-radius:16px; box-shadow:none; }
+.in-telegram .stage-toolbar { top:8px; left:8px; right:8px; }
+.in-telegram .chip { padding:5px 9px; font-size:.75rem; }
+.in-telegram .chip-group, .in-telegram .play-chip { border-radius:11px; }
+.in-telegram #playLabel { display:none; }
+
+/* Kartalar: Telegram bo'limlari uslubida */
+.in-telegram .card { padding:12px; border:0; border-radius:16px; }
+.in-telegram .card-title { margin:0 0 10px; font-size:.78rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+
+/* Shablonlar: gorizontal qator */
+.in-telegram .template-list { display:flex; flex-wrap:nowrap; justify-content:flex-start; gap:8px; overflow-x:auto; margin:0 -12px; padding:2px 12px 4px;
+  scroll-snap-type:x proximity; scroll-padding-inline:12px; scrollbar-width:none; overscroll-behavior-x:contain; }
+.in-telegram .template-list::-webkit-scrollbar { display:none; }
+.in-telegram .template-item { flex:none; width:72px; padding:3px; gap:3px; border-radius:12px; border-width:2px; background:transparent; scroll-snap-align:start; }
+.in-telegram .template-item:hover { transform:none; box-shadow:none; }
+.in-telegram .template-item.active { border-color:var(--accent); background:var(--accent-soft); box-shadow:none; }
+.in-telegram .template-preview { border-radius:9px; }
+.in-telegram .template-label strong { font-size:.66rem; font-weight:600; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.in-telegram .template-check { display:none; }
+.in-telegram .template-item:active { transform:scale(.96); }
+
+/* Sozlamalar */
+.in-telegram .field { gap:6px; margin-bottom:14px; }
+.in-telegram label, .in-telegram .color-controls legend, .in-telegram .size-meter-head { font-size:.72rem; font-weight:600; letter-spacing:.03em; }
+.in-telegram input[type="text"], .in-telegram input[type="number"], .in-telegram textarea { padding:11px 12px; border-radius:12px; font-size:16px; /* iOS: 16px dan kichik bo'lsa zoom qiladi */ }
+.in-telegram .field-note { font-size:.74rem; }
+.in-telegram .thickness-input-wrap { grid-template-columns:minmax(0,1fr) 64px; }
+.in-telegram .color-option { padding:6px 8px; }
+.in-telegram .size-meter { padding:10px 12px; border:0; }
+.in-telegram .meter-track { height:6px; }
+.in-telegram .editor-status { margin:8px 0 0; font-size:.8rem; }
+.in-telegram .toast { bottom:calc(16px + var(--tg-safe-area-inset-bottom, 0px)); }
+
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; scroll-behavior:auto!important; } }

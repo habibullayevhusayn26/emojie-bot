@@ -457,8 +457,10 @@ async function loadTemplatePreview(template, container) {
     animation.addEventListener('DOMLoaded', () => {
       state.previewReady.add(template.id);
       const frame = template.previewFrame || 0;
-      if (container.parentElement?.dataset.playing === 'true' && !prefersReducedMotion()) animation.goToAndPlay(frame, true);
-      else animation.goToAndStop(frame, true);
+      if (container.parentElement?.dataset.playing === 'true' && !prefersReducedMotion()) {
+        container.parentElement.classList.add('live'); // rasm o'rniga jonli animatsiya
+        animation.goToAndPlay(frame, true);
+      } else animation.goToAndStop(frame, true);
     });
     return animation;
   })();
@@ -477,11 +479,13 @@ function setTemplatePreviewPlaying(template, preview, playing) {
   const animation = state.previewAnimations.get(template.id);
   const frame = template.previewFrame || 0;
   if (!playing) {
+    preview.classList.remove('live'); // yana statik rasm ko'rinadi
     if (animation) animation.goToAndStop(frame, true);
     return;
   }
   if (prefersReducedMotion()) return;
   if (animation && state.previewReady.has(template.id)) {
+    preview.classList.add('live');
     animation.goToAndPlay(frame, true);
     return;
   }
@@ -495,6 +499,7 @@ function updateSize() {
   els.sizeBar.style.width = `${Math.min(100, bytes / MAX_BYTES * 100)}%`;
   els.sizeBar.dataset.level = bytes > MAX_BYTES ? 'over' : bytes / MAX_BYTES > 0.8 ? 'warn' : 'ok';
   els.download.disabled = bytes > MAX_BYTES;
+  syncMainButton();
 }
 function updateText(text) {
   if (state.template.bankCardTarget) {
@@ -631,35 +636,39 @@ async function selectTemplate(template) {
   } catch (error) { status('Shablonni yuklab bo‘lmadi. Qayta urinib ko‘ring.', true); console.error(error); }
   finally { setLoading(false); }
 }
+// Kartochkalarda yengil statik rasm (thumbs/<id>.webp). Jonli animatsiya faqat sichqoncha olib borilganda
+// (kompyuterda) yuklanadi — telefonda va Telegram'da og'ir animatsiyalar umuman yuklanmaydi.
+const CAN_HOVER = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches && !IN_TELEGRAM;
 function populateTemplates() {
-  const previewObserver = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      previewObserver.unobserve(entry.target);
-      const template = TEMPLATES.find((item) => item.id === entry.target.dataset.templateId);
-      if (template) prepareTemplatePreview(template, entry.target);
-    });
-  }, { rootMargin: '120px' });
-  TEMPLATES.forEach((template) => {
+  TEMPLATES.forEach((template, index) => {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'template-item';
     button.setAttribute('role', 'option'); button.setAttribute('aria-selected', 'false'); button.dataset.templateId = template.id;
     const preview = document.createElement('span'); preview.className = 'template-preview'; preview.dataset.templateId = template.id; preview.dataset.playing = 'false'; preview.setAttribute('aria-hidden', 'true');
-    const previewMedia = document.createElement('span'); previewMedia.className = 'template-preview-media'; preview.append(previewMedia);
+    const thumb = document.createElement('img'); thumb.className = 'template-thumb'; thumb.src = `thumbs/${template.id}.webp`;
+    thumb.alt = ''; thumb.width = 72; thumb.height = 72; thumb.loading = 'lazy'; thumb.decoding = 'async';
+    const previewMedia = document.createElement('span'); previewMedia.className = 'template-preview-media'; preview.append(thumb, previewMedia);
+    // Raqam — botdagi tugmalar va rasmdagi raqamlar bilan bir xil (1–11).
+    const number = document.createElement('span'); number.className = 'template-no'; number.textContent = String(index + 1); preview.append(number);
     const label = document.createElement('span'); label.className = 'template-label';
     const name = document.createElement('strong'); name.textContent = template.name.replace(/ Template$/, '');
     const badge = document.createElement('small'); badge.textContent = template.badge;
     label.append(name, badge); const check = document.createElement('span'); check.className = 'template-check'; check.setAttribute('aria-hidden', 'true'); check.textContent = '✓';
     button.append(preview, label, check);
-    button.addEventListener('click', () => selectTemplate(template));
-    button.addEventListener('mouseenter', () => setTemplatePreviewPlaying(template, preview, true));
-    button.addEventListener('mouseleave', () => setTemplatePreviewPlaying(template, preview, false));
-    button.addEventListener('focusin', () => setTemplatePreviewPlaying(template, preview, true));
-    button.addEventListener('focusout', (event) => {
-      if (!button.contains(event.relatedTarget)) setTemplatePreviewPlaying(template, preview, false);
+    button.addEventListener('click', () => {
+      if (state.template === template) return;
+      haptic('selection');
+      button.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+      selectTemplate(template);
     });
+    if (CAN_HOVER) {
+      button.addEventListener('mouseenter', () => setTemplatePreviewPlaying(template, preview, true));
+      button.addEventListener('mouseleave', () => setTemplatePreviewPlaying(template, preview, false));
+      button.addEventListener('focusin', () => setTemplatePreviewPlaying(template, preview, true));
+      button.addEventListener('focusout', (event) => {
+        if (!button.contains(event.relatedTarget)) setTemplatePreviewPlaying(template, preview, false);
+      });
+    }
     els.templateList.append(button);
-    if (previewObserver) previewObserver.observe(preview);
-    else prepareTemplatePreview(template, preview);
   });
 }
 function setBg(value) {
@@ -679,11 +688,34 @@ function reset() {
   updateText(els.text.value); storageRemove(editorKey()); toast('Asl holatga qaytarildi');
 }
 // Mini App: emojini bot serveriga yuborib, foydalanuvchining emoji paketiga qo'shadi.
+// --- Telegram yordamchilari ---
+/** Telefonni yengil tebratish: 'selection' | 'success' | 'error' | 'light'. */
+function haptic(type) {
+  if (!IN_TELEGRAM) return;
+  try {
+    if (type === 'selection') tg.HapticFeedback?.selectionChanged();
+    else if (type === 'light') tg.HapticFeedback?.impactOccurred('light');
+    else tg.HapticFeedback?.notificationOccurred(type);
+  } catch {}
+}
+const MAIN_TEXT = '✨ Emoji paketga qo‘shish';
+let packBusy = false;
+/** Telegram'ning pastki asosiy tugmasi: fayl hajmi oshsa yoki so'rov ketayotgan bo'lsa — o'chiq. */
+function syncMainButton() {
+  if (!IN_TELEGRAM || !tg.MainButton) return;
+  const ready = Boolean(state.animation) && !els.download.disabled && !packBusy;
+  tg.MainButton.setText(els.download.disabled && !packBusy ? 'Hajm 64 KB dan oshdi' : MAIN_TEXT);
+  if (ready) tg.MainButton.enable(); else tg.MainButton.disable();
+}
+
+// Mini App: emojini bot serveriga yuborib, foydalanuvchining emoji paketiga qo'shadi.
 async function addToPack() {
-  if (!state.animation || els.download.disabled) return;
-  if (!updateText(els.text.value)) return;
-  const haptic = (type) => { try { tg.HapticFeedback?.notificationOccurred(type); } catch {} };
+  if (packBusy || !state.animation || els.download.disabled) return;
+  if (!updateText(els.text.value)) { haptic('error'); return; }
+  packBusy = true;
   els.download.disabled = true;
+  tg.MainButton?.showProgress?.(false);
+  syncMainButton();
   status('Emoji paketga qo‘shilmoqda…');
   try {
     const response = await fetch('api/emoji', {
@@ -701,21 +733,23 @@ async function addToPack() {
         palette: state.palette
       })
     });
-    const result = await response.json().catch(() => ({ ok: false, error: 'Server javob bermadi.' }));
+    const result = await response.json().catch(() => ({ ok: false, error: 'Server javob bermadi. Internetni tekshiring.' }));
     if (!result.ok) throw new Error(result.error || 'Xatolik yuz berdi.');
     haptic('success');
     status(`Qo‘shildi! Paketda ${result.count}/${result.max} ta emoji.`);
-    toast(result.created ? 'Emoji paketingiz yaratildi ✨' : 'Emoji paketga qo‘shildi ✨');
     const message = `«${result.title}» paketida endi ${result.count} ta emoji bor. Natija botga ham yuborildi.`;
     try {
-      tg.showPopup({ title: 'Tayyor ✨', message, buttons: [{ id: 'open', type: 'default', text: 'Paketni ochish' }, { type: 'close' }] },
+      tg.showPopup({ title: result.created ? 'Paket yaratildi ✨' : 'Qo‘shildi ✨', message,
+        buttons: [{ id: 'open', type: 'default', text: 'Paketni ochish' }, { type: 'close' }] },
         (id) => { if (id === 'open') tg.openTelegramLink(result.link); });
-    } catch { /* eski Telegram versiyasi — status matni yetarli */ }
+    } catch { toast(result.created ? 'Emoji paketingiz yaratildi ✨' : 'Emoji paketga qo‘shildi ✨'); }
   } catch (error) {
     haptic('error');
     status(error.message, true);
-    toast(error.message, true);
+    try { tg.showAlert(error.message); } catch { toast(error.message, true); }
   } finally {
+    packBusy = false;
+    tg.MainButton?.hideProgress?.();
     els.download.disabled = false;
     updateSize();
   }
@@ -736,7 +770,21 @@ async function init() {
     // Mini App: to'liq ekran va Telegram mavzusi (yorug'/qorong'i).
     tg.ready();
     tg.expand();
-    const applyTelegramTheme = () => { if (!storageGet('husaynTgsTheme')) document.documentElement.dataset.theme = tg.colorScheme === 'dark' ? 'dark' : 'light'; };
+    // Varaqlaganda Mini App tasodifan yopilib ketmasin; sarlavha va fon — Telegram ranglarida.
+    try { tg.disableVerticalSwipes?.(); } catch {}
+    try { tg.setHeaderColor?.('secondary_bg_color'); tg.setBackgroundColor?.('secondary_bg_color'); } catch {}
+    // Asosiy amal — Telegram'ning pastki tugmasi.
+    if (tg.MainButton) {
+      tg.MainButton.setParams({ text: MAIN_TEXT, is_visible: true, has_shine_effect: true });
+      tg.MainButton.onClick(addToPack);
+      syncMainButton();
+    }
+    // Klaviaturada "Enter" — klaviaturani yopish (bir qatorli matnda).
+    els.text.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !state.template.wrappedTextTarget) els.text.blur();
+    });
+    // Telegram ichida mavzu doim Telegram'niki (o'z mavzu tugmasi yashirilgan).
+    const applyTelegramTheme = () => { document.documentElement.dataset.theme = tg.colorScheme === 'dark' ? 'dark' : 'light'; };
     applyTelegramTheme();
     tg.onEvent?.('themeChanged', applyTelegramTheme);
     document.documentElement.classList.add('in-telegram');

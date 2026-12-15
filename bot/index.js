@@ -495,6 +495,9 @@ async function setupMenuButton() {
 }
 
 if (require.main === module) {
+  // Kutilmagan xato botni butunlay o'chirib yubormasin — logga yoziladi, bot ishlashda davom etadi.
+  process.on('unhandledRejection', (reason) => console.error('Kutilmagan xato (promise):', reason?.stack || reason));
+  process.on('uncaughtException', (error) => console.error('Kutilmagan xato:', error?.stack || error));
   main().catch((error) => {
     console.error('Bot ishga tushmadi:', error.message);
     if (/mongo|ECONNREFUSED|querySrv|authentication|Server selection/i.test(error.message)) {

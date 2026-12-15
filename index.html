@@ -9,9 +9,17 @@
     <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
     <link rel="icon" type="image/svg+xml" href="logo.svg" />
     <link rel="apple-touch-icon" href="logo.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Manrope:wght@400;500;600;700&display=swap" />
+    <script>
+      // Telegram ichida: tizim shrifti (tezroq). Oddiy brauzerda: chiroyli Google shriftlari.
+      (function () {
+        var tg = window.Telegram && window.Telegram.WebApp;
+        if (tg && tg.initData) { document.documentElement.classList.add('in-telegram'); return; }
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Manrope:wght@400;500;600;700&display=swap';
+        document.head.appendChild(link);
+      })();
+    </script>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -123,7 +131,11 @@
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.0.4/pako.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js"></script>
-    <script src="templates/data.js"></script>
+    <script>
+      // Barcha shablonlar to'plami (2.3 MB) faqat fayl sifatida ochilganda kerak (file:// da fetch ishlamaydi).
+      // Serverda (Mini App) esa faqat tanlangan shablon yuklanadi.
+      if (location.protocol === 'file:') document.write('<script src="templates/data.js"><\/script>');
+    </script>
     <script src="app.js"></script>
   </body>
 </html>

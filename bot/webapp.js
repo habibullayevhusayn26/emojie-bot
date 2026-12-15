@@ -20,6 +20,7 @@ const STATIC = new Map([
   ['templates/data.js', 'text/javascript; charset=utf-8']
 ]);
 const TEMPLATE_JSON = /^templates\/[a-z0-9-]+\.json$/;
+const THUMB = /^thumbs\/[a-z0-9-]+\.webp$/;
 const MAX_BODY = 16 * 1024;
 const INIT_DATA_MAX_AGE = 24 * 60 * 60; // soniya
 
@@ -49,7 +50,7 @@ function validateInitData(initData, token, maxAge = INIT_DATA_MAX_AGE) {
 const fileCache = new Map();
 function loadStatic(rel) {
   if (fileCache.has(rel)) return fileCache.get(rel);
-  const type = STATIC.get(rel) || (TEMPLATE_JSON.test(rel) ? 'application/json; charset=utf-8' : null);
+  const type = STATIC.get(rel) || (TEMPLATE_JSON.test(rel) ? 'application/json; charset=utf-8' : THUMB.test(rel) ? 'image/webp' : null);
   if (!type) return null;
   const file = path.join(ROOT, rel);
   if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) return null;

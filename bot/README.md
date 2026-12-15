@@ -68,3 +68,13 @@ bloklash va majburiy obuna Mini App'da ham ishlaydi.
 - **Kompyuterda** Telegram faqat HTTPS manzilni ochadi: tunnel (masalan, `ngrok http 3000`) oching va
   `.env` ga `WEBAPP_URL=https://….ngrok-free.app/app/` yozing. Brauzerda esa `http://localhost:3000/app/` ochiladi
   (u yerda paketga qo'shish ishlamaydi — faqat TGS yuklab olinadi).
+
+### Shablon rasmlari (thumbs)
+
+Mini App'da shablon kartochkalarida og'ir animatsiyalar o'rniga kichik rasmlar (`../thumbs/*.webp`, jami ~40 KB)
+turadi. Shablon qo'shsangiz yoki o'zgartirsangiz, ularni qayta yarating (Chrome kerak):
+
+```
+node build-thumbs.js            # loyiha papkasida
+node build-data.js              # file:// orqali ochish uchun templates/data.js
+```
