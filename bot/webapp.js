@@ -76,12 +76,12 @@ function sendText(res, status, text) {
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
 }
-function readJson(req) {
+function readJson(req, maxBody = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > MAX_BODY) { reject(new Error('too large')); req.destroy(); return; }
+      if (size > maxBody) { reject(new Error('too large')); req.destroy(); return; }
       chunks.push(chunk);
     });
     req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch (error) { reject(error); } });
@@ -92,7 +92,7 @@ function readJson(req) {
 /**
  * @param token        BOT_TOKEN
  * @param createEmoji  async (user, body) => { status, body } — index.js dagi mantiq
- * @param webhook      { path, handle } | null
+ * @param webhook      { path, secret, process(update) } | null
  */
 function createServer({ token, createEmoji, webhook = null }) {
   const cooldown = new Map(); // userId -> oxirgi so'rov vaqti (spamdan himoya)
@@ -101,7 +101,18 @@ function createServer({ token, createEmoji, webhook = null }) {
     const url = new URL(req.url, 'http://localhost');
     const pathname = decodeURIComponent(url.pathname);
     try {
-      if (webhook && req.method === 'POST' && pathname === webhook.path) return webhook.handle(req, res);
+      if (webhook && req.method === 'POST' && pathname === webhook.path) {
+        // Telegram'ga DARHOL javob beramiz, update esa fonda ishlanadi.
+        // Aks holda uzoq ish (emoji paket yaratish) paytida Telegram 10 soniyadan keyin
+        // xuddi shu xabarni qayta-qayta yuboradi ("Yaratilmoqda..." takrorlanib ketadi).
+        const header = req.headers['x-telegram-bot-api-secret-token'];
+        if (header !== webhook.secret) return sendText(res, 401, 'secret');
+        let update;
+        try { update = await readJson(req, 2 * 1024 * 1024); } catch { return sendText(res, 400, 'bad update'); }
+        sendText(res, 200, 'ok');
+        webhook.process(update);
+        return;
+      }
 
       if (req.method === 'POST' && pathname === '/app/api/emoji') {
         let body;

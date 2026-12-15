@@ -40,10 +40,19 @@ async function getSet(api, name) {
 }
 
 // Bir foydalanuvchining so'rovlari ketma-ket bajariladi (ikki marta pack yaratilmasligi uchun).
+// Har bir vazifa ko'pi bilan TASK_TIMEOUT_MS davom etadi — osilib qolsa navbat to'xtab qolmaydi.
+const TASK_TIMEOUT_MS = 2 * 60 * 1000;
 const queues = new Map();
+function withTimeout(promise) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Telegram javob bermadi (vaqt tugadi). Birozdan keyin qayta urinib ko‘ring.')), TASK_TIMEOUT_MS);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 function queued(userId, task) {
   const previous = queues.get(userId) || Promise.resolve();
-  const next = previous.catch(() => {}).then(task);
+  const next = previous.catch(() => {}).then(() => withTimeout(task()));
   queues.set(userId, next);
   next.finally(() => { if (queues.get(userId) === next) queues.delete(userId); }).catch(() => {});
   return next;

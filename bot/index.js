@@ -1,4 +1,4 @@
-const { Bot, InlineKeyboard, InputFile, GrammyError, webhookCallback } = require('grammy');
+const { Bot, InlineKeyboard, InputFile, GrammyError } = require('grammy');
 const path = require('path');
 const core = require('./core');
 const ui = require('./ui');
@@ -14,7 +14,8 @@ if (!token) {
   console.error('BOT_TOKEN topilmadi. bot/.env faylini yarating (namuna: bot/.env.example).');
   process.exit(1);
 }
-const bot = new Bot(token);
+// Telegram API so'rovi 60 soniyada javob bermasa — xato (standart ~8 daqiqa kutardi va bot "qotib" qolardi).
+const bot = new Bot(token, { client: { timeoutSeconds: 60 } });
 const store = createStore(); // MongoDB (MONGODB_URI) yoki xotira
 // Premium emoji rad etilsa, xabar oddiy emojilar bilan qayta yuboriladi.
 bot.api.config.use(ui.premiumFallback());
@@ -27,6 +28,16 @@ function session(chatId) {
   if (!sessions.has(chatId)) sessions.set(chatId, freshSession());
   return sessions.get(chatId);
 }
+
+// 0) Bir xil update ikki marta ishlanmasin (Telegram qayta yuborsa ham).
+const seenUpdates = new Set();
+bot.use((ctx, next) => {
+  const id = ctx.update.update_id;
+  if (seenUpdates.has(id)) return;
+  seenUpdates.add(id);
+  if (seenUpdates.size > 5000) seenUpdates.delete(seenUpdates.values().next().value);
+  return next();
+});
 
 // 1) Sessiyani bazadan yuklash va o'zgargan bo'lsa saqlash.
 bot.use(async (ctx, next) => {
@@ -163,7 +174,21 @@ async function askFirstStep(ctx, s) {
 const warn = (text) => `${e('warn')} ${text}`;
 
 // Tayyor emoji foydalanuvchiga yuborilmaydi — uning shaxsiy emoji pack'iga qo'shiladi.
+// Hozir emojisi yaratilayotgan foydalanuvchilar (bir vaqtda faqat bittasi).
+const busyUsers = new Set();
 async function sendSticker(ctx, s, input) {
+  const userId = ctx.from.id;
+  if (busyUsers.has(userId)) {
+    return say(ctx, `${e('wait')} Oldingi emoji hali yaratilmoqda — biroz kuting.`);
+  }
+  busyUsers.add(userId);
+  try {
+    return await createSticker(ctx, s, input);
+  } finally {
+    busyUsers.delete(userId);
+  }
+}
+async function createSticker(ctx, s, input) {
   // Emoji tayyor bo'lguncha "Yaratilmoqda..." xabari ko'rinib turadi.
   const progress = await say(ctx, `${e('wait')} <i>Yaratilmoqda...</i>`).catch(() => null);
   const removeProgress = () => {
@@ -275,14 +300,18 @@ async function createEmojiFromApp(user, body) {
   }
   const { input, error } = parseAppInput(body || {});
   if (error) return fail(400, error);
+  if (busyUsers.has(user.id)) return fail(429, 'Oldingi emoji hali yaratilmoqda — biroz kuting.');
 
   let pack;
+  busyUsers.add(user.id);
   try {
     const tgs = core.generateSticker(input);
     pack = await emojiPack.addEmoji(bot.api, { from: user, botUsername: bot.botInfo.username, tgs });
   } catch (err) {
     console.error('Mini App emoji xatosi:', err instanceof GrammyError ? err.description : err.message);
     return fail(500, err instanceof GrammyError ? 'Emojini paketga qo‘shib bo‘lmadi. Keyinroq urinib ko‘ring.' : err.message);
+  } finally {
+    busyUsers.delete(user.id);
   }
   await logEmoji(user.id, input, pack);
 
@@ -435,7 +464,12 @@ async function main() {
   const crypto = require('crypto');
   const secret = crypto.createHash('sha256').update(token).digest('hex');
   const webhook = publicUrl
-    ? { path: `/telegram/${secret.slice(0, 32)}`, handle: webhookCallback(bot, 'http', { secretToken: secret }) }
+    ? {
+        path: `/telegram/${secret.slice(0, 32)}`,
+        secret,
+        // Javob Telegram'ga darhol qaytariladi (webapp.js), update esa shu yerda fonda ishlanadi.
+        process: (update) => bot.handleUpdate(update).catch((error) => console.error('Update xatosi:', error.message))
+      }
     : null;
   createServer({ token, createEmoji: createEmojiFromApp, webhook }).listen(port, () => {
     console.log(`HTTP server: port ${port} (Mini App: http://localhost:${port}/app/)`);
