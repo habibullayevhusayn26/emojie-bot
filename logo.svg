@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Emoji Studio">
+  <defs>
+    <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="128" y2="128">
+      <stop offset="0" stop-color="#7c5cff"/>
+      <stop offset="1" stop-color="#ff4fbf"/>
+    </linearGradient>
+  </defs>
+  <!-- fon -->
+  <rect width="128" height="128" rx="30" fill="url(#bg)"/>
+  <!-- stiker (oq doira) -->
+  <circle cx="64" cy="62" r="42" fill="#fff"/>
+  <!-- qayrilgan burchak: avval kesib, so'ng buklangan qismi -->
+  <path d="M110 62 L112 112 L62 110 Z" fill="url(#bg)"/>
+  <path d="M105.8 66.2 Q73.6 71.6 68.2 103.8 Z" fill="#3a1f8f" opacity=".25" transform="translate(2.5 2.5)"/>
+  <path d="M105.8 66.2 Q73.6 71.6 68.2 103.8 Z" fill="#e6dcff" stroke="#c9b8ff" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- yuz -->
+  <ellipse cx="50" cy="55" rx="6" ry="8" fill="#5b3fd9"/>
+  <ellipse cx="78" cy="55" rx="6" ry="8" fill="#5b3fd9"/>
+  <path d="M46 72 C51 81 58 84 64 84 S77 81 82 72" fill="none" stroke="#5b3fd9" stroke-width="6" stroke-linecap="round"/>
+  <!-- uchqun -->
+  <path d="M104 10 l3.4 9.1 9.1 3.4 -9.1 3.4 -3.4 9.1 -3.4 -9.1 -9.1 -3.4 9.1 -3.4z" fill="#fff6a8"/>
+</svg>

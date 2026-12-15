@@ -58,6 +58,9 @@ const VALID_LETTER = /^[A-Za-zЁёА-Яа-я!?"';&^%$#@()*.,:+_\-]$/;
 const VALID_NAME = /^[A-Za-zЁёА-Яа-я '’ʼʻ!?";&^%$#@()*.,:+_\-]{0,20}$/;
 const VALID_CARD_NUMBER = /^[0-9 ]{0,23}$/;
 const BASE_KEY = 'husaynTgsEditorV4';
+// Telegram Mini App sifatida ochilganmi? (bot menyusidagi "Studio" tugmasi orqali)
+const tg = window.Telegram?.WebApp;
+const IN_TELEGRAM = Boolean(tg?.initData);
 const $ = (id) => document.getElementById(id);
 const els = {
   templateList: $('templateList'), container: $('lottieContainer'), panel: $('canvasPanel'),
@@ -604,9 +607,11 @@ function setTemplateUi(template) {
     : 'Harflar, raqamlar va turli tinish belgilaridan foydalaning.';
   $('letterField').hidden = !hasLargeLetter;
   $('sizeLabel').textContent = 'Fayl hajmi';
-  $('step3Label').textContent = 'Saqlang va yuklab oling';
-  $('editorHint').textContent = 'Tezkor tugmalar: Ctrl/⌘+S saqlash · Ctrl/⌘+Enter yuklab olish';
-  els.download.querySelector('.lbl').textContent = 'TGS yuklab olish';
+  $('step3Label').textContent = IN_TELEGRAM ? 'Emoji paketingizga qo‘shing' : 'Saqlang va yuklab oling';
+  $('editorHint').textContent = IN_TELEGRAM
+    ? 'Emoji shaxsiy emoji paketingizga qo‘shiladi, natija botga ham yuboriladi.'
+    : 'Tezkor tugmalar: Ctrl/⌘+S saqlash · Ctrl/⌘+Enter yuklab olish';
+  els.download.querySelector('.lbl').textContent = IN_TELEGRAM ? '✨ Emoji paketga qo‘shish' : 'TGS yuklab olish';
   els.panel.dataset.template = template.id;
 }
 async function selectTemplate(template) {
@@ -673,7 +678,50 @@ function reset() {
   state.original = structuredClone(state.source); if (state.palette) applyPalette(state.original, state.palette);
   updateText(els.text.value); storageRemove(editorKey()); toast('Asl holatga qaytarildi');
 }
+// Mini App: emojini bot serveriga yuborib, foydalanuvchining emoji paketiga qo'shadi.
+async function addToPack() {
+  if (!state.animation || els.download.disabled) return;
+  if (!updateText(els.text.value)) return;
+  const haptic = (type) => { try { tg.HapticFeedback?.notificationOccurred(type); } catch {} };
+  els.download.disabled = true;
+  status('Emoji paketga qo‘shilmoqda…');
+  try {
+    const response = await fetch('api/emoji', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        initData: tg.initData,
+        templateId: state.template.id,
+        text: state.text,
+        letter: state.letter,
+        firstName: state.cardDetails.firstName,
+        lastName: state.cardDetails.lastName,
+        number: state.cardDetails.number,
+        thickness: state.thickness,
+        palette: state.palette
+      })
+    });
+    const result = await response.json().catch(() => ({ ok: false, error: 'Server javob bermadi.' }));
+    if (!result.ok) throw new Error(result.error || 'Xatolik yuz berdi.');
+    haptic('success');
+    status(`Qo‘shildi! Paketda ${result.count}/${result.max} ta emoji.`);
+    toast(result.created ? 'Emoji paketingiz yaratildi ✨' : 'Emoji paketga qo‘shildi ✨');
+    const message = `«${result.title}» paketida endi ${result.count} ta emoji bor. Natija botga ham yuborildi.`;
+    try {
+      tg.showPopup({ title: 'Tayyor ✨', message, buttons: [{ id: 'open', type: 'default', text: 'Paketni ochish' }, { type: 'close' }] },
+        (id) => { if (id === 'open') tg.openTelegramLink(result.link); });
+    } catch { /* eski Telegram versiyasi — status matni yetarli */ }
+  } catch (error) {
+    haptic('error');
+    status(error.message, true);
+    toast(error.message, true);
+  } finally {
+    els.download.disabled = false;
+    updateSize();
+  }
+}
 function download() {
+  if (IN_TELEGRAM) { addToPack(); return; }
   if (!state.animation) return;
   const data = pako.gzip(JSON.stringify(state.animation), { level: 9 });
   if (data.byteLength > MAX_BYTES) { status('TGS hajmi 64 KB limitdan oshdi.', true); return; }
@@ -684,6 +732,19 @@ function download() {
 async function init() {
   const theme = storageGet('husaynTgsTheme');
   if (theme) document.documentElement.dataset.theme = theme;
+  if (IN_TELEGRAM) {
+    // Mini App: to'liq ekran va Telegram mavzusi (yorug'/qorong'i).
+    tg.ready();
+    tg.expand();
+    const applyTelegramTheme = () => { if (!storageGet('husaynTgsTheme')) document.documentElement.dataset.theme = tg.colorScheme === 'dark' ? 'dark' : 'light'; };
+    applyTelegramTheme();
+    tg.onEvent?.('themeChanged', applyTelegramTheme);
+    document.documentElement.classList.add('in-telegram');
+    const lead = document.querySelector('.intro .lead');
+    if (lead) lead.textContent = 'Shablonni tanlang, matn kiriting va emojini shaxsiy emoji paketingizga qo‘shing.';
+    const lastStep = document.querySelector('.intro .steps li:last-child span');
+    if (lastStep) lastStep.textContent = 'Paketga qo‘shing';
+  }
   $('themeBtn').addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = next; storageSet('husaynTgsTheme', next);

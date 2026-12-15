@@ -1,0 +1,131 @@
+// HTTP server: Telegram Mini App (sayt) + uning API si + (Render'da) Telegram webhook.
+//
+//   GET  /               — "Bot ishlayapti" (Render health check)
+//   GET  /app/           — sayt (index.html, app.js, styles.css, logo.svg, templates/…)
+//   POST /app/api/emoji  — Mini App'dan emoji yaratish (Telegram initData imzosi tekshiriladi)
+//   POST /telegram/<…>   — Telegram webhook (faqat webhook rejimida)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+const crypto = require('crypto');
+
+const ROOT = path.join(__dirname, '..');
+// Faqat shu fayllar tashqariga beriladi — bot/.env va boshqa fayllar hech qachon.
+const STATIC = new Map([
+  ['index.html', 'text/html; charset=utf-8'],
+  ['app.js', 'text/javascript; charset=utf-8'],
+  ['styles.css', 'text/css; charset=utf-8'],
+  ['logo.svg', 'image/svg+xml'],
+  ['templates/data.js', 'text/javascript; charset=utf-8']
+]);
+const TEMPLATE_JSON = /^templates\/[a-z0-9-]+\.json$/;
+const MAX_BODY = 16 * 1024;
+const INIT_DATA_MAX_AGE = 24 * 60 * 60; // soniya
+
+// --- Telegram initData imzosini tekshirish (https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app)
+function validateInitData(initData, token, maxAge = INIT_DATA_MAX_AGE) {
+  if (typeof initData !== 'string' || !initData) return null;
+  const params = new URLSearchParams(initData);
+  const hash = params.get('hash');
+  if (!hash || !/^[0-9a-f]{64}$/.test(hash)) return null;
+  params.delete('hash');
+  const dataCheckString = [...params.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, value]) => `${key}=${value}`)
+    .join('\n');
+  const secret = crypto.createHmac('sha256', 'WebAppData').update(token).digest();
+  const expected = crypto.createHmac('sha256', secret).update(dataCheckString).digest();
+  if (!crypto.timingSafeEqual(expected, Buffer.from(hash, 'hex'))) return null;
+  const authDate = Number(params.get('auth_date'));
+  if (!authDate || Date.now() / 1000 - authDate > maxAge) return null;
+  try {
+    const user = JSON.parse(params.get('user') || 'null');
+    return user && Number.isInteger(user.id) ? user : null;
+  } catch { return null; }
+}
+
+// --- Statik fayllar (xotirada, gzip bilan) ---
+const fileCache = new Map();
+function loadStatic(rel) {
+  if (fileCache.has(rel)) return fileCache.get(rel);
+  const type = STATIC.get(rel) || (TEMPLATE_JSON.test(rel) ? 'application/json; charset=utf-8' : null);
+  if (!type) return null;
+  const file = path.join(ROOT, rel);
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) return null;
+  const body = fs.readFileSync(file);
+  const entry = { type, body, gzip: zlib.gzipSync(body, { level: 9 }) };
+  fileCache.set(rel, entry);
+  return entry;
+}
+function sendStatic(req, res, rel) {
+  const entry = loadStatic(rel);
+  if (!entry) return sendText(res, 404, 'Topilmadi');
+  const gzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  res.writeHead(200, {
+    'Content-Type': entry.type,
+    'Cache-Control': rel === 'index.html' ? 'no-cache' : 'public, max-age=3600',
+    'X-Content-Type-Options': 'nosniff',
+    ...(gzip ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {})
+  });
+  res.end(gzip ? entry.gzip : entry.body);
+}
+function sendText(res, status, text) {
+  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' }).end(text);
+}
+function sendJson(res, status, data) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
+}
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) { reject(new Error('too large')); req.destroy(); return; }
+      chunks.push(chunk);
+    });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch (error) { reject(error); } });
+    req.on('error', reject);
+  });
+}
+
+/**
+ * @param token        BOT_TOKEN
+ * @param createEmoji  async (user, body) => { status, body } — index.js dagi mantiq
+ * @param webhook      { path, handle } | null
+ */
+function createServer({ token, createEmoji, webhook = null }) {
+  const cooldown = new Map(); // userId -> oxirgi so'rov vaqti (spamdan himoya)
+
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const pathname = decodeURIComponent(url.pathname);
+    try {
+      if (webhook && req.method === 'POST' && pathname === webhook.path) return webhook.handle(req, res);
+
+      if (req.method === 'POST' && pathname === '/app/api/emoji') {
+        let body;
+        try { body = await readJson(req); } catch { return sendJson(res, 400, { ok: false, error: 'Noto‘g‘ri so‘rov.' }); }
+        const user = validateInitData(body?.initData, token);
+        if (!user) return sendJson(res, 401, { ok: false, error: 'Telegram orqali oching (imzo tasdiqlanmadi).' });
+        const last = cooldown.get(user.id) || 0;
+        if (Date.now() - last < 2000) return sendJson(res, 429, { ok: false, error: 'Biroz kuting va qayta urinib ko‘ring.' });
+        cooldown.set(user.id, Date.now());
+        const result = await createEmoji(user, body);
+        return sendJson(res, result.status, result.body);
+      }
+
+      if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'Method not allowed');
+      if (pathname === '/') return sendText(res, 200, 'Bot ishlayapti');
+      if (pathname === '/app') { res.writeHead(301, { Location: '/app/' }).end(); return; }
+      if (pathname === '/app/') return sendStatic(req, res, 'index.html');
+      if (pathname.startsWith('/app/')) return sendStatic(req, res, pathname.slice('/app/'.length));
+      return sendText(res, 404, 'Topilmadi');
+    } catch (error) {
+      console.error('HTTP xato:', error);
+      if (!res.headersSent) sendJson(res, 500, { ok: false, error: 'Serverda xato. Keyinroq urinib ko‘ring.' });
+    }
+  });
+}
+
+module.exports = { createServer, validateInitData };

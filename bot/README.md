@@ -55,3 +55,16 @@ Bitta pack'ga 200 ta emoji sig'adi; to'lsa, avtomatik `#2` pack ochiladi.
 ## Premium emoji
 
 Premium emoji faqat bot egasida Telegram Premium bo'lsa ishlaydi. ID olish uchun botga premium emojini yuboring — u tayyor qatorni qaytaradi, uni `ui.js` dagi kerakli joyning `id` maydoniga qo'ying va botni qayta ishga tushiring. Telegram rad etsa, bot avtomatik oddiy emojilarga o'tadi.
+
+## Mini App (sayt botning ichida)
+
+Sayt (`../index.html`) bot serverida `/app/` manzilida ochiladi va botning **Menu → Studio** tugmasi hamda
+shablonlar menyusidagi **🎨 Studio’da ochish** tugmasi orqali Telegram ichida ishlaydi. U yerda rang, qalinlik
+va jonli ko'rinish bilan emoji tayyorlab, **✨ Emoji paketga qo'shish** bosiladi — emoji shaxsiy paketga
+qo'shiladi va natija botga ham keladi. Server har bir so'rovda Telegram imzosini (`initData`) tekshiradi;
+bloklash va majburiy obuna Mini App'da ham ishlaydi.
+
+- **Render'da** hech narsa sozlash shart emas: manzil `RENDER_EXTERNAL_URL/app/` bo'ladi.
+- **Kompyuterda** Telegram faqat HTTPS manzilni ochadi: tunnel (masalan, `ngrok http 3000`) oching va
+  `.env` ga `WEBAPP_URL=https://….ngrok-free.app/app/` yozing. Brauzerda esa `http://localhost:3000/app/` ochiladi
+  (u yerda paketga qo'shish ishlamaydi — faqat TGS yuklab olinadi).

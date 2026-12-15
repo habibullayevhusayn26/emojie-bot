@@ -40,6 +40,7 @@ code { font-size:.85em; padding:1px 6px; border-radius:6px; background:var(--sur
 .topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:clamp(20px,5vw,44px); }
 .brand { display:flex; align-items:center; gap:12px; min-width:0; }
 .brand-mark { flex:none; width:42px; height:42px; display:grid; place-items:center; border-radius:13px; color:#fff; font-size:24px; font-family:var(--emoji); background:linear-gradient(135deg,var(--accent),var(--accent-2)); }
+img.brand-mark { display:block; background:none; padding:0; object-fit:contain; box-shadow:0 6px 18px rgba(124,92,255,.35); }
 .brand-text { display:grid; line-height:1.2; min-width:0; }
 .brand-text strong { font:700 1.1rem var(--display); }
 .brand-text small { color:var(--muted); font-size:.76rem; }

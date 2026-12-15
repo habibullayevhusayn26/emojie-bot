@@ -352,6 +352,13 @@ function replaceText(animation, template, input) {
   }
 }
 
+/** { base, highlight, light } — har biri [r, g, b, a], 0..1 oralig'ida. */
+function validPalette(palette) {
+  return Boolean(palette) && typeof palette === 'object' &&
+    Object.keys(PALETTE_SOURCE).every((name) => Array.isArray(palette[name]) && palette[name].length === 4 &&
+      palette[name].every((value) => typeof value === 'number' && value >= 0 && value <= 1));
+}
+
 /**
  * Stiker yaratadi va gzip qilingan .tgs Buffer qaytaradi.
  * input: { templateId, text, letter, firstName, lastName, number, thickness }
@@ -369,7 +376,8 @@ function generateSticker(input) {
   };
   if (!THICKNESSES.includes(options.thickness.toFixed(1))) throw new Error('Qalinlik 0.5 dan 1.2 gacha bo‘lishi kerak.');
   const animation = structuredClone(loadFile(template.file));
-  if (template.colorPalette) applyPalette(animation, template.colorPalette);
+  // Rangli shablonlarda foydalanuvchi o'z ranglarini berishi mumkin (Mini App); aks holda shablon ranglari.
+  if (template.colorPalette) applyPalette(animation, validPalette(input.palette) ? input.palette : template.colorPalette);
   replaceText(animation, template, options);
   const data = zlib.gzipSync(JSON.stringify(animation), { level: 9 });
   if (data.byteLength > MAX_BYTES) throw new Error(`Stiker hajmi ${(data.byteLength / 1024).toFixed(1)} KB — Telegram limiti 64 KB. Qisqaroq matn yozing.`);

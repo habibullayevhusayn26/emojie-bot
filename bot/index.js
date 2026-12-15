@@ -6,6 +6,7 @@ const emojiPack = require('./emoji-pack');
 const { createStore } = require('./db');
 const { createAdmin, isAdmin, notifyNewUser } = require('./admin');
 const { createSubscription } = require('./subscription');
+const { createServer } = require('./webapp');
 const { e, escapeHtml } = ui;
 
 const token = process.env.BOT_TOKEN;
@@ -108,6 +109,8 @@ function templatesKeyboard() {
     const look = ui.TEMPLATE_BUTTONS[template.id] || {};
     rows.at(-1).push(ui.button(`${index + 1}`, `tpl:${template.id}`, look));
   });
+  // Mini App: ko'proq sozlama (rang, qalinlik, jonli ko'rinish) bilan yaratish.
+  if (WEBAPP_URL) rows.push([{ text: '🎨 Studio’da ochish', web_app: { url: WEBAPP_URL }, style: 'success' }]);
   return InlineKeyboard.from(rows);
 }
 const TEMPLATES_IMAGE = path.join(__dirname, 'assets', 'templates.png');
@@ -195,15 +198,23 @@ async function sendSticker(ctx, s, input) {
     // Xato matni shu xabarning o'rniga yozilgan bo'lsa — qoldiriladi.
     if (!errorShown) await removeProgress();
   }
-  // Statistika uchun bazaga yozamiz (karta raqami saqlanmaydi).
-  await store.logEmoji({
-    userId: ctx.from.id,
+  await logEmoji(ctx.from.id, input, pack);
+  s.step = null;
+  await deliverResult(ctx, s, pack);
+}
+
+/** Statistika uchun bazaga yozish (karta raqami saqlanmaydi). */
+function logEmoji(userId, input, pack) {
+  return store.logEmoji({
+    userId,
     templateId: input.templateId,
     text: input.text ?? [input.firstName, input.lastName].filter(Boolean).join(' '),
     packName: pack.name,
     customEmojiId: pack.customEmojiId || null
   }).catch((error) => console.error('Emojini bazaga yozib bo‘lmadi:', error.message));
-  s.step = null;
+}
+/** Natija xabari: yangi emoji, paket nomi, soni va tugmalar. */
+async function deliverResult(ctx, s, pack) {
   const preview = pack.customEmojiId ? `<tg-emoji emoji-id="${pack.customEmojiId}">✨</tg-emoji> ` : '';
   const text =
     `${preview}${e('check')} <b>${pack.created ? 'Emoji paketingiz yaratildi!' : 'Emoji paketingizga qo‘shildi!'}</b>\n\n` +
@@ -217,6 +228,72 @@ async function sendSticker(ctx, s, input) {
   // Oldingi natijaning tugmalari olib tashlanadi — tugmalar faqat eng oxirgi natijada.
   await dropStickerButtons(ctx, s);
   s.stickerMsg = sent.message_id;
+}
+
+// ---------------------------------------------------------------- Mini App
+// Sayt (index.html) Telegram ichida Mini App sifatida ochiladi va emojini shu yerga yuboradi.
+const str = (value) => (typeof value === 'string' ? value : '');
+/** Mini App so'rovini tekshiradi: { input } yoki { error }. Qoidalar botdagi bilan bir xil. */
+function parseAppInput(body) {
+  const template = core.getTemplate(str(body.templateId));
+  if (!template) return { error: 'Shablon topilmadi.' };
+  const thickness = Math.round(Number(body.thickness) * 10) / 10;
+  const base = {
+    templateId: template.id,
+    thickness: thickness >= 0.5 && thickness <= core.MAX_THICKNESS ? thickness : core.MAX_THICKNESS,
+    palette: body.palette
+  };
+  if (template.bankCardTarget) {
+    const firstName = str(body.firstName).trim(), lastName = str(body.lastName).trim(), number = str(body.number).trim();
+    if (!firstName || !core.validName(firstName) || !core.validName(lastName)) return { error: 'Ism va familiya 20 belgigacha, harf va tinish belgilaridan iborat bo‘lsin.' };
+    if (!/\d/.test(number) || !core.validCardNumber(number)) return { error: 'Karta raqamida faqat raqam (19 tagacha) va bo‘shliq bo‘lsin.' };
+    return { input: { ...base, firstName, lastName, number } };
+  }
+  const text = template.wrappedTextTarget ? core.normalizeText(template, str(body.text)) : str(body.text).trim();
+  if (!text.trim() || !core.validText(template, text)) return { error: `Matnda ruxsat etilmagan belgi bor yoki ${core.textLengthLimit(template)} belgidan uzun.` };
+  if (template.vectorTextTarget) {
+    const letter = str(body.letter).trim();
+    if (!letter || !core.validLetter(letter)) return { error: 'Kvadrat uchun bitta harf kiriting.' };
+    return { input: { ...base, text, letter } };
+  }
+  return { input: { ...base, text } };
+}
+async function loadSession(chatId) {
+  if (!sessions.has(chatId)) {
+    const saved = await store.loadSession(chatId).catch(() => null);
+    sessions.set(chatId, { ...freshSession(), ...saved });
+  }
+  return sessions.get(chatId);
+}
+/** webapp.js chaqiradi: user — tekshirilgan Telegram foydalanuvchisi, body — sayt yuborgan ma'lumot. */
+async function createEmojiFromApp(user, body) {
+  const fail = (status, error, extra = {}) => ({ status, body: { ok: false, error, ...extra } });
+  const dbUser = await store.touchUser(user).catch(() => null);
+  if (dbUser?.banned && !isAdmin(user.id)) return fail(403, 'Siz botdan foydalanishdan bloklangansiz.');
+  if (await subscription.blockIfMissing(bot.api, user.id)) {
+    return fail(403, 'Avval kanallarga obuna bo‘ling — botda ro‘yxat yuborildi.', { reason: 'subscribe' });
+  }
+  const { input, error } = parseAppInput(body || {});
+  if (error) return fail(400, error);
+
+  let pack;
+  try {
+    const tgs = core.generateSticker(input);
+    pack = await emojiPack.addEmoji(bot.api, { from: user, botUsername: bot.botInfo.username, tgs });
+  } catch (err) {
+    console.error('Mini App emoji xatosi:', err instanceof GrammyError ? err.description : err.message);
+    return fail(500, err instanceof GrammyError ? 'Emojini paketga qo‘shib bo‘lmadi. Keyinroq urinib ko‘ring.' : err.message);
+  }
+  await logEmoji(user.id, input, pack);
+
+  // Natija botga ham yuboriladi (paket havolasi va tugmalar bilan).
+  const s = await loadSession(user.id);
+  const ctx = { api: bot.api, chat: { id: user.id }, reply: (text, options) => bot.api.sendMessage(user.id, text, options) };
+  const before = JSON.stringify(s);
+  await deliverResult(ctx, s, pack).catch((err) => console.error('Mini App natijasini botga yuborib bo‘lmadi:', err.message));
+  if (JSON.stringify(s) !== before) await store.saveSession(user.id, s).catch(() => {});
+
+  return { status: 200, body: { ok: true, link: pack.link, title: pack.title, count: pack.count, max: emojiPack.MAX_PER_PACK, created: pack.created } };
 }
 
 bot.command(['start', 'shablonlar'], async (ctx) => {
@@ -345,31 +422,42 @@ bot.api.setMyCommands([
 
 // Render (yoki boshqa hosting) — webhook rejimi; kompyuterda — polling.
 // Render RENDER_EXTERNAL_URL ni o'zi beradi; boshqa hostingda WEBHOOK_URL ni qo'lda bering.
-const publicUrl = process.env.WEBHOOK_URL || process.env.RENDER_EXTERNAL_URL;
+const publicUrl = (process.env.WEBHOOK_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '') || null;
+// Mini App manzili (HTTPS bo'lishi shart). Render'da avtomatik: <publicUrl>/app/.
+// Kompyuterda sinash uchun WEBAPP_URL ga HTTPS tunnel manzilini bering (masalan, ngrok: https://xxxx.ngrok-free.app/app/).
+const WEBAPP_URL = process.env.WEBAPP_URL || (publicUrl ? `${publicUrl}/app/` : null);
+
 async function main() {
   await store.connect();
   console.log(`Baza: ${store.kind}`);
-  if (publicUrl) startWebhook(); else startPolling();
-}
-function startWebhook() {
-  const http = require('http');
+  await bot.init(); // bot username Mini App uchun ham kerak
+  const port = Number(process.env.PORT) || 3000;
   const crypto = require('crypto');
   const secret = crypto.createHash('sha256').update(token).digest('hex');
-  const webhookPath = `/telegram/${secret.slice(0, 32)}`;
-  const handle = webhookCallback(bot, 'http', { secretToken: secret });
-  const port = Number(process.env.PORT) || 3000;
-  http.createServer((req, res) => {
-    if (req.method === 'POST' && req.url === webhookPath) return handle(req, res);
-    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Bot ishlayapti');
-  }).listen(port, () => {
-    console.log(`Webhook rejimi: port ${port}`);
-    bot.api.setWebhook(publicUrl.replace(/\/$/, '') + webhookPath, { secret_token: secret })
+  const webhook = publicUrl
+    ? { path: `/telegram/${secret.slice(0, 32)}`, handle: webhookCallback(bot, 'http', { secretToken: secret }) }
+    : null;
+  createServer({ token, createEmoji: createEmojiFromApp, webhook }).listen(port, () => {
+    console.log(`HTTP server: port ${port} (Mini App: http://localhost:${port}/app/)`);
+  });
+  await setupMenuButton();
+  if (webhook) {
+    await bot.api.setWebhook(publicUrl + webhook.path, { secret_token: secret })
       .then(() => console.log(`Webhook o‘rnatildi: ${publicUrl}`))
       .catch((error) => console.error('Webhookni o‘rnatib bo‘lmadi (BOT_TOKEN to‘g‘rimi?):', error.description || error.message));
-  });
+  } else {
+    bot.start({ onStart: (info) => console.log(`Bot ishga tushdi (polling): @${info.username}`) });
+  }
 }
-function startPolling() {
-  bot.start({ onStart: (info) => console.log(`Bot ishga tushdi (polling): @${info.username}`) });
+/** Chat pastidagi "Menu" tugmasi Mini App'ni ochadi. */
+async function setupMenuButton() {
+  if (!WEBAPP_URL) {
+    console.log('Mini App: WEBAPP_URL yo‘q — Menu tugmasi o‘rnatilmadi (Render’da avtomatik bo‘ladi).');
+    return;
+  }
+  await bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Studio', web_app: { url: WEBAPP_URL } } })
+    .then(() => console.log(`Mini App: ${WEBAPP_URL}`))
+    .catch((error) => console.error('Menu tugmasini o‘rnatib bo‘lmadi:', error.description || error.message));
 }
 
 if (require.main === module) {
@@ -383,3 +471,4 @@ if (require.main === module) {
 }
 
 module.exports = bot; // testlar uchun
+module.exports.createEmojiFromApp = createEmojiFromApp;

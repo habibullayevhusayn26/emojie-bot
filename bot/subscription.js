@@ -85,7 +85,17 @@ function createSubscription({ store, isAdmin, onPassed }) {
     await ctx.reply(text, { parse_mode: 'HTML', reply_markup, link_preview_options: { is_disabled: true } });
   }
 
-  return { middleware, invalidate, channelUrl };
+  /** Mini App uchun: obuna bo'lmagan kanallar bo'lsa, botda obuna xabarini yuboradi va true qaytaradi. */
+  async function blockIfMissing(api, userId) {
+    if (isAdmin(userId)) return false;
+    const list = await missing(api, userId).catch(() => []);
+    if (!list.length) return false;
+    const { text, reply_markup } = gate(list);
+    await api.sendMessage(userId, text, { parse_mode: 'HTML', reply_markup, link_preview_options: { is_disabled: true } }).catch(() => {});
+    return true;
+  }
+
+  return { middleware, invalidate, channelUrl, blockIfMissing };
 }
 
 module.exports = { createSubscription, channelUrl };

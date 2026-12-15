@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Telegram uchun animatsiyali TGS stiker yozuvini tahrirlash studiyasi." />
     <title>Sticker Template Studio</title>
+    <!-- Telegram Mini App: Telegram ichida ochilganda window.Telegram.WebApp beradi (oddiy brauzerda zarar qilmaydi) -->
+    <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+    <link rel="icon" type="image/svg+xml" href="logo.svg" />
+    <link rel="apple-touch-icon" href="logo.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Manrope:wght@400;500;600;700&display=swap" />
@@ -17,7 +21,7 @@
     <div class="page">
       <header class="topbar">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">✦</span>
+          <img class="brand-mark" src="logo.svg" alt="" width="42" height="42" />
           <div class="brand-text"><strong>Template Studio</strong><small>Telegram TGS stiker muharriri</small></div>
         </div>
         <div class="top-actions">
