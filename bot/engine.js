@@ -82,12 +82,12 @@
     ], textTarget: { rootLayerLayouts: [
       { layerIndex: 10, groupName: 'ATS text', pathCount: 3, removeGroups: ['Star'], layout: { width: 136, height: 62, centerX: 251, centerY: 189 }, maxLayout: { width: 190, height: 100 } }
     ] }, textLayout: { width: 136, height: 62, centerX: 251, centerY: 189 } },
-    // Adaptiv emojilar (adaptive: true) — rangsiz (oq), Telegram ularni matn rangiga bo'yaydi (needs_repainting).
+    // Adaptiv emojilar (adaptive: true) — animatsiyasiz, rangsiz (oq), Telegram ularni matn rangiga bo'yaydi (needs_repainting).
     // Asosiy ro'yxatda raqamsiz, alohida "🌗 Adaptiv emojilar" menyusida; alohida adaptiv pack'ga qo'shiladi.
     // adaptiveText: matn iloji boricha katta — 1 yoki 2 qatordan qaysi biri kattaroq chiqsa, shu tanlanadi.
     { id: 'adaptive-text', name: 'Adaptiv matn', file: 'adaptive-text.json', adaptive: true, maxTextLength: 16, textTarget: {},
-      adaptiveText: { layerIndex: 0, groupName: 'text', width: 470, height: 400, centerX: 256, centerY: 256, lineSpacing: 0.92 },
-      textLayout: { width: 470, height: 400, centerX: 256, centerY: 256 } }
+      adaptiveText: { layerIndex: 0, groupName: 'text', width: 492, height: 410, centerX: 256, centerY: 256, lineSpacing: 0.92 },
+      textLayout: { width: 492, height: 410, centerX: 256, centerY: 256 } }
   ];
   const MAX_BYTES = 64 * 1024;
   const MAX_LENGTH = 12;
