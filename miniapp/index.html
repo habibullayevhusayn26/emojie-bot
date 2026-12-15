@@ -42,6 +42,17 @@
       <span class="pack-go" id="packGo" aria-hidden="true">↗</span>
     </button>
 
+    <div class="tools">
+      <button class="tool" id="dlOpen" type="button">
+        <span class="tool-icon" aria-hidden="true">📥</span>
+        <span class="tool-body"><b>Yuklab olish</b><small>TGS + PNG fayl</small></span>
+      </button>
+      <button class="tool" id="premOpen" type="button">
+        <span class="tool-icon tool-icon-prem" aria-hidden="true">💎</span>
+        <span class="tool-body"><b>Premium</b><small id="premState">ko‘rish</small></span>
+      </button>
+    </div>
+
     <nav class="filters" id="filters" aria-label="Toifalar"></nav>
     <div class="grid" id="grid" role="list"></div>
     <p class="foot">Emoji shaxsiy to‘plamingizga qo‘shiladi · Telegram Premium bilan ishlatiladi</p>
@@ -105,9 +116,66 @@
         <button class="soft" id="againBtn" type="button">✨ Yana yaratish</button>
         <button class="soft" id="galleryBtn" type="button">🎨 Boshqa shablon</button>
       </div>
+      <button class="soft soft-wide" id="doneFilesBtn" type="button" hidden>📥 TGS + PNG faylini olish 💎</button>
       <p class="done-tip">Natija botga ham yuborildi. To‘plamni bir marta qo‘shib oling — keyingi emojilar unga o‘zi tushadi.</p>
     </div>
   </section>
+
+  <!-- 4. Emoji yuklab olish (TGS + PNG) -->
+  <section class="screen" id="screen-download" aria-label="Emoji yuklab olish">
+    <header class="sub-head">
+      <span class="sub-icon" aria-hidden="true">📥</span>
+      <div>
+        <h2>Emoji yuklab olish</h2>
+        <p>To‘plam havolasini qo‘ying va emojini tanlang — bot uni <b>TGS</b> va <b>PNG</b> qilib yuboradi. Telegram Premium shart emas.</p>
+      </div>
+    </header>
+    <div class="panel">
+      <label class="field">
+        <span class="field-label">Emoji to‘plam havolasi</span>
+        <span class="link-row">
+          <input class="input input-link" id="packLink" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+                 enterkeyhint="go" placeholder="t.me/addemoji/..." />
+          <button class="go-btn" id="packLoad" type="button" aria-label="Ochish">→</button>
+        </span>
+      </label>
+      <div class="row-2 dl-quick">
+        <button class="soft" id="myPackBtn" type="button">📦 Mening to‘plamim</button>
+        <button class="soft" id="pasteBtn" type="button">📋 Qo‘yish</button>
+      </div>
+      <p class="msg" id="dlMsg" role="status" aria-live="polite">Havolani emoji to‘plamdagi «Ulashish» tugmasidan olasiz.</p>
+    </div>
+    <div class="dl-pack" id="dlPack" hidden>
+      <div class="dl-head"><b id="dlTitle"></b><small id="dlCount"></small></div>
+      <div class="emoji-grid" id="dlGrid" role="list"></div>
+    </div>
+  </section>
+
+  <!-- 5. Premium -->
+  <section class="screen" id="screen-premium" aria-label="Premium">
+    <div class="prem-hero">
+      <div class="prem-gem" aria-hidden="true">💎</div>
+      <h2>Premium</h2>
+      <p id="premStatus">Yuklanmoqda…</p>
+    </div>
+    <ul class="perks">
+      <li><i>📥</i><span>Har bir emojining <b>TGS</b> fayli</span></li>
+      <li><i>🖼</i><span><b>PNG</b> rasm — Telegram Premium shart emas</span></li>
+      <li><i>🧩</i><span>Istalgan to‘plamdagi emoji va stikerlar</span></li>
+    </ul>
+    <div class="prem-body" id="premBody"></div>
+  </section>
+
+  <!-- Emoji ko'rinishi (pastdan chiquvchi oyna) -->
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet-card" role="dialog" aria-label="Emoji">
+      <div class="sheet-art" id="sheetArt"></div>
+      <p class="sheet-meta" id="sheetMeta"></p>
+      <button class="cta" id="sheetSend" type="button">📥 TGS + PNG yuborish</button>
+      <button class="soft" type="button" data-close>Yopish</button>
+    </div>
+  </div>
 
   <!-- Majburiy obuna -->
   <section class="screen" id="screen-gate" aria-label="Obuna">

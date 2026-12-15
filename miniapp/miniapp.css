@@ -223,6 +223,90 @@ input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bo
 .gate-item b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gate-item em { font-style: normal; color: var(--link); font-size: .85rem; }
 
+/* ---------- Galereya: qo'shimcha bo'limlar ---------- */
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.tool { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; border-radius: var(--r-md); background: var(--card); text-align: left;
+  transition: transform .15s var(--ease); }
+.tool:active { transform: scale(.97); }
+.tool-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; font-size: 19px; background: var(--brand-soft); }
+.tool-icon-prem { background: linear-gradient(135deg, color-mix(in srgb, #38bdf8 30%, transparent), color-mix(in srgb, var(--brand-2) 30%, transparent)); }
+.tool-body { display: grid; min-width: 0; line-height: 1.25; }
+.tool-body b { font-size: .9rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-body small { color: var(--muted); font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-body small.is-on { color: #16a34a; font-weight: 700; }
+.soft-wide { width: 100%; margin-top: 10px; }
+
+/* ---------- Emoji yuklab olish ---------- */
+.sub-head { display: flex; gap: 12px; align-items: flex-start; margin: 6px 2px 14px; }
+.sub-head h2 { margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; }
+.sub-head p { margin: 3px 0 0; color: var(--muted); font-size: .84rem; }
+.sub-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-size: 22px; background: var(--brand-soft); }
+.link-row { display: flex; gap: 8px; }
+.input-link { font-size: 15px; font-weight: 600; }
+.dl-quick .soft { background: var(--bg); white-space: nowrap; box-shadow: inset 0 0 0 1px var(--line); }
+.go-btn { flex: none; width: 52px; border-radius: 16px; color: #fff; font-size: 20px; font-weight: 800; background: var(--brand); transition: transform .15s; }
+.go-btn:active { transform: scale(.94); }
+.go-btn:disabled { opacity: .5; }
+.dl-pack { margin-top: 14px; padding: 14px; border-radius: var(--r-lg); background: var(--card); animation: rise .4s var(--ease); }
+.dl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 2px 10px; }
+.dl-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-head small { flex: none; color: var(--muted); font-size: .78rem; }
+.emoji-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.emoji-cell { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; background: var(--bg); overflow: hidden;
+  font-size: 26px; transition: transform .15s var(--ease); animation: rise .35s var(--ease) both; animation-delay: calc(min(var(--i, 0), 30) * 12ms); }
+.emoji-cell:active { transform: scale(.92); }
+.emoji-cell img { width: 82%; height: 82%; object-fit: contain; }
+.emoji-cell .kind { position: absolute; right: 3px; bottom: 3px; padding: 0 4px; border-radius: 6px; font-size: .55rem; font-weight: 800; color: #fff; background: rgba(0,0,0,.45); }
+
+/* Pastdan chiquvchi oyna */
+.sheet { position: fixed; inset: 0; z-index: 40; display: grid; align-items: end; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); animation: fade .2s ease both; }
+@keyframes fade { from { opacity: 0; } }
+.sheet-card { position: relative; display: grid; gap: 10px; justify-items: center; width: 100%; max-width: 560px; margin: 0 auto;
+  padding: 18px 16px calc(16px + var(--safe-b)); border-radius: 28px 28px 0 0; background: var(--bg); animation: sheet-up .32s var(--ease) both; }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+.sheet-art { position: relative; width: min(56vw, 220px); aspect-ratio: 1; border-radius: 28px; overflow: hidden; background: var(--art); }
+.sheet-art > div, .sheet-art img, .sheet-art video { position: absolute; inset: 6%; width: 88% !important; height: 88% !important; object-fit: contain; }
+.sheet-art svg, .sheet-art canvas { width: 100% !important; height: 100% !important; display: block; }
+.sheet-meta { margin: 0; color: var(--muted); font-size: .84rem; text-align: center; }
+.sheet .cta, .sheet .soft { width: 100%; }
+
+/* ---------- Premium ---------- */
+.prem-hero { display: grid; justify-items: center; gap: 6px; margin: 10px 0 14px; text-align: center; }
+.prem-hero h2 { margin: 4px 0 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
+.prem-hero p { margin: 0; color: var(--muted); }
+.prem-hero p.is-on { color: #16a34a; font-weight: 700; }
+.prem-gem { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 28px; font-size: 42px;
+  background: linear-gradient(135deg, color-mix(in srgb, #38bdf8 35%, transparent), color-mix(in srgb, var(--brand-2) 35%, transparent));
+  box-shadow: 0 18px 40px -16px var(--brand-1); animation: float 3s ease-in-out infinite; }
+.perks { display: grid; gap: 8px; margin: 0 0 14px; padding: 14px; list-style: none; border-radius: var(--r-lg); background: var(--card); }
+.perks li { display: flex; align-items: center; gap: 10px; font-size: .9rem; }
+.perks li i { flex: none; font-style: normal; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--brand-soft); }
+.prem-body { display: grid; gap: 10px; animation: rise .35s var(--ease); }
+.price { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin: 2px 0 4px; }
+.price b { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; }
+.price span { color: var(--muted); }
+.pay-card { display: grid; gap: 12px; padding: 16px; border-radius: var(--r-lg); background: var(--card); }
+.pay-row { display: grid; gap: 4px; }
+.pay-row small { color: var(--muted); font-size: .76rem; font-weight: 600; }
+.copy { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 14px;
+  background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--line); text-align: left; transition: transform .15s; }
+.copy:active { transform: scale(.98); }
+.copy b { font-size: 1.12rem; font-weight: 800; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.copy em { flex: none; font-style: normal; color: var(--link); font-size: .8rem; font-weight: 700; }
+.copy.is-amount b { font-size: 1.4rem; background: var(--brand); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.warn { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: .8rem; background: color-mix(in srgb, #f59e0b 14%, transparent); }
+.hint { margin: 0; color: var(--muted); font-size: .8rem; text-align: center; }
+.ring { position: relative; display: grid; place-items: center; width: 132px; height: 132px; margin: 6px auto; border-radius: 50%;
+  background: conic-gradient(var(--brand-1) calc(var(--p, 1) * 360deg), var(--line) 0); }
+.ring::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--bg); }
+.ring b { position: relative; font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ring small { position: absolute; bottom: 30px; color: var(--muted); font-size: .72rem; }
+.state-card { display: grid; justify-items: center; gap: 8px; padding: 18px 16px; border-radius: var(--r-lg); background: var(--card); text-align: center; }
+.state-card h3 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+.state-card p { margin: 0; color: var(--muted); font-size: .86rem; }
+.state-icon { font-size: 40px; animation: pop .5s var(--spring) both; }
+
 /* ---------- Toast ---------- */
 .toast { position: fixed; z-index: 50; left: 50%; bottom: calc(18px + var(--safe-b)); max-width: min(92vw, 420px); padding: 12px 18px;
   border-radius: 16px; color: var(--bg); background: var(--ink); font-weight: 600; font-size: .9rem; transform: translateX(-50%);

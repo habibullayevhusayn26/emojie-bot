@@ -47,8 +47,8 @@ const userName = (user) => escapeHtml([user?.firstName, user?.lastName].filter(B
  * @param adminIds [id] — to'lov xabarlari yuboriladigan adminlar
  * @param token    BOT_TOKEN — fayllarni yuklab olish uchun
  */
-function createPremium({ store, isAdmin, adminIds, token }) {
-  let api = null; // start() da beriladi (fon xabarlari uchun)
+function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) {
+  let api = botApi; // fon xabarlari uchun (start() ham beradi)
   const userbot = createUserbot({ onMessage: (message) => handleCardMessage(message) });
 
   // ---------------------------------------------------------------- Sozlamalar
@@ -429,6 +429,50 @@ function createPremium({ store, isAdmin, adminIds, token }) {
     }
   }
 
+  // ---------------------------------------------------------------- Studio (Mini App) uchun
+  // Bot bilan bir xil mantiq: noyob summa, 1 daqiqa kutish (Studio o'zi sanaydi), keyin — adminga so'rov.
+  async function appStatus(userId) {
+    const [s, user] = await Promise.all([settings(), store.getUser(userId).catch(() => null)]);
+    return {
+      premium: isAdmin(userId) || isActive(user), admin: isAdmin(userId),
+      until: user?.premiumUntil || null, onSale: onSale(s), price: s.price, days: s.days
+    };
+  }
+  function invoiceForApp(payment, s) {
+    return {
+      id: payment._id, amount: payment.amount, amountText: formatSum(payment.amount), price: payment.price, days: payment.days,
+      card: formatCard(s.card), holder: s.holder || '', expiresAt: payment.expiresAt
+    };
+  }
+  async function appBuy(userId) {
+    if (isAdmin(userId)) return { error: 'Adminlarga premium shart emas.' };
+    const { payment, settings: s, error } = await createInvoice(userId).catch((err) => ({ error: err.message }));
+    return error ? { error } : { invoice: invoiceForApp(payment, s) };
+  }
+  /** Hisob holati: paid | pending | expired | cancelled (yoki null — hisob topilmadi). */
+  async function appCheck(userId, id) {
+    let payment = await store.getPayment(String(id || ''));
+    if (!payment || payment.userId !== userId) return null;
+    if (payment.status === 'pending' && userbot.status().connected) {
+      await userbot.sync();
+      payment = await store.getPayment(payment._id);
+    }
+    let status = payment.status;
+    if (status === 'pending' && new Date(payment.expiresAt).getTime() + LATE_GRACE < Date.now()) status = 'expired';
+    const user = status === 'paid' ? await store.getUser(userId).catch(() => null) : null;
+    return { status, until: user?.premiumUntil || null, adminAsked: Boolean(payment.adminAsked) };
+  }
+  async function appAsk(from, id) {
+    const payment = await store.getPayment(String(id || ''));
+    if (!payment || payment.userId !== from.id) return { error: 'Hisob topilmadi.' };
+    if (payment.status !== 'pending') return { error: payment.status === 'paid' ? 'To‘lov allaqachon qabul qilingan.' : 'Hisob bekor qilingan.' };
+    if (!payment.adminAsked) {
+      await store.updatePayment(payment._id, { adminAsked: true });
+      await notifyAdminsToConfirm(payment, from);
+    }
+    return { ok: true };
+  }
+
   function start(botApi) {
     api = botApi;
     userbot.start().catch(() => {});
@@ -440,7 +484,8 @@ function createPremium({ store, isAdmin, adminIds, token }) {
 
   return {
     composer, start, settings, saveSettings, onSale, isPremium, grant, handleCardMessage,
-    userbotStatus: () => userbot.status(), syncUserbot: () => userbot.sync(), offerKeyboard
+    userbotStatus: () => userbot.status(), syncUserbot: () => userbot.sync(), offerKeyboard,
+    appStatus, appBuy, appCheck, appAsk
   };
 }
 

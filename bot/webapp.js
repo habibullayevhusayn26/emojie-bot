@@ -5,6 +5,8 @@
 //   POST /app/api/me     — foydalanuvchi profili: ismi, emoji to'plami, majburiy obuna holati
 //   GET  /app/api/config — bot username (Telegram'dan tashqarida ochilganda havola uchun)
 //   POST /app/api/emoji  — Mini App'dan emoji yaratish (Telegram initData imzosi tekshiriladi)
+//   POST /app/api/<nom>  — qo'shimcha yo'nalishlar (routes): premium, to'plam, TGS/PNG yuborish (studio-api.js)
+//   GET  /app/api/thumb  — emoji kichik rasmi (imzolangan havola, studio-api.js)
 //   POST /telegram/<…>   — Telegram webhook (faqat webhook rejimida)
 const http = require('http');
 const fs = require('fs');
@@ -100,8 +102,10 @@ function readJson(req, maxBody = MAX_BODY) {
  * @param getProfile   async (user) => { status, body } — Mini App ochilganda
  * @param config       () => object — ochiq sozlamalar (bot username)
  * @param webhook      { path, secret, process(update) } | null
+ * @param routes       { [nom]: { handler: async (user, body) => { status, body }, maxBody?, cooldownMs? } } — POST /app/api/<nom>
+ * @param getThumb     async (URLSearchParams) => { type, body } | null — GET /app/api/thumb
  */
-function createServer({ token, createEmoji, getProfile = null, config = () => ({}), webhook = null }) {
+function createServer({ token, createEmoji, getProfile = null, config = () => ({}), webhook = null, routes = {}, getThumb = null }) {
   const cooldown = new Map(); // userId -> oxirgi so'rov vaqti (spamdan himoya)
 
   return http.createServer(async (req, res) => {
@@ -142,6 +146,29 @@ function createServer({ token, createEmoji, getProfile = null, config = () => ({
         cooldown.set(user.id, Date.now());
         const result = await createEmoji(user, body);
         return sendJson(res, result.status, result.body);
+      }
+
+      const routeName = req.method === 'POST' && pathname.startsWith('/app/api/') ? pathname.slice('/app/api/'.length) : null;
+      const route = routeName && Object.hasOwn(routes, routeName) ? routes[routeName] : null;
+      if (route) {
+        let body;
+        try { body = await readJson(req, route.maxBody || MAX_BODY); } catch { return sendJson(res, 400, { ok: false, error: 'Noto‘g‘ri yoki juda katta so‘rov.' }); }
+        const user = validateInitData(body?.initData, token);
+        if (!user) return sendJson(res, 401, { ok: false, error: 'Telegram orqali oching (imzo tasdiqlanmadi).' });
+        if (route.cooldownMs) {
+          const key = `${routeName}:${user.id}`;
+          if (Date.now() - (cooldown.get(key) || 0) < route.cooldownMs) return sendJson(res, 429, { ok: false, error: 'Biroz kuting va qayta urinib ko‘ring.' });
+          cooldown.set(key, Date.now());
+        }
+        const result = await route.handler(user, body);
+        return sendJson(res, result.status, result.body);
+      }
+
+      if (req.method === 'GET' && pathname === '/app/api/thumb' && getThumb) {
+        const file = await getThumb(url.searchParams);
+        if (!file) return sendText(res, 404, 'Topilmadi');
+        res.writeHead(200, { 'Content-Type': file.type, 'Cache-Control': 'public, max-age=604800, immutable', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(file.body);
       }
 
       if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'Method not allowed');

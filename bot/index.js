@@ -6,6 +6,7 @@ const emojiPack = require('./emoji-pack');
 const { createStore } = require('./db');
 const { createAdmin, isAdmin, notifyNewUser, announceEmoji, ADMIN_IDS } = require('./admin');
 const { createPremium } = require('./premium');
+const { createStudioApi } = require('./studio-api');
 const { createSubscription } = require('./subscription');
 const { createServer } = require('./webapp');
 const { e, escapeHtml } = ui;
@@ -78,7 +79,7 @@ const subscription = createSubscription({ store, isAdmin, onPassed: (ctx) => sho
 bot.use(subscription.middleware);
 
 // 4) Admin panel (/admin, /id, /ban, /unban, majburiy obuna kanallari, premium sozlamalari).
-const premium = createPremium({ store, isAdmin, adminIds: [...ADMIN_IDS], token });
+const premium = createPremium({ store, isAdmin, adminIds: [...ADMIN_IDS], token, api: bot.api });
 bot.use(createAdmin({ store, session, subscription, premium }));
 
 // 5) Premium: /premium, to'lov, "📥 TGS fayl" tugmasi, custom emoji / stiker yuborilsa — fayli.
@@ -360,7 +361,21 @@ async function createEmojiFromApp(user, body) {
   await deliverResult(ctx, s, pack).catch((err) => console.error('Mini App natijasini botga yuborib bo‘lmadi:', err.message));
   if (JSON.stringify(s) !== before) await store.saveSession(user.id, s).catch(() => {});
 
-  return { status: 200, body: { ok: true, link: pack.link, title: pack.title, count: pack.count, max: emojiPack.MAX_PER_PACK, created: pack.created } };
+  return {
+    status: 200,
+    body: {
+      ok: true, link: pack.link, title: pack.title, count: pack.count, max: emojiPack.MAX_PER_PACK, created: pack.created,
+      packName: pack.name, customEmojiId: pack.customEmojiId || null // "📥 TGS + PNG" uchun
+    }
+  };
+}
+
+/** Studio API: premium va "Emoji yuklab olish" (TGS + PNG) — studio-api.js. */
+function studioApi() {
+  return createStudioApi({
+    api: bot.api, token, store, premium, isAdmin, emojiPack, subscription,
+    botUsername: () => bot.botInfo.username
+  });
 }
 
 bot.command(['start', 'shablonlar'], async (ctx) => {
@@ -534,7 +549,11 @@ async function main() {
         process: (update) => bot.handleUpdate(update).catch((error) => console.error('Update xatosi:', error.message))
       }
     : null;
-  createServer({ token, createEmoji: createEmojiFromApp, getProfile: getProfileFromApp, config: () => ({ bot: bot.botInfo.username }), webhook }).listen(port, () => {
+  const studio = studioApi();
+  createServer({
+    token, createEmoji: createEmojiFromApp, getProfile: getProfileFromApp, config: () => ({ bot: bot.botInfo.username }), webhook,
+    routes: studio.routes, getThumb: studio.getThumb
+  }).listen(port, () => {
     console.log(`HTTP server: port ${port} (Mini App: http://localhost:${port}/app/)`);
   });
   await setupMenuButton();
@@ -574,3 +593,6 @@ if (require.main === module) {
 module.exports = bot; // testlar uchun
 module.exports.createEmojiFromApp = createEmojiFromApp;
 module.exports.getProfileFromApp = getProfileFromApp;
+
+module.exports.studioApi = studioApi;
+module.exports.premium = premium;

@@ -59,6 +59,17 @@ for (const [text, expected] of parseCases) {
   console.log(`${ok ? '✓' : '✗'} karta xabari: ${JSON.stringify(text.split('\n')[0])} -> ${JSON.stringify(got)}`);
 }
 
+// Studio: emoji to'plam havolasidan nomini olish
+const { setNameFrom } = require('./studio-api');
+for (const [input, expected] of [
+  ['https://t.me/addemoji/Husayn_Pack', 'Husayn_Pack'], ['t.me/addstickers/Cats123', 'Cats123'],
+  ['tg://addemoji?set=MyPack', 'MyPack'], ['MyPack', 'MyPack'], ['salom dunyo', null], ['https://t.me/addemoji/../x', null]
+]) {
+  const got = setNameFrom(input);
+  if (got !== expected) failed++;
+  console.log(`${got === expected ? '✓' : '✗'} havola: ${input} -> ${got}`);
+}
+
 // Premium to'lov oqimi (xotira bazasi, userbotsiz)
 async function premiumFlow() {
   delete process.env.USERBOT_SESSION; delete process.env.MONGODB_URI; // xotira bazasi

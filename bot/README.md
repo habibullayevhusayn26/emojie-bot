@@ -123,7 +123,12 @@ botning **Menu → Studio** tugmasi va shablonlar menyusidagi **🎨 Studio’da
 
 - **Galereya** — salomlashuv, shaxsiy to'plam kartasi, toifalar, shablonlar (1–11, botdagi raqamlar bilan bir xil).
 - **Muharrir** — jonli ko'rinish, tezkor so'zlar, 8 ta rang palitrasi + o'z rangi, harf qalinligi.
-- **Tayyor** — konfetti, natija, "To'plamni ochish" (Telegram'ning pastki tugmasi).
+- **Tayyor** — konfetti, natija, "To'plamni ochish" (Telegram'ning pastki tugmasi), "📥 TGS + PNG faylini olish" (premium).
+- **📥 Yuklab olish** — emoji to'plam havolasi (`t.me/addemoji/…` yoki `t.me/addstickers/…`) yoki "Mening to'plamim" →
+  emojini tanlash → bot asl faylni (TGS / WEBM / WEBP) va **PNG** ni chatga yuboradi (premium). Telegram Premium shart emas.
+  PNG Studio'ning o'zida chiziladi (lottie → canvas, 512×512, shaffof fon, eng to'la kadr tanlanadi).
+- **💎 Premium** — narx, karta va summa (nusxa tugmalari), "✅ To'lov qildim" → 1 daqiqa kutish (har 5 soniyada tekshiruv) →
+  topilmasa "📨 Adminga so'rov yuborish". Mantiq botdagi bilan bir xil (`premium.js`); API — `studio-api.js`.
 - Majburiy obuna va bloklash Mini App'da ham ishlaydi; server har so'rovda Telegram imzosini tekshiradi.
 
 Emoji chizish mantig'i `engine.js` da — bot (`core.js` orqali) va Mini App bir xil faylni ishlatadi.
