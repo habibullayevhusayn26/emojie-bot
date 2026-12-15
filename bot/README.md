@@ -62,8 +62,9 @@ Click/Payme shartnomasi yo'q — pul to'g'ridan-to'g'ri admin kartasiga tushadi:
 2. Kartaga pul tushganda **@CardXabarBot** admin akkauntiga xabar yuboradi.
 3. **Userbot** (admin akkaunti, `userbot.js`) shu xabarni o'qiydi, summani ochiq hisob bilan solishtiradi va premiumni
    **avtomatik** yoqadi. Foydalanuvchi va adminlarga xabar boradi. Bitta bildirishnoma faqat bitta hisobni yopadi.
-4. Foydalanuvchi **✅ To'ladim** ni bosganda ham to'lov topilmasa, adminga **✅ Tasdiqlash / ❌ Rad etish** tugmalari bilan xabar
-   boradi (zaxira yo'l, userbot ulanmagan bo'lsa ham ishlaydi).
+4. Pulni o'tkazgach foydalanuvchi **✅ To'lov qildim** ni bosadi. Bot **1 daqiqa** davomida (har 10 soniyada) to'lovni
+   tekshiradi va qolgan vaqtni ko'rsatib turadi. Topilmasa, **📨 Adminga so'rov yuborish** tugmasi chiqadi — adminga
+   **✅ Tasdiqlash / ❌ Rad etish** tugmalari bilan xabar boradi (zaxira yo'l, userbot ulanmagan bo'lsa ham ishlaydi).
 
 Muddat tugashidan 3 kun oldin va tugaganda bot **🔄 Uzaytirish** tugmasi bilan eslatma yuboradi.
 Karta bilan avtomatik pul yechish (haqiqiy avtoto'lov) Click/Payme shartnomasiz mumkin emas — uzaytirishni foydalanuvchi o'zi to'laydi.

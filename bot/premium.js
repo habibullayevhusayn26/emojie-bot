@@ -6,7 +6,8 @@
 //   2. Foydalanuvchi shu summani admin kartasiga o'tkazadi.
 //   3. Karta bildirishnomasi (@CardXabarBot) admin akkauntiga keladi — userbot.js uni o'qiydi, summani hisob bilan
 //      solishtiradi va premiumni avtomatik yoqadi. Bitta bildirishnoma faqat bitta hisobni yopadi.
-//   4. Userbot ulanmagan bo'lsa yoki to'lov topilmasa — admin "✅ Tasdiqlash" tugmasi bilan qo'lda tasdiqlaydi.
+//   4. Foydalanuvchi "✅ To'lov qildim" ni bosadi — bot 1 daqiqa kutadi. Topilmasa, "📨 Adminga so'rov yuborish" tugmasi
+//      chiqadi va admin "✅ Tasdiqlash" bilan qo'lda tasdiqlaydi.
 // Muddat tugashidan oldin va tugaganda foydalanuvchiga "Uzaytirish" tugmasi bilan eslatma boradi.
 //
 // Sozlamalar (narx, muddat, karta) — admin panel → 💎 Premium.
@@ -20,10 +21,13 @@ const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const INVOICE_TTL = 30 * MIN;      // hisob amal qilish muddati
 const LATE_GRACE = 15 * MIN;       // muddatdan keyin kelgan to'lov ham qabul qilinadi
 const EARLY_SKEW = 2 * MIN;        // serverlar soati farqi
+const CONFIRM_WAIT = MIN;          // "To'lov qildim" dan keyin shuncha kutiladi, keyin — "Adminga so'rov yuborish"
+const CONFIRM_STEP = 10 * 1000;    // kutish paytida har 10 soniyada tekshiriladi
 const REMIND_BEFORE = 3 * DAY;     // tugashidan oldin eslatma
 const MAX_FILES = 10;              // bitta xabardan ko'pi bilan nechta fayl
 const DEFAULTS = { enabled: false, price: 0, days: 30, card: '', holder: '' };
 const html = { parse_mode: 'HTML' };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const formatSum = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const formatCard = (card) => String(card || '').replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ');
@@ -91,9 +95,9 @@ function createPremium({ store, isAdmin, adminIds, token }) {
       `⏳ Hisob <b>${formatTime(payment.expiresAt)}</b> gacha amal qiladi\n\n` +
       `⚠️ Summa <b>tiyinigacha aniq</b> bo‘lsin (${formatSum(payment.amount)}, ${formatSum(payment.price)} emas) — ` +
       'to‘lov aynan shu summa orqali avtomatik topiladi.\n\n' +
-      '<i>O‘tkazganingizdan keyin 1–2 daqiqada premium o‘zi yoqiladi. Kechiksa — «To‘ladim» ni bosing.</i>';
+      '<i>Pulni o‘tkazganingizdan keyin «✅ To‘lov qildim» tugmasini bosing.</i>';
     const reply_markup = InlineKeyboard.from([
-      [{ text: '✅ To‘ladim — tekshirish', callback_data: `prem:check:${payment._id}`, style: 'success' }],
+      [{ text: '✅ To‘lov qildim', callback_data: `prem:check:${payment._id}`, style: 'success' }],
       [{ text: '✖️ Bekor qilish', callback_data: `prem:cancel:${payment._id}`, style: 'danger' }]
     ]);
     return { text, reply_markup };
@@ -124,7 +128,7 @@ function createPremium({ store, isAdmin, adminIds, token }) {
       _id: crypto.randomBytes(5).toString('hex'),
       userId, price: s.price, days: s.days,
       amount: await uniqueAmount(s.price),
-      status: 'pending', createdAt: now, expiresAt: new Date(now.getTime() + INVOICE_TTL), checks: 0
+      status: 'pending', createdAt: now, expiresAt: new Date(now.getTime() + INVOICE_TTL)
     };
     await store.createPayment(payment);
     return { payment, settings: s };
@@ -240,32 +244,89 @@ function createPremium({ store, isAdmin, adminIds, token }) {
     await store.updatePayment(payment._id, { message: sent.message_id });
   });
 
-  composer.callbackQuery(/^prem:check:(\w+)$/, async (ctx) => {
-    let payment = await store.getPayment(ctx.match[1]);
-    if (!payment || payment.userId !== ctx.from.id) return ctx.answerCallbackQuery({ text: 'Hisob topilmadi.' });
-    if (payment.status === 'paid') return ctx.answerCallbackQuery({ text: '✅ To‘lov allaqachon qabul qilingan.' });
-    if (payment.status === 'cancelled') return ctx.answerCallbackQuery({ text: 'Bu hisob bekor qilingan.' });
-    if (new Date(payment.expiresAt).getTime() + LATE_GRACE < Date.now()) {
-      return ctx.answerCallbackQuery({ text: '⌛ Hisob muddati tugagan. Pul o‘tkazgan bo‘lsangiz — admin bilan bog‘laning.', show_alert: true });
-    }
-    await userbot.sync();
-    payment = await store.getPayment(payment._id);
-    if (payment.status === 'paid') return ctx.answerCallbackQuery({ text: '✅ To‘lov topildi! Premium yoqildi.' });
+  // "✅ To'lov qildim": bot 1 daqiqa davomida (har 10 soniyada) @CardXabarBot xabarlarini tekshiradi.
+  // Topilsa — completePayment xabarni "To'lov qabul qilindi" ga almashtiradi.
+  // Topilmasa — "📨 Adminga so'rov yuborish" tugmasi chiqadi.
+  const watching = new Set(); // hozir kutilayotgan hisoblar (bir hisob — bitta kutish)
+  const waitView = (payment, left) => ({
+    text: '⏳ <b>To‘lov tekshirilmoqda...</b>\n\n' +
+      `💰 Summa: <b>${formatSum(payment.amount)} so‘m</b>\n` +
+      `🕐 Qoldi: <b>${left} soniya</b>\n\n` +
+      '<i>Karta bildirishnomasi kelishi bilan premium yoqiladi.</i>',
+    reply_markup: { inline_keyboard: [] }
+  });
+  const notFoundView = (payment) => ({
+    text: '⚠️ <b>To‘lov 1 daqiqada topilmadi.</b>\n\n' +
+      `Pulni aynan <b>${formatSum(payment.amount)} so‘m</b> qilib o‘tkazgan bo‘lsangiz — adminga so‘rov yuboring, u qo‘lda tekshiradi.\n\n` +
+      '<i>Bildirishnoma kechiksa ham, kelishi bilan premium avtomatik yoqiladi.</i>',
+    reply_markup: InlineKeyboard.from([
+      [{ text: '📨 Adminga so‘rov yuborish', callback_data: `prem:ask:${payment._id}`, style: 'primary' }],
+      [{ text: '🔄 Qayta tekshirish', callback_data: `prem:check:${payment._id}`, style: 'success' }],
+      [{ text: '✖️ Bekor qilish', callback_data: `prem:cancel:${payment._id}`, style: 'danger' }]
+    ])
+  });
+  /** Hisob hali kutilayotgan holatdami (aks holda foydalanuvchiga sababini aytadi). */
+  async function pendingPaymentFor(ctx, id) {
+    const payment = await store.getPayment(id);
+    if (!payment || payment.userId !== ctx.from.id) { await ctx.answerCallbackQuery({ text: 'Hisob topilmadi.' }); return null; }
+    if (payment.status === 'paid') { await ctx.answerCallbackQuery({ text: '✅ To‘lov allaqachon qabul qilingan.' }); return null; }
+    if (payment.status === 'cancelled') { await ctx.answerCallbackQuery({ text: 'Bu hisob bekor qilingan.' }); return null; }
+    return payment;
+  }
 
-    const checks = (payment.checks || 0) + 1;
-    await store.updatePayment(payment._id, { checks });
-    // Userbot ishlamasa yoki ikkinchi marta ham topilmasa — adminga qo'lda tekshirish uchun yuboriladi (bir marta).
-    const askAdmin = !payment.adminAsked && (!userbot.status().connected || checks >= 2);
-    if (askAdmin) {
+  async function waitForPayment(payment, chatId, messageId) {
+    const edit = ({ text, reply_markup }) => api.editMessageText(chatId, messageId, text, { ...html, reply_markup }).catch(() => {});
+    const isPaid = async () => (await store.getPayment(payment._id))?.status !== 'pending';
+    const deadline = Date.now() + CONFIRM_WAIT;
+    try {
+      while (Date.now() < deadline) {
+        if (userbot.status().connected) await userbot.sync();
+        if (await isPaid()) return; // xabar completePayment da yangilangan
+        const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (left <= 0) break;
+        await edit(waitView(payment, left));
+        await sleep(Math.min(CONFIRM_STEP, deadline - Date.now()));
+      }
+      if (userbot.status().connected) await userbot.sync();
+      if (await isPaid()) return;
+      await edit(notFoundView(payment));
+    } finally {
+      watching.delete(payment._id);
+    }
+  }
+
+  composer.callbackQuery(/^prem:check:(\w+)$/, async (ctx) => {
+    const payment = await pendingPaymentFor(ctx, ctx.match[1]);
+    if (!payment) return;
+    if (new Date(payment.expiresAt).getTime() + LATE_GRACE < Date.now()) {
+      await ctx.answerCallbackQuery();
+      return ctx.editMessageText(notFoundView(payment).text.replace('1 daqiqada topilmadi', 'topilmadi, hisob muddati tugagan'),
+        { ...html, reply_markup: notFoundView(payment).reply_markup }).catch(() => {});
+    }
+    if (watching.has(payment._id)) return ctx.answerCallbackQuery({ text: '⏳ Tekshirilmoqda, kuting...' });
+    watching.add(payment._id);
+    await ctx.answerCallbackQuery({ text: '⏳ Tekshirilmoqda...' });
+    const message = ctx.callbackQuery.message;
+    if (message && payment.message !== message.message_id) await store.updatePayment(payment._id, { message: message.message_id });
+    // Fonda: webhook javobi kutib qolmasin.
+    waitForPayment(payment, ctx.chat.id, message?.message_id ?? payment.message)
+      .catch((error) => console.error('To‘lovni kutishda xato:', error.message));
+  });
+
+  composer.callbackQuery(/^prem:ask:(\w+)$/, async (ctx) => {
+    const payment = await pendingPaymentFor(ctx, ctx.match[1]);
+    if (!payment) return;
+    if (!payment.adminAsked) {
       await store.updatePayment(payment._id, { adminAsked: true });
       await notifyAdminsToConfirm(payment, ctx.from);
     }
-    return ctx.answerCallbackQuery({
-      show_alert: true,
-      text: askAdmin || payment.adminAsked
-        ? '⏳ To‘lov hali topilmadi. Admin tekshirib, qo‘lda tasdiqlaydi — biroz kuting.'
-        : '⏳ To‘lov hali kelmadi. Bildirishnoma 1–2 daqiqa kechikishi mumkin — keyinroq yana bosing.'
-    });
+    await ctx.answerCallbackQuery({ text: '📨 Adminga yuborildi' });
+    await ctx.editMessageText(
+      '📨 <b>So‘rov adminga yuborildi.</b>\n\n' +
+      `💰 Summa: <b>${formatSum(payment.amount)} so‘m</b>\n\n` +
+      'Admin kartani tekshirib tasdiqlagach, premium yoqiladi va sizga xabar keladi.',
+      { ...html, reply_markup: InlineKeyboard.from([[{ text: '🔄 Qayta tekshirish', callback_data: `prem:check:${payment._id}`, style: 'success' }]]) }
+    ).catch(() => {});
   });
 
   composer.callbackQuery(/^prem:cancel:(\w+)$/, async (ctx) => {
@@ -311,7 +372,7 @@ function createPremium({ store, isAdmin, adminIds, token }) {
       `👤 <a href="tg://user?id=${payment.userId}">${name}</a>${from.username ? ' @' + escapeHtml(from.username) : ''} · <code>${payment.userId}</code>\n` +
       `💵 Kutilgan summa: <b>${formatSum(payment.amount)} so‘m</b>\n` +
       `🕓 Hisob: ${formatDate(payment.createdAt)}\n\n` +
-      'Foydalanuvchi «To‘ladim» ni bosdi, lekin to‘lov avtomatik topilmadi' +
+      'Foydalanuvchi «To‘lov qildim» ni bosdi, lekin to‘lov 1 daqiqada avtomatik topilmadi' +
       (userbot.status().connected ? '' : ' (userbot ulanmagan)') + '. Kartangizni tekshiring.';
     const reply_markup = InlineKeyboard.from([[
       { text: '✅ Tasdiqlash', callback_data: `adm:pay:ok:${payment._id}`, style: 'success' },
