@@ -154,6 +154,10 @@ function resultKeyboard(packUrl) {
   ]);
 }
 
+// Matn kiritish bosqichlaridagi "Bekor qilish" tugmasi.
+const cancelKeyboard = () => InlineKeyboard.from([[ui.button('Bekor qilish', 'cancel', { style: 'danger', icon: { emoji: '✖️', id: '' } })]]);
+const ask = (ctx, text) => say(ctx, text, { reply_markup: cancelKeyboard() });
+
 function textPrompt(template) {
   if (template.wrappedTextTarget) {
     return `${e('write')} Matnni yuboring (<b>${core.textLengthLimit(template)}</b> belgigacha, ko‘pi bilan 2 qator).`;
@@ -168,8 +172,8 @@ function resetSteps(s) {
 }
 async function askFirstStep(ctx, s) {
   const template = resetSteps(s);
-  if (template.bankCardTarget) return say(ctx, `${e('card')} Karta egasining ismini yuboring (<b>20</b> belgigacha).`);
-  return say(ctx, textPrompt(template));
+  if (template.bankCardTarget) return ask(ctx, `${e('card')} Karta egasining ismini yuboring (<b>20</b> belgigacha).`);
+  return ask(ctx, textPrompt(template));
 }
 const warn = (text) => `${e('warn')} ${text}`;
 
@@ -399,6 +403,16 @@ bot.callbackQuery('again', async (ctx) => {
   await askFirstStep(ctx, s);
 });
 
+// Matn kiritishni bekor qilish: tanlov va kiritilganlar tozalanadi, shablonlar menyusi qaytadi.
+bot.callbackQuery('cancel', async (ctx) => {
+  await ctx.answerCallbackQuery({ text: 'Bekor qilindi' });
+  const s = session(ctx.chat.id);
+  s.templateId = null;
+  s.step = null;
+  s.draft = {};
+  await showTemplates(ctx);
+});
+
 // Eski xabarlardagi qalinlik tugmalari uchun.
 bot.callbackQuery(/^th:/, (ctx) => ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Qalinlik endi avtomatik.' }));
 
@@ -430,7 +444,7 @@ bot.on('message:text', async (ctx) => {
       if (template.vectorTextTarget) {
         s.draft.text = text;
         s.step = 'letter';
-        return say(ctx, `${e('letter')} Kvadrat ichidagi katta harfni yuboring (bitta belgi).`);
+        return ask(ctx, `${e('letter')} Kvadrat ichidagi katta harfni yuboring (bitta belgi).`);
       }
       return sendSticker(ctx, s, { templateId: template.id, text });
     }
@@ -444,14 +458,14 @@ bot.on('message:text', async (ctx) => {
       if (!firstName || !core.validName(firstName)) return say(ctx, warn('Ism 20 belgigacha, faqat harflar va tinish belgilaridan iborat bo‘lsin.'));
       s.draft.firstName = firstName;
       s.step = 'lastName';
-      return say(ctx, `${e('write')} Familiyani yuboring (kerak bo‘lmasa <code>-</code> yuboring).`);
+      return ask(ctx, `${e('write')} Familiyani yuboring (kerak bo‘lmasa <code>-</code> yuboring).`);
     }
     case 'lastName': {
       const lastName = raw.trim() === '-' ? '' : raw.trim();
       if (!core.validName(lastName)) return say(ctx, warn('Familiya 20 belgigacha, faqat harflar va tinish belgilaridan iborat bo‘lsin.'));
       s.draft.lastName = lastName;
       s.step = 'number';
-      return say(ctx, `${e('number')} Karta raqamini yuboring (masalan: <code>8600 1234 5678 9012</code>).\n\n${e('warn')} <i>Haqiqiy karta raqamingizni yozmang — bu faqat bezak uchun.</i>`);
+      return ask(ctx, `${e('number')} Karta raqamini yuboring (masalan: <code>8600 1234 5678 9012</code>).\n\n${e('warn')} <i>Haqiqiy karta raqamingizni yozmang — bu faqat bezak uchun.</i>`);
     }
     case 'number': {
       const number = raw.trim();
