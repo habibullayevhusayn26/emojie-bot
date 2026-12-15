@@ -42,5 +42,51 @@ for (const [id, text] of bad) {
   console.log(`${ok ? '✓' : '✗'} rad etildi: ${JSON.stringify(text)}`);
 }
 
-console.log(failed ? `\n${failed} ta xato` : `\nHammasi o‘tdi. Fayllar: ${outDir}`);
-process.exit(failed ? 1 : 0);
+// @CardXabarBot xabarlarini tahlil qilish
+const { parseCardMessage } = require('./card-parser');
+const parseCases = [
+  ['🟢 Пополнение\n➕ 15 037.00 UZS\n💳 HUMOCARD *1234\n🕓 12:30 15.12.2026\n💰 1 250 000.00 UZS', { amount: 15037, credit: true, cardTail: '1234' }],
+  ['💸 To‘ldirish\nSumma: 15,037.00 so‘m\nKarta: 8600 **** **** 1234', { amount: 15037, credit: true, cardTail: '1234' }],
+  ['🔴 Оплата\n➖ 15 037.00 UZS\n📍 KORZINKA\n💳 *1234', { amount: 15037, credit: false, cardTail: '1234' }],
+  ['Списание -20 000,50 сум', { amount: 20000.5, credit: false, cardTail: null }],
+  ['Perevod na kartu 1.015.037,00 UZS', { amount: 1015037, credit: true, cardTail: null }],
+  ['Salom, bu oddiy xabar', null]
+];
+for (const [text, expected] of parseCases) {
+  const got = parseCardMessage(text);
+  const ok = JSON.stringify(got) === JSON.stringify(expected);
+  if (!ok) failed++;
+  console.log(`${ok ? '✓' : '✗'} karta xabari: ${JSON.stringify(text.split('\n')[0])} -> ${JSON.stringify(got)}`);
+}
+
+// Premium to'lov oqimi (xotira bazasi, userbotsiz)
+async function premiumFlow() {
+  delete process.env.USERBOT_SESSION; delete process.env.MONGODB_URI; // xotira bazasi
+  const { createStore } = require('./db');
+  const { createPremium } = require('./premium');
+  const store = createStore();
+  const premium = createPremium({ store, isAdmin: () => false, adminIds: [], token: 'x' });
+  await store.touchUser({ id: 42, first_name: 'Ali' });
+  await premium.saveSettings({ enabled: true, price: 15000, days: 30, card: '8600123412341234' });
+  const check = (name, ok) => { if (!ok) failed++; console.log(`${ok ? '✓' : '✗'} premium: ${name}`); };
+
+  const open = await store.openPayments(new Date(0));
+  check('ochiq hisob yo‘q', open.length === 0);
+  const now = new Date();
+  await store.createPayment({ _id: 'p1', userId: 42, price: 15000, days: 30, amount: 15037, status: 'pending', createdAt: now, expiresAt: new Date(now.getTime() + 30 * 60000) });
+  check('premium hali yo‘q', !(await premium.isPremium(42)));
+  check('boshqa summa mos kelmaydi', !(await premium.handleCardMessage({ id: 1, text: '➕ 15 036.00 UZS *1234', date: new Date() })));
+  check('boshqa karta mos kelmaydi', !(await premium.handleCardMessage({ id: 2, text: '➕ 15 037.00 UZS *9999', date: new Date() })));
+  check('chiqim mos kelmaydi', !(await premium.handleCardMessage({ id: 3, text: '🔴 Оплата ➖ 15 037.00 UZS *1234', date: new Date() })));
+  check('to‘g‘ri to‘lov tasdiqlanadi', Boolean(await premium.handleCardMessage({ id: 4, text: '🟢 Пополнение ➕ 15 037.00 UZS *1234', date: new Date() })));
+  check('premium yoqildi', await premium.isPremium(42));
+  check('bir xabar ikki marta ishlamaydi', !(await premium.handleCardMessage({ id: 4, text: '🟢 Пополнение ➕ 15 037.00 UZS *1234', date: new Date() })));
+  const user = await store.getUser(42);
+  const days = Math.round((user.premiumUntil - Date.now()) / 86400000);
+  check(`muddat 30 kun (${days})`, days === 30);
+}
+
+premiumFlow().catch((error) => { failed++; console.log('✗ premium:', error.message); }).finally(() => {
+  console.log(failed ? `\n${failed} ta xato` : `\nHammasi o‘tdi. Fayllar: ${outDir}`);
+  process.exit(failed ? 1 : 0);
+});

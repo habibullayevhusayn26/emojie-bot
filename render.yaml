@@ -16,3 +16,9 @@ services:
         value: emojieee_bot
       - key: ADMIN_IDS
         sync: false
+      - key: TG_API_ID
+        sync: false
+      - key: TG_API_HASH
+        sync: false
+      - key: USERBOT_SESSION
+        sync: false

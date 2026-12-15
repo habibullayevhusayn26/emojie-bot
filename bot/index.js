@@ -4,7 +4,8 @@ const core = require('./core');
 const ui = require('./ui');
 const emojiPack = require('./emoji-pack');
 const { createStore } = require('./db');
-const { createAdmin, isAdmin, notifyNewUser, announceEmoji } = require('./admin');
+const { createAdmin, isAdmin, notifyNewUser, announceEmoji, ADMIN_IDS } = require('./admin');
+const { createPremium } = require('./premium');
 const { createSubscription } = require('./subscription');
 const { createServer } = require('./webapp');
 const { e, escapeHtml } = ui;
@@ -76,8 +77,12 @@ bot.use(async (ctx, next) => {
 const subscription = createSubscription({ store, isAdmin, onPassed: (ctx) => showTemplates(ctx) });
 bot.use(subscription.middleware);
 
-// 4) Admin panel (/admin, /id, /ban, /unban, majburiy obuna kanallari).
-bot.use(createAdmin({ store, session, subscription }));
+// 4) Admin panel (/admin, /id, /ban, /unban, majburiy obuna kanallari, premium sozlamalari).
+const premium = createPremium({ store, isAdmin, adminIds: [...ADMIN_IDS], token });
+bot.use(createAdmin({ store, session, subscription, premium }));
+
+// 5) Premium: /premium, to'lov, "📥 TGS fayl" tugmasi, custom emoji / stiker yuborilsa — fayli.
+bot.use(premium.composer);
 
 /**
  * Barcha xabarlar HTML rejimida (premium emoji uchun kerak).
@@ -144,9 +149,11 @@ async function showTemplates(ctx, text = `${e('palette')} Shablonni tanlang:`) {
     s.menuMsg = message.message_id;
   }
 }
-function resultKeyboard(packUrl) {
+function resultKeyboard(pack) {
   return InlineKeyboard.from([
-    [ui.urlButton('Emoji paketni ochish', packUrl, ui.RESULT_BUTTONS.open)],
+    [ui.urlButton('Emoji paketni ochish', pack.link, ui.RESULT_BUTTONS.open)],
+    // Premium: shu emojining .tgs fayli (premium bo'lmasa — taklif ko'rsatiladi).
+    ...(pack.customEmojiId ? [[ui.button('TGS fayl', `tgs:${pack.customEmojiId}`, ui.RESULT_BUTTONS.tgs)]] : []),
     [
       ui.button('Boshqa matn', 'again', ui.RESULT_BUTTONS.again),
       ui.button('Boshqa shablon', 'list', ui.RESULT_BUTTONS.list)
@@ -257,7 +264,7 @@ async function deliverResult(ctx, s, pack) {
     `${e('star')} Emojilar soni: <b>${pack.count}/${emojiPack.MAX_PER_PACK}</b>\n\n` +
     `<i>Paketni bir marta qo‘shib oling — keyingi emojilar unga avtomatik tushadi.</i>`;
   // Natija xabari amal xabarlari bilan birga o'chmaydi (keep) — faqat tugmalari olib tashlanadi.
-  const options = { keep: true, reply_markup: resultKeyboard(pack.link), link_preview_options: { is_disabled: true } };
+  const options = { keep: true, reply_markup: resultKeyboard(pack), link_preview_options: { is_disabled: true } };
   // Yangi emoji ko'rinishi rad etilsa — usiz yuboramiz (natija baribir yetib borsin).
   const sent = await say(ctx, text, options).catch(() => say(ctx, text.replace(preview, ''), options));
   // Oldingi natijaning tugmalari olib tashlanadi — tugmalar faqat eng oxirgi natijada.
@@ -374,6 +381,7 @@ bot.command('help', (ctx) => say(ctx,
   '1. /shablonlar — shablonni tanlang\n' +
   '2. Matnni yuboring\n' +
   '3. Emoji shaxsiy emoji paketingizga qo‘shiladi (/paket — paket havolasi).\n\n' +
+  '💎 <b>Premium</b> (/premium): har bir emojining <b>.tgs</b> faylini olish; istalgan custom emoji yoki stikerni yuborsangiz — faylini qaytaraman.\n\n' +
   '<b>Ruxsat etilgan belgilar:</b> lotin va rus harflari, raqamlar va <code>! ? . , : + \' " ; &amp; ^ % $ # @ ( ) * _ -</code>',
   { keep: true }
 ));
@@ -417,9 +425,10 @@ bot.callbackQuery('cancel', async (ctx) => {
 bot.callbackQuery(/^th:/, (ctx) => ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Qalinlik endi avtomatik.' }));
 
 bot.on('message:text', async (ctx) => {
-  // Premium emoji yuborilsa — uning ID sini qaytaramiz (ui.js ga qo'yish uchun).
+  // Admin premium emoji yuborsa — uning ID sini qaytaramiz (ui.js ga qo'yish uchun).
+  // (Boshqalar uchun custom emoji premium.js da ishlanadi — .tgs fayli.)
   const customEmojis = ui.customEmojisIn(ctx.message);
-  if (customEmojis.length) {
+  if (customEmojis.length && isAdmin(ctx.from.id)) {
     const lines = customEmojis.map(({ id, emoji }) => `<tg-emoji emoji-id="${id}">${escapeHtml(emoji)}</tg-emoji>  <code>{ emoji: '${escapeHtml(emoji)}', id: '${id}' }</code>`);
     return say(ctx, `${e('info')} <b>Premium emoji ID lari</b> — <code>bot/ui.js</code> ga qo‘ying:\n\n${lines.join('\n')}`, { keep: true });
   }
@@ -487,6 +496,7 @@ bot.catch((err) => {
 bot.api.setMyCommands([
   { command: 'shablonlar', description: 'Shablonni tanlash' },
   { command: 'paket', description: 'Mening emoji paketim' },
+  { command: 'premium', description: 'Premium — TGS fayllar' },
   { command: 'help', description: 'Yordam' }
 ]).catch(() => {});
 
@@ -528,6 +538,7 @@ async function main() {
     console.log(`HTTP server: port ${port} (Mini App: http://localhost:${port}/app/)`);
   });
   await setupMenuButton();
+  premium.start(bot.api); // userbot (@CardXabarBot), to'lovlarni tekshirish va eslatmalar
   if (webhook) {
     await bot.api.setWebhook(publicUrl + webhook.path, { secret_token: secret })
       .then(() => console.log(`Webhook o‘rnatildi: ${publicUrl}`))

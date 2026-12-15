@@ -6,7 +6,10 @@
 //   emojis   — { userId, templateId, text, packName, customEmojiId, createdAt }  (EMOJI_LOG_DAYS kundan keyin avtomatik o'chadi)
 //   counters — { _id: 'emojis:total' | 'tpl:<shablon>', value }  (abadiy umumiy statistika — yozuvlar o'chsa ham saqlanadi)
 //   channels — { _id: chatId, title, username, inviteLink, type, addedBy, addedAt }  (majburiy obuna)
-//   settings — { _id: kalit, value }  (masalan, emojiChannel — yangi emojilar yuboriladigan kanal)
+//   settings — { _id: kalit, value }  (masalan, emojiChannel — yangi emojilar yuboriladigan kanal; premium — narx va karta)
+//   payments — { _id, userId, amount, price, days, status: pending|paid|cancelled, createdAt, expiresAt, paidAt, txId, by, message }
+//              (premium to'lovlari; txId — @CardXabarBot xabari: bitta xabar faqat bitta to'lovni yopadi)
+// users.premiumUntil — premium tugash vaqti; users.premiumNotice — oxirgi eslatma (qayta yuborilmasligi uchun).
 const { MongoClient } = require('mongodb');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -31,7 +34,7 @@ async function ttlIndex(collection, field, days) {
 
 function mongoStore(uri, dbName) {
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 15000 });
-  let users, sessions, emojis, channels, settings, counters;
+  let users, sessions, emojis, channels, settings, counters, payments;
   /** Bir martalik: hisoblagichlar hali yo'q bo'lsa — mavjud emoji yozuvlaridan hisoblab qo'yadi. */
   async function migrateCounters() {
     if (await counters.findOne({ _id: 'emojis:total' })) return;
@@ -49,13 +52,17 @@ function mongoStore(uri, dbName) {
       await client.connect();
       const db = client.db(dbName);
       users = db.collection('users'); sessions = db.collection('sessions'); emojis = db.collection('emojis'); channels = db.collection('channels'); settings = db.collection('settings');
-      counters = db.collection('counters');
+      counters = db.collection('counters'); payments = db.collection('payments');
       await migrateCounters(); // TTL yozuvlarni o'chirishidan OLDIN — eski emojilar hisobdan yo'qolmasin
       await Promise.all([
         users.createIndex({ username: 1 }),
         users.createIndex({ createdAt: 1 }),
         users.createIndex({ lastSeenAt: 1 }),
         emojis.createIndex({ userId: 1 }),
+        users.createIndex({ premiumUntil: 1 }),
+        payments.createIndex({ status: 1, expiresAt: 1 }),
+        payments.createIndex({ userId: 1, createdAt: -1 }),
+        payments.createIndex({ txId: 1 }, { unique: true, partialFilterExpression: { txId: { $type: 'string' } } }),
         ttlIndex(emojis, 'createdAt', EMOJI_LOG_DAYS),
         ttlIndex(sessions, 'updatedAt', SESSION_DAYS)
       ]);
@@ -132,6 +139,47 @@ function mongoStore(uri, dbName) {
       return { limit, used: clusterUsed ?? botUsed, botUsed, dataSize: st.dataSize, objects: st.objects, databases, botDb: dbName };
     },
 
+    // --- Premium ---
+    /** Premiumni `days` kunga uzaytiradi (tugagan bo'lsa — hozirdan boshlab). */
+    addPremium(id, days) {
+      const now = new Date();
+      return users.findOneAndUpdate(
+        { _id: id },
+        [{ $set: { premiumUntil: { $add: [{ $max: [{ $ifNull: ['$premiumUntil', now] }, now] }, Math.round(days * DAY)] }, premiumNotice: null } }],
+        { returnDocument: 'after' }
+      );
+    },
+    removePremium: (id) => users.findOneAndUpdate({ _id: id }, { $set: { premiumUntil: null, premiumNotice: null } }, { returnDocument: 'after' }),
+    countPremium: () => users.countDocuments({ premiumUntil: { $gt: new Date() } }),
+    premiumUsersBetween: (from, to) => users.find({ premiumUntil: { $gte: from, $lt: to } }).toArray(),
+    setPremiumNotice: (id, premiumNotice) => users.updateOne({ _id: id }, { $set: { premiumNotice } }),
+
+    createPayment: (doc) => payments.insertOne(doc),
+    getPayment: (id) => payments.findOne({ _id: id }),
+    updatePayment: (id, fields) => payments.updateOne({ _id: id }, { $set: fields }),
+    /** Foydalanuvchining muddati o'tmagan, hali to'lanmagan hisobi. */
+    activePayment: (userId) => payments.findOne({ userId, status: 'pending', expiresAt: { $gt: new Date() } }),
+    /** To'lanmagan hisoblar (muddati `since` dan keyin tugaydiganlar). */
+    openPayments: (since) => payments.find({ status: 'pending', expiresAt: { $gt: since } }).toArray(),
+    /** Atomik: faqat hali to'lanmagan bo'lsa — to'langan deb belgilaydi. Shu xabar boshqa to'lovga ishlatilgan bo'lsa — false. */
+    async markPaid(id, fields) {
+      try {
+        const res = await payments.updateOne({ _id: id, status: 'pending' }, { $set: { ...fields, status: 'paid', paidAt: new Date() } });
+        return res.modifiedCount === 1;
+      } catch (error) {
+        if (error.code === 11000) return false; // txId allaqachon ishlatilgan
+        throw error;
+      }
+    },
+    async isTxUsed(txId) { return Boolean(await payments.findOne({ txId }, { projection: { _id: 1 } })); },
+    recentPayments: (limit = 10) => payments.find({ status: 'paid' }).sort({ paidAt: -1 }).limit(limit).toArray(),
+    async paymentStats() {
+      const sum = (match) => payments.aggregate([{ $match: match }, { $group: { _id: null, count: { $sum: 1 }, total: { $sum: '$amount' } } }])
+        .toArray().then(([doc]) => ({ count: doc?.count || 0, total: doc?.total || 0 }));
+      const [all, today] = await Promise.all([sum({ status: 'paid' }), sum({ status: 'paid', paidAt: { $gte: startOfToday() } })]);
+      return { all, today };
+    },
+
     async broadcastIds() {
       const docs = await users.find({ banned: { $ne: true }, botBlocked: { $ne: true } }, { projection: { _id: 1 } }).toArray();
       return docs.map((doc) => doc._id);
@@ -141,7 +189,7 @@ function mongoStore(uri, dbName) {
 
 // ---------------------------------------------------------------- Xotira
 function memoryStore() {
-  const users = new Map(), sessions = new Map(), emojis = [], channels = new Map(), settings = new Map(), counts = {};
+  const users = new Map(), sessions = new Map(), emojis = [], channels = new Map(), settings = new Map(), counts = {}, payments = new Map();
   let emojiTotal = 0;
   return {
     kind: 'xotira (MONGODB_URI yo‘q — ma’lumotlar saqlanmaydi)',
@@ -186,6 +234,37 @@ function memoryStore() {
     async setSetting(key, value) { settings.set(key, value); },
     async deleteSetting(key) { settings.delete(key); },
     async storageInfo() { return null; },
+
+    async addPremium(id, days) {
+      const u = users.get(id); if (!u) return null;
+      const base = Math.max(Date.now(), u.premiumUntil?.getTime() || 0);
+      u.premiumUntil = new Date(base + Math.round(days * DAY)); u.premiumNotice = null;
+      return u;
+    },
+    async removePremium(id) { const u = users.get(id); if (u) { u.premiumUntil = null; u.premiumNotice = null; } return u || null; },
+    async countPremium() { return [...users.values()].filter((u) => u.premiumUntil > new Date()).length; },
+    async premiumUsersBetween(from, to) { return [...users.values()].filter((u) => u.premiumUntil >= from && u.premiumUntil < to); },
+    async setPremiumNotice(id, premiumNotice) { const u = users.get(id); if (u) u.premiumNotice = premiumNotice; },
+    async createPayment(doc) { payments.set(doc._id, { ...doc }); },
+    async getPayment(id) { return payments.get(id) || null; },
+    async updatePayment(id, fields) { const p = payments.get(id); if (p) Object.assign(p, fields); },
+    async activePayment(userId) { return [...payments.values()].find((p) => p.userId === userId && p.status === 'pending' && p.expiresAt > new Date()) || null; },
+    async openPayments(since) { return [...payments.values()].filter((p) => p.status === 'pending' && p.expiresAt > since); },
+    async markPaid(id, fields) {
+      const p = payments.get(id);
+      if (!p || p.status !== 'pending') return false;
+      if (fields.txId && [...payments.values()].some((x) => x.txId === fields.txId)) return false;
+      Object.assign(p, fields, { status: 'paid', paidAt: new Date() });
+      return true;
+    },
+    async isTxUsed(txId) { return [...payments.values()].some((p) => p.txId === txId); },
+    async recentPayments(limit = 10) { return [...payments.values()].filter((p) => p.status === 'paid').sort((a, b) => b.paidAt - a.paidAt).slice(0, limit); },
+    async paymentStats() {
+      const paid = [...payments.values()].filter((p) => p.status === 'paid'), today = startOfToday();
+      const sum = (list) => ({ count: list.length, total: list.reduce((s, p) => s + p.amount, 0) });
+      return { all: sum(paid), today: sum(paid.filter((p) => p.paidAt >= today)) };
+    },
+
     async broadcastIds() { return [...users.values()].filter((u) => !u.banned && !u.botBlocked).map((u) => u._id); }
   };
 }

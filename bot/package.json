@@ -7,14 +7,16 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env index.js",
     "test": "node test.js",
-    "avatar": "node --env-file-if-exists=.env set-avatar.js"
+    "avatar": "node --env-file-if-exists=.env set-avatar.js",
+    "userbot": "node --env-file-if-exists=.env userbot-login.js"
   },
   "engines": {
     "node": ">=22.9"
   },
   "dependencies": {
     "grammy": "1.48.0",
-    "mongodb": "7.9.1"
+    "mongodb": "7.9.1",
+    "telegram": "2.26.22"
   },
   "devDependencies": {
     "lottie-web": "5.12.2"

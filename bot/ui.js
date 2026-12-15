@@ -44,7 +44,8 @@ const TEMPLATE_BUTTONS = {
 const RESULT_BUTTONS = {
   open:  { style: 'success', icon: { emoji: '📦', id: '' } },
   again: { style: 'primary', icon: EMOJI.again },
-  list:  { style: 'danger',  icon: EMOJI.palette }
+  list:  { style: 'danger',  icon: EMOJI.palette },
+  tgs:   { style: 'primary', icon: { emoji: '📥', id: '' } }   // premium: .tgs fayl
 };
 
 // ---------------------------------------------------------------------------

@@ -22,6 +22,9 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 - `emoji-pack.js` — foydalanuvchining shaxsiy custom emoji pack'i.
 - `db.js` — MongoDB (foydalanuvchilar, sessiyalar, emojilar). `MONGODB_URI` bo'lmasa — xotira.
 - `admin.js` — admin panel.
+- `premium.js` — premium obuna: to'lov hisoblari, TGS fayllar, eslatmalar.
+- `userbot.js` / `userbot-login.js` — admin akkaunti orqali @CardXabarBot xabarlarini o'qish / sessiya olish.
+- `card-parser.js` — karta bildirishnomasidan summa va kirim/chiqimni ajratish.
 
 ## Admin panel
 
@@ -37,6 +40,55 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 o'sha yerga avtomatik admin qilib qo'shiladi (huquq: foydalanuvchi qo'shish). Yopiq kanal/guruh uchun bot
 taklif havolasini o'zi yaratadi. Foydalanuvchi hammasiga obuna bo'lmaguncha bot ishlamaydi (adminlarga tegmaydi).
 Kanalni o'chirish — ro'yxatdagi 🗑 tugmasi.
+
+## 💎 Premium (TGS fayllar)
+
+Premium foydalanuvchi:
+- har bir yaratgan emojisi tagidagi **📥 TGS fayl** tugmasi orqali `.tgs` faylni oladi;
+- botga istalgan custom emoji yoki stiker yuborsa — uning faylini oladi (video emoji — `.webm`, rasm — `.webp`).
+
+Premium bo'lmaganlarga shu joylarda taklif ko'rsatiladi. Buyruq: `/premium`. Adminlarga premium shart emas.
+
+### Sozlash
+
+`/admin` → **💎 Premium**: narx (so'm), muddat (kun), karta raqami, karta egasi → **▶️ Sotuvni yoqish**.
+
+### To'lov qanday tasdiqlanadi
+
+Click/Payme shartnomasi yo'q — pul to'g'ridan-to'g'ri admin kartasiga tushadi:
+
+1. Foydalanuvchi **💳 Sotib olish** ni bosadi. Bot **noyob summa** beradi: narx + 1…99 so'm (masalan, 15 000 → `15 037`).
+   Hisob 30 daqiqa amal qiladi. Summa aniq bo'lishi shart: to'lov aynan shu summa orqali topiladi.
+2. Kartaga pul tushganda **@CardXabarBot** admin akkauntiga xabar yuboradi.
+3. **Userbot** (admin akkaunti, `userbot.js`) shu xabarni o'qiydi, summani ochiq hisob bilan solishtiradi va premiumni
+   **avtomatik** yoqadi. Foydalanuvchi va adminlarga xabar boradi. Bitta bildirishnoma faqat bitta hisobni yopadi.
+4. Foydalanuvchi **✅ To'ladim** ni bosganda ham to'lov topilmasa, adminga **✅ Tasdiqlash / ❌ Rad etish** tugmalari bilan xabar
+   boradi (zaxira yo'l, userbot ulanmagan bo'lsa ham ishlaydi).
+
+Muddat tugashidan 3 kun oldin va tugaganda bot **🔄 Uzaytirish** tugmasi bilan eslatma yuboradi.
+Karta bilan avtomatik pul yechish (haqiqiy avtoto'lov) Click/Payme shartnomasiz mumkin emas — uzaytirishni foydalanuvchi o'zi to'laydi.
+
+Qo'lda boshqarish: foydalanuvchi kartasida (🔎 Foydalanuvchi) **💎 Premium berish / Olib tashlash**, yoki
+`/premium_ber 123456789 30`, `/premium_ol 123456789`.
+
+### Userbot'ni ulash
+
+1. https://my.telegram.org → **API development tools** → `api_id` va `api_hash` ni oling.
+2. `bot/` papkasida: `npm run userbot` → **@CardXabarBot ulangan admin akkaunti** raqami, kod (va 2FA parol) bilan kiring.
+3. Chiqqan uzun qatorni `USERBOT_SESSION` ga, `api_id` / `api_hash` ni `TG_API_ID` / `TG_API_HASH` ga yozing
+   (`.env` yoki Render → Environment) va botni qayta ishga tushiring.
+4. `/admin` → 💎 Premium: **Userbot: 🟢 ulangan** chiqishi kerak.
+
+⚠️ `USERBOT_SESSION` — akkauntga **to'liq** kirish kaliti. Hech kimga bermang va GitHub'ga yuklamang. Shubha bo'lsa —
+Telegram → Settings → Devices bo'limidan sessiyani o'chiring va yangisini oling. Userbot faqat @CardXabarBot xabarlarini o'qiydi,
+hech narsa yubormaydi.
+
+### Xabar formati
+
+@CardXabarBot xabar formati rasmiy hujjatlashtirilmagan, shuning uchun parser (`card-parser.js`) moslashuvchan: kirim so'zini
+(Пополнение, To'ldirish, ➕ …) va birinchi "summa + UZS/so'm" ni qidiradi. Karta raqami kiritilgan bo'lsa, xabardagi `*1234`
+shu kartaga mos kelishi kerak. **Ishga tushirishdan oldin** `/admin` → 💎 Premium → **🧪 Xabarni tekshirish** ga haqiqiy
+to'lov xabarini forward qilib, summa va "🟢 Kirim" to'g'ri aniqlanishini tekshiring.
 
 ## MongoDB
 

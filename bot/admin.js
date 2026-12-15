@@ -4,6 +4,8 @@
 const { Composer, InlineKeyboard, GrammyError } = require('grammy');
 const core = require('./core');
 const ui = require('./ui');
+const { parseCardMessage, cardTailOf } = require('./card-parser');
+const { formatSum, formatCard, isActive } = require('./premium');
 const { escapeHtml } = ui;
 
 const ADMIN_IDS = new Set(String(process.env.ADMIN_IDS || '').split(/[,\s]+/).filter(Boolean).map(Number));
@@ -54,9 +56,73 @@ function panelKeyboard() {
     ],
     [
       { text: '📣 Emoji kanal', callback_data: 'adm:ech', style: 'primary' },
-      { text: '✖️ Yopish', callback_data: 'adm:close', style: 'danger' }
+      { text: '💎 Premium', callback_data: 'adm:prem', style: 'success' }
+    ],
+    [{ text: '✖️ Yopish', callback_data: 'adm:close', style: 'danger' }]
+  ]);
+}
+
+// --- Premium ---
+async function premiumView(store, premium) {
+  const [s, count, pay] = await Promise.all([premium.settings(), store.countPremium(), store.paymentStats()]);
+  const bot = premium.userbotStatus();
+  const userbotLine = bot.connected
+    ? `🟢 ulangan — ${escapeHtml(bot.account)} → @${escapeHtml(bot.cardBot)}`
+    : `🔴 ulanmagan${bot.error ? ` (${escapeHtml(bot.error)})` : ''} — to‘lovlar faqat qo‘lda tasdiqlanadi`;
+  const sale = premium.onSale(s) ? '🟢 sotuvda' : s.enabled ? '🟡 yoqilgan, lekin narx yoki karta kiritilmagan' : '🔴 o‘chiq';
+  const text = '💎 <b>Premium</b>\n\n' +
+    `Holat: ${sale}\n` +
+    `💰 Narx: <b>${s.price ? formatSum(s.price) + ' so‘m' : '—'}</b> / ${s.days} kun\n` +
+    `💳 Karta: ${s.card ? `<code>${formatCard(s.card)}</code>` : '—'}\n` +
+    `👤 Karta egasi: ${s.holder ? escapeHtml(s.holder) : '—'}\n\n` +
+    `🤖 Userbot: ${userbotLine}\n\n` +
+    `👥 Premium foydalanuvchilar: <b>${count}</b>\n` +
+    `💵 Bugun: <b>${pay.today.count}</b> ta · ${formatSum(pay.today.total)} so‘m\n` +
+    `💵 Jami: <b>${pay.all.count}</b> ta · ${formatSum(pay.all.total)} so‘m\n\n` +
+    '<i>Foydalanuvchi noyob summa (narx + 1…99 so‘m) o‘tkazadi — @CardXabarBot xabari kelishi bilan premium avtomatik yoqiladi.</i>';
+  const reply_markup = InlineKeyboard.from([
+    [{ text: s.enabled ? '⏸ Sotuvni to‘xtatish' : '▶️ Sotuvni yoqish', callback_data: 'adm:prem:toggle', style: s.enabled ? 'danger' : 'success' }],
+    [
+      { text: '💰 Narx', callback_data: 'adm:prem:set:price', style: 'primary' },
+      { text: '📅 Muddat', callback_data: 'adm:prem:set:days', style: 'primary' }
+    ],
+    [
+      { text: '💳 Karta', callback_data: 'adm:prem:set:card', style: 'primary' },
+      { text: '👤 Karta egasi', callback_data: 'adm:prem:set:holder', style: 'primary' }
+    ],
+    [
+      { text: '🧾 Oxirgi to‘lovlar', callback_data: 'adm:prem:list' },
+      { text: '🧪 Xabarni tekshirish', callback_data: 'adm:prem:test' }
+    ],
+    [
+      { text: '🔄 Yangilash', callback_data: 'adm:prem' },
+      { text: '⬅️ Orqaga', callback_data: 'adm:home' }
     ]
   ]);
+  return { text, reply_markup };
+}
+const PREMIUM_PROMPTS = {
+  price: '💰 <b>Narx</b> (so‘mda) yuboring. Masalan: <code>15000</code>',
+  days: '📅 <b>Muddat</b> (kunda) yuboring. Masalan: <code>30</code>',
+  card: '💳 <b>Karta raqami</b>ni yuboring (16 raqam). Bu kartaga @CardXabarBot ulangan bo‘lishi kerak.',
+  holder: '👤 <b>Karta egasining ismi</b>ni yuboring (foydalanuvchiga ko‘rsatiladi). O‘chirish uchun <code>-</code>'
+};
+function parsePremiumInput(field, raw) {
+  const text = raw.trim();
+  if (field === 'price') {
+    const n = Number(text.replace(/[\s,.'’]/g, ''));
+    return Number.isInteger(n) && n >= 1000 && n <= 10_000_000 ? { value: n } : { error: 'Narx 1 000 dan 10 000 000 so‘mgacha butun son bo‘lsin.' };
+  }
+  if (field === 'days') {
+    const n = Number(text);
+    return Number.isInteger(n) && n >= 1 && n <= 3650 ? { value: n } : { error: 'Muddat 1 dan 3650 kungacha butun son bo‘lsin.' };
+  }
+  if (field === 'card') {
+    const digits = text.replace(/\D/g, '');
+    return digits.length === 16 ? { value: digits } : { error: 'Karta raqami 16 ta raqamdan iborat bo‘lsin.' };
+  }
+  if (text === '-') return { value: '' };
+  return text.length <= 64 ? { value: text } : { error: 'Ism 64 belgidan oshmasin.' };
 }
 
 // --- Majburiy obuna: kanal/guruhni tugma orqali tanlash ---
@@ -147,14 +213,18 @@ function userCard(user) {
     `Ro‘yxatdan o‘tgan: ${formatDate(user.createdAt)}`,
     `Oxirgi faollik: ${formatDate(user.lastSeenAt)}`,
     `Emojilar: <b>${user.emojiCount || 0}</b>`,
+    `Premium: ${isActive(user) ? `💎 ${formatDate(user.premiumUntil)} gacha` : '—'}`,
     `Holat: ${user.banned ? '🚫 bloklangan' : '✅ faol'}${user.botBlocked ? ' · botni bloklagan' : ''}`
   ].join('\n');
 }
 function userKeyboard(user) {
+  const premiumRow = [{ text: '💎 Premium berish', callback_data: `adm:pgive:${user._id}`, style: 'success' }];
+  if (isActive(user)) premiumRow.push({ text: '💎 Olib tashlash', callback_data: `adm:ptake:${user._id}`, style: 'danger' });
   return InlineKeyboard.from([
     [user.banned
       ? { text: '✅ Blokdan chiqarish', callback_data: `adm:unban:${user._id}`, style: 'success' }
       : { text: '🚫 Bloklash', callback_data: `adm:ban:${user._id}`, style: 'danger' }],
+    premiumRow,
     [{ text: '⬅️ Orqaga', callback_data: 'adm:home' }]
   ]);
 }
@@ -163,8 +233,9 @@ function userKeyboard(user) {
  * @param store   db.js dagi store
  * @param session (chatId) => sessiya obyekti
  * @param subscription subscription.js dagi obyekt (kanallar o'zgarganda keshni yangilash uchun)
+ * @param premium premium.js dagi obyekt (narx, karta, to'lovlar)
  */
-function createAdmin({ store, session, subscription }) {
+function createAdmin({ store, session, subscription, premium }) {
   const admin = new Composer();
   let broadcasting = false;
 
@@ -378,6 +449,82 @@ function createAdmin({ store, session, subscription }) {
     }
   });
 
+  // --- Premium ---
+  const showPremium = async (ctx, asNew = false) => {
+    const { text, reply_markup } = await premiumView(store, premium);
+    const options = { ...html, reply_markup, link_preview_options: { is_disabled: true } };
+    return asNew ? ctx.reply(text, options) : ctx.editMessageText(text, options).catch(() => ctx.reply(text, options));
+  };
+  only.callbackQuery('adm:prem', async (ctx) => {
+    await ctx.answerCallbackQuery();
+    session(ctx.chat.id).admin = null;
+    await showPremium(ctx);
+  });
+  only.callbackQuery('adm:prem:toggle', async (ctx) => {
+    const s = await premium.settings();
+    const next = await premium.saveSettings({ enabled: !s.enabled });
+    const note = next.enabled && !premium.onSale(next) ? 'Yoqildi, lekin narx va kartani ham kiriting.' : next.enabled ? 'Sotuv yoqildi' : 'Sotuv to‘xtatildi';
+    await ctx.answerCallbackQuery({ text: note, show_alert: next.enabled && !premium.onSale(next) });
+    await showPremium(ctx);
+  });
+  only.callbackQuery(/^adm:prem:set:(price|days|card|holder)$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    const field = ctx.match[1];
+    session(ctx.chat.id).admin = { mode: 'premset', field };
+    await edit(ctx, PREMIUM_PROMPTS[field], InlineKeyboard.from([[{ text: '✖️ Bekor qilish', callback_data: 'adm:prem', style: 'danger' }]]));
+  });
+  only.callbackQuery('adm:prem:test', async (ctx) => {
+    await ctx.answerCallbackQuery();
+    session(ctx.chat.id).admin = { mode: 'premtest' };
+    await edit(ctx,
+      '🧪 <b>Xabarni tekshirish</b>\n\n@CardXabarBot dan kelgan to‘lov xabarini shu yerga <b>forward</b> qiling (yoki matnini nusxalab yuboring) — ' +
+      'bot uni qanday tushunishini ko‘rsataman. Hech narsa tasdiqlanmaydi.',
+      InlineKeyboard.from([[{ text: '⬅️ Orqaga', callback_data: 'adm:prem' }]]));
+  });
+  only.callbackQuery('adm:prem:list', async (ctx) => {
+    await ctx.answerCallbackQuery();
+    const list = await store.recentPayments(15);
+    const users = await Promise.all(list.map((p) => store.getUser(p.userId).catch(() => null)));
+    const lines = list.map((p, i) => {
+      const u = users[i];
+      const name = escapeHtml([u?.firstName, u?.lastName].filter(Boolean).join(' ') || String(p.userId));
+      return `${i + 1}. ${formatDate(p.paidAt)} · <a href="tg://user?id=${p.userId}">${name}</a> · <b>${formatSum(p.amount)}</b> · ${p.by === 'auto' ? '🤖' : '👤'}`;
+    });
+    await edit(ctx, `🧾 <b>Oxirgi to‘lovlar</b>\n\n${lines.join('\n') || '<i>Hozircha to‘lov yo‘q.</i>'}\n\n🤖 — avtomatik, 👤 — qo‘lda`,
+      InlineKeyboard.from([[{ text: '⬅️ Orqaga', callback_data: 'adm:prem' }]]));
+  });
+
+  // Foydalanuvchi kartasidagi premium tugmalari va buyruqlar: /premium_ber 123456 [kun], /premium_ol 123456
+  only.callbackQuery(/^adm:pgive:(\d+)$/, async (ctx) => {
+    const { days } = await premium.settings();
+    const user = await premium.grant(Number(ctx.match[1]), days);
+    if (!user) return ctx.answerCallbackQuery({ text: 'Foydalanuvchi topilmadi.' });
+    await ctx.answerCallbackQuery({ text: `💎 +${days} kun berildi` });
+    await edit(ctx, userCard(user), userKeyboard(user));
+  });
+  only.callbackQuery(/^adm:ptake:(\d+)$/, async (ctx) => {
+    const user = await store.removePremium(Number(ctx.match[1]));
+    if (!user) return ctx.answerCallbackQuery({ text: 'Foydalanuvchi topilmadi.' });
+    await ctx.answerCallbackQuery({ text: 'Premium olib tashlandi' });
+    await edit(ctx, userCard(user), userKeyboard(user));
+  });
+  only.command('premium_ber', async (ctx) => {
+    const [idText, daysText] = ctx.match.trim().split(/\s+/);
+    const id = Number(idText);
+    const days = Number(daysText) || (await premium.settings()).days;
+    if (!id || !Number.isInteger(days) || days < 1) return ctx.reply('Foydalanish: <code>/premium_ber 123456789 30</code>', html);
+    const user = await premium.grant(id, days);
+    if (!user) return ctx.reply('Foydalanuvchi topilmadi (botga hech yozmagan).');
+    await ctx.reply(userCard(user), { ...html, reply_markup: userKeyboard(user) });
+  });
+  only.command('premium_ol', async (ctx) => {
+    const id = Number(ctx.match.trim());
+    if (!id) return ctx.reply('Foydalanish: <code>/premium_ol 123456789</code>', html);
+    const user = await store.removePremium(id);
+    if (!user) return ctx.reply('Foydalanuvchi topilmadi.');
+    await ctx.reply(userCard(user), { ...html, reply_markup: userKeyboard(user) });
+  });
+
   // Admin kanal/guruhni tanladi — bot u yerga admin bo'lib qo'shilgan.
   only.on('message:chat_shared', async (ctx) => {
     const s = session(ctx.chat.id);
@@ -441,6 +588,33 @@ function createAdmin({ store, session, subscription }) {
         return mode === 'subadd' ? showSubs(ctx, true) : showEmojiChannel(ctx, true);
       }
       return next();
+    }
+
+    if (mode === 'premset') {
+      const raw = ctx.message.text;
+      if (!raw) return ctx.reply('Matn yuboring.');
+      const { value, error } = parsePremiumInput(s.admin.field, raw);
+      if (error) return ctx.reply(`⚠️ ${error}`, { reply_markup: InlineKeyboard.from([[{ text: '✖️ Bekor qilish', callback_data: 'adm:prem', style: 'danger' }]]) });
+      await premium.saveSettings({ [s.admin.field]: value });
+      s.admin = null;
+      await ctx.reply('✅ Saqlandi.');
+      return showPremium(ctx, true);
+    }
+
+    if (mode === 'premtest') {
+      const raw = ctx.message.text || ctx.message.caption || '';
+      const parsed = parseCardMessage(raw);
+      const { card } = await premium.settings();
+      const tail = cardTailOf(card);
+      const result = !parsed
+        ? '❌ Summa topilmadi — bu xabar to‘lov sifatida tanilmaydi.\n<i>Xabar namunasini dasturchiga yuboring: card-parser.js ni moslash kerak.</i>'
+        : `💵 Summa: <b>${formatSum(parsed.amount)} so‘m</b>${parsed.amount % 1 ? ` (${parsed.amount})` : ''}\n` +
+          `${parsed.credit ? '🟢 Kirim — to‘lov sifatida qabul qilinadi' : '🔴 Chiqim — e’tiborsiz qoldiriladi'}\n` +
+          `💳 Karta: ${parsed.cardTail ? `*${parsed.cardTail}` : 'xabarda yo‘q'}` +
+          (tail && parsed.cardTail && parsed.cardTail !== tail ? ` ⚠️ sozlamadagi karta *${tail} emas — e’tiborsiz qoldiriladi` : '');
+      return ctx.reply(`🧪 <b>Natija</b>\n\n${result}\n\nYana xabar yuborishingiz mumkin.`, {
+        ...html, reply_markup: InlineKeyboard.from([[{ text: '⬅️ Orqaga', callback_data: 'adm:prem' }]])
+      });
     }
 
     if (mode === 'broadcast') {
