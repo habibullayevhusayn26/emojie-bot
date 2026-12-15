@@ -6,7 +6,8 @@
   "main": "index.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env index.js",
-    "test": "node test.js"
+    "test": "node test.js",
+    "avatar": "node --env-file-if-exists=.env set-avatar.js"
   },
   "engines": {
     "node": ">=22.9"
