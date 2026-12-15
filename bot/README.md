@@ -43,6 +43,13 @@ Kanalni o'chirish — ro'yxatdagi 🗑 tugmasi.
 `MONGODB_URI` ni `.env` ga (Render'da — Environment bo'limiga) yozing. Atlas'da **Network Access** bo'limida
 serverning IP manziliga ruxsat bering (Render uchun `0.0.0.0/0`).
 
+**Avtomatik tozalash** (MongoDB o'zi bajaradi, TTL indekslar):
+- emoji yozuvlari — `EMOJI_LOG_DAYS` (standart 90) kundan keyin o'chadi;
+- faol bo'lmagan chat sessiyalari — `SESSION_DAYS` (standart 30) kundan keyin o'chadi.
+
+Umumiy statistika (jami emojilar, shablonlar reytingi, har bir foydalanuvchining emoji soni) alohida
+hisoblagichlarda abadiy saqlanadi — tozalashdan ta'sirlanmaydi. Emoji to'plamlari Telegram'da turadi va o'chmaydi.
+
 ## Emoji pack
 
 Tayyor emoji foydalanuvchiga fayl sifatida yuborilmaydi — uning shaxsiy custom emoji pack'iga qo'shiladi

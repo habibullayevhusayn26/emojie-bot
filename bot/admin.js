@@ -211,6 +211,7 @@ function createAdmin({ store, session, subscription }) {
       `📅 Bugun yaratilgan: <b>${st.emojisToday}</b>\n\n` +
       `🏆 <b>Eng ko‘p ishlatilgan shablonlar:</b>\n${top}` +
       storageText(storage) +
+      (st.cleanup ? `\n🧹 Avto-tozalash: emoji yozuvlari — ${st.cleanup.emojiDays} kun, faol bo‘lmagan sessiyalar — ${st.cleanup.sessionDays} kun` : '') +
       `\n\n<i>Baza: ${escapeHtml(store.kind)}</i>`,
       backKeyboard());
   });

@@ -2,34 +2,62 @@
 //
 // Kolleksiyalar:
 //   users    — { _id: userId, firstName, lastName, username, createdAt, lastSeenAt, banned, botBlocked, emojiCount, packs[] }
-//   sessions — { _id: chatId, data, updatedAt }  (bot qayta ishga tushsa ham suhbat holati saqlanadi)
-//   emojis   — { userId, templateId, text, packName, customEmojiId, createdAt }
+//   sessions — { _id: chatId, data, updatedAt }  (suhbat holati; SESSION_DAYS kun faol bo'lmasa — avtomatik o'chadi)
+//   emojis   — { userId, templateId, text, packName, customEmojiId, createdAt }  (EMOJI_LOG_DAYS kundan keyin avtomatik o'chadi)
+//   counters — { _id: 'emojis:total' | 'tpl:<shablon>', value }  (abadiy umumiy statistika — yozuvlar o'chsa ham saqlanadi)
 //   channels — { _id: chatId, title, username, inviteLink, type, addedBy, addedAt }  (majburiy obuna)
 //   settings — { _id: kalit, value }  (masalan, emojiChannel — yangi emojilar yuboriladigan kanal)
 const { MongoClient } = require('mongodb');
 
 const DAY = 24 * 60 * 60 * 1000;
+// Avtomatik tozalash (MongoDB TTL indekslari — server o'zi o'chiradi, bot hech narsa qilmaydi).
+const EMOJI_LOG_DAYS = Number(process.env.EMOJI_LOG_DAYS) || 90;  // emoji yozuvlari
+const SESSION_DAYS = Number(process.env.SESSION_DAYS) || 30;      // faol bo'lmagan chat sessiyalari
 function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 function profile(from) {
   return { firstName: from.first_name || '', lastName: from.last_name || '', username: from.username || null };
 }
 
 // ---------------------------------------------------------------- MongoDB
+/** TTL indeks: maydondagi vaqtdan `days` kun o'tgach hujjat avtomatik o'chadi. Eski oddiy indeks bo'lsa — almashtiriladi. */
+async function ttlIndex(collection, field, days) {
+  const expireAfterSeconds = Math.round(days * 24 * 60 * 60);
+  const name = `${field}_1`;
+  const existing = (await collection.indexes().catch(() => [])).find((index) => index.name === name);
+  if (existing && existing.expireAfterSeconds === expireAfterSeconds) return;
+  if (existing) await collection.dropIndex(name);
+  await collection.createIndex({ [field]: 1 }, { name, expireAfterSeconds });
+}
+
 function mongoStore(uri, dbName) {
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 15000 });
-  let users, sessions, emojis, channels, settings;
+  let users, sessions, emojis, channels, settings, counters;
+  /** Bir martalik: hisoblagichlar hali yo'q bo'lsa — mavjud emoji yozuvlaridan hisoblab qo'yadi. */
+  async function migrateCounters() {
+    if (await counters.findOne({ _id: 'emojis:total' })) return;
+    const groups = await emojis.aggregate([{ $group: { _id: '$templateId', count: { $sum: 1 } } }]).toArray();
+    const total = groups.reduce((sum, g) => sum + g.count, 0);
+    const ops = groups.filter((g) => g._id).map((g) => ({ updateOne: { filter: { _id: `tpl:${g._id}` }, update: { $inc: { value: g.count } }, upsert: true } }));
+    ops.push({ updateOne: { filter: { _id: 'emojis:total' }, update: { $inc: { value: total } }, upsert: true } });
+    await counters.bulkWrite(ops);
+    console.log(`Statistika hisoblagichlari yaratildi: ${total} ta emoji, ${groups.length} ta shablon.`);
+  }
+
   return {
     kind: 'MongoDB',
     async connect() {
       await client.connect();
       const db = client.db(dbName);
       users = db.collection('users'); sessions = db.collection('sessions'); emojis = db.collection('emojis'); channels = db.collection('channels'); settings = db.collection('settings');
+      counters = db.collection('counters');
+      await migrateCounters(); // TTL yozuvlarni o'chirishidan OLDIN — eski emojilar hisobdan yo'qolmasin
       await Promise.all([
         users.createIndex({ username: 1 }),
         users.createIndex({ createdAt: 1 }),
         users.createIndex({ lastSeenAt: 1 }),
-        emojis.createIndex({ createdAt: 1 }),
-        emojis.createIndex({ userId: 1 })
+        emojis.createIndex({ userId: 1 }),
+        ttlIndex(emojis, 'createdAt', EMOJI_LOG_DAYS),
+        ttlIndex(sessions, 'updatedAt', SESSION_DAYS)
       ]);
     },
     close: () => client.close(),
@@ -55,8 +83,14 @@ function mongoStore(uri, dbName) {
     saveSession: (chatId, data) => sessions.updateOne({ _id: chatId }, { $set: { data, updatedAt: new Date() } }, { upsert: true }),
 
     async logEmoji(record) {
-      await emojis.insertOne({ ...record, createdAt: new Date() });
-      await users.updateOne({ _id: record.userId }, { $inc: { emojiCount: 1 }, $addToSet: { packs: record.packName } });
+      await Promise.all([
+        emojis.insertOne({ ...record, createdAt: new Date() }),
+        users.updateOne({ _id: record.userId }, { $inc: { emojiCount: 1 }, $addToSet: { packs: record.packName } }),
+        counters.bulkWrite([
+          { updateOne: { filter: { _id: 'emojis:total' }, update: { $inc: { value: 1 } }, upsert: true } },
+          { updateOne: { filter: { _id: `tpl:${record.templateId}` }, update: { $inc: { value: 1 } }, upsert: true } }
+        ])
+      ]);
     },
 
     async stats() {
@@ -67,11 +101,13 @@ function mongoStore(uri, dbName) {
         users.countDocuments({ lastSeenAt: { $gte: dayAgo } }),
         users.countDocuments({ banned: true }),
         users.countDocuments({ botBlocked: true }),
-        emojis.countDocuments(),
+        // Jami va eng ko'p ishlatilgan shablonlar — abadiy hisoblagichlardan (yozuvlar o'chsa ham to'g'ri).
+        counters.findOne({ _id: 'emojis:total' }).then((doc) => doc?.value || 0),
         emojis.countDocuments({ createdAt: { $gte: today } }),
-        emojis.aggregate([{ $group: { _id: '$templateId', count: { $sum: 1 } } }, { $sort: { count: -1 } }, { $limit: 5 }]).toArray()
+        counters.find({ _id: /^tpl:/ }).sort({ value: -1 }).limit(5).toArray()
+          .then((docs) => docs.map((doc) => ({ _id: doc._id.slice(4), count: doc.value })))
       ]);
-      return { total, newToday, active24h, banned, botBlocked, emojiTotal, emojisToday, top };
+      return { total, newToday, active24h, banned, botBlocked, emojiTotal, emojisToday, top, cleanup: { emojiDays: EMOJI_LOG_DAYS, sessionDays: SESSION_DAYS } };
     },
     listChannels: () => channels.find().sort({ addedAt: 1 }).toArray(),
     saveChannel: (channel) => channels.updateOne({ _id: channel._id }, { $set: channel, $setOnInsert: { addedAt: new Date() } }, { upsert: true }),
@@ -105,7 +141,8 @@ function mongoStore(uri, dbName) {
 
 // ---------------------------------------------------------------- Xotira
 function memoryStore() {
-  const users = new Map(), sessions = new Map(), emojis = [], channels = new Map(), settings = new Map();
+  const users = new Map(), sessions = new Map(), emojis = [], channels = new Map(), settings = new Map(), counts = {};
+  let emojiTotal = 0;
   return {
     kind: 'xotira (MONGODB_URI yo‘q — ma’lumotlar saqlanmaydi)',
     async connect() {}, async close() {},
@@ -125,20 +162,19 @@ function memoryStore() {
     async saveSession(chatId, data) { sessions.set(chatId, structuredClone(data)); },
     async logEmoji(record) {
       emojis.push({ ...record, createdAt: new Date() });
+      emojiTotal++; counts[record.templateId] = (counts[record.templateId] || 0) + 1;
       const u = users.get(record.userId);
       if (u) { u.emojiCount++; if (!u.packs.includes(record.packName)) u.packs.push(record.packName); }
     },
     async stats() {
       const today = startOfToday(), dayAgo = new Date(Date.now() - DAY), all = [...users.values()];
-      const counts = {};
-      for (const item of emojis) counts[item.templateId] = (counts[item.templateId] || 0) + 1;
       return {
         total: all.length,
         newToday: all.filter((u) => u.createdAt >= today).length,
         active24h: all.filter((u) => u.lastSeenAt >= dayAgo).length,
         banned: all.filter((u) => u.banned).length,
         botBlocked: all.filter((u) => u.botBlocked).length,
-        emojiTotal: emojis.length,
+        emojiTotal,
         emojisToday: emojis.filter((item) => item.createdAt >= today).length,
         top: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([_id, count]) => ({ _id, count }))
       };
