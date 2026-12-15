@@ -10,7 +10,7 @@
   const BRAND = '#7C5CFF';
 
   // ---------------------------------------------------------------- Ma'lumotlar
-  // Raqamlar (1–15) — botdagi tugmalar va rasmdagi raqamlar bilan bir xil (engine.TEMPLATES tartibi).
+  // Raqamlar (1–17) — botdagi tugmalar va rasmdagi raqamlar bilan bir xil (engine.TEMPLATES tartibi).
   const META = {
     'husayn-original':     { title: 'Muz', sub: 'Muzli belgi', cat: 'label', glow: '#38bdf8' },
     'purple-label':        { title: 'Binafsha', sub: 'Neon belgi', cat: 'label', glow: '#a855f7' },
@@ -26,7 +26,9 @@
     'green-label':         { title: 'Yashil', sub: 'Yangi belgi', cat: 'label', glow: '#22c55e' },
     'gold-label':          { title: 'Oltin', sub: 'Yangi belgi', cat: 'label', glow: '#f59e0b' },
     'pink-label':          { title: 'Pushti', sub: 'Yangi belgi', cat: 'label', glow: '#ec4899' },
-    'cyan-label':          { title: 'Moviy', sub: 'Yangi belgi', cat: 'label', glow: '#06b6d4' }
+    'cyan-label':          { title: 'Moviy', sub: 'Yangi belgi', cat: 'label', glow: '#06b6d4' },
+    'shield':              { title: 'Bayroq', sub: 'Qalqon belgi', cat: 'label', glow: '#3b82f6' },
+    'key':                 { title: 'Tugma', sub: '3D tugma', cat: 'label', glow: '#93c5fd' }
   };
   const CATS = [['all', '✨ Hammasi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn']];
   const c = (r, g, b) => [r, g, b, 1];

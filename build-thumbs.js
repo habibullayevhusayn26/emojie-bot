@@ -31,7 +31,8 @@ const FRAMES = {
   'husayn-original': 170, 'purple-label': 170, 'red-label': 170, 'blue-label': 170, 'black-label': 170,
   'username-template': 170, 'username-template-2': 170, 'watch-name-template': 100,
   'emoji-card': 170, 'bank-card': 140, 'wrapped-text': 140,
-  'green-label': 170, 'gold-label': 170, 'pink-label': 170, 'cyan-label': 170
+  'green-label': 170, 'gold-label': 170, 'pink-label': 170, 'cyan-label': 170,
+  'shield': 0, 'key': 0
 };
 // Sinov: node build-thumbs.js --try=0,40,80,120,160  → thumbs/_try/<id>-<kadr>.webp (tanlash uchun)
 const tryFrames = (process.argv.find((a) => a.startsWith('--try=')) || '').slice(6).split(',').filter(Boolean).map(Number);

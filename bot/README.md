@@ -101,7 +101,7 @@ to'lov xabarini forward qilib, summa va "🟢 Kirim" to'g'ri aniqlanishini teksh
 | 🎁 Referal | hamma | `/referal` — shaxsiy havola. Do'st **yangi** bo'lsa va **birinchi emojisini** yaratsa, hisoblanadi. Har *N* ta do'st → *K* kun Premium (admin panel → 💎 Premium → 👥). |
 | 💧 Suv belgisi | bepul foydalanuvchilar | Emoji pastida bot nomi chiqadi. Premium/adminlarda yo'q. Admin panelda o'chirib qo'yish mumkin. Studio'da ham oldindan ko'rinadi. |
 | ⚡ Inline | hamma | Istalgan chatda `@bot_username Salom` — 6 ta tayyor emoji (stiker). |
-| 🎨 Shablonlar | hamma | 15 ta: yangi Yashil, Oltin, Pushti, Moviy belgilar (12–15). |
+| 🎨 Shablonlar | hamma | 17 ta: Yashil, Oltin, Pushti, Moviy belgilar (12–15), Bayroq (qalqon) va 3D Tugma (16–17) — ularda faqat yozuv o‘zgaradi. |
 | 📸 Rasmdan emoji | Premium | Rasm yuboring → doira / yumaloq / kvadrat (yoki fonsiz) emoji. |
 | 🎁 Hammasi | Premium | `/hammasi` — bitta matndan barcha shablonlarda emoji (~14 ta). |
 

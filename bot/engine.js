@@ -63,7 +63,14 @@
     { id: 'green-label', name: 'Yashil', file: 'custom-emoji-template.json', colorPalette: { base: [0.04, 0.5, 0.24, 1], highlight: [0.55, 1, 0.7, 1], light: [0.4, 0.85, 0.55, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     { id: 'gold-label', name: 'Oltin', file: 'custom-emoji-template.json', colorPalette: { base: [0.8, 0.55, 0.02, 1], highlight: [1, 0.9, 0.5, 1], light: [0.98, 0.8, 0.35, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     { id: 'pink-label', name: 'Pushti', file: 'custom-emoji-template.json', colorPalette: { base: [0.85, 0.15, 0.5, 1], highlight: [1, 0.72, 0.86, 1], light: [0.98, 0.55, 0.75, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
-    { id: 'cyan-label', name: 'Moviy', file: 'custom-emoji-template.json', colorPalette: { base: [0.02, 0.52, 0.68, 1], highlight: [0.55, 0.95, 1, 1], light: [0.35, 0.85, 0.95, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } }
+    { id: 'cyan-label', name: 'Moviy', file: 'custom-emoji-template.json', colorPalette: { base: [0.02, 0.52, 0.68, 1], highlight: [0.55, 0.95, 1, 1], light: [0.35, 0.85, 0.95, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
+    // 16–17: bayroq (qalqon) va 3D tugma — asl 'ATS' yozuvi va logo o'rniga markazda faqat foydalanuvchi yozuvi.
+    { id: 'shield', name: 'Bayroq', file: 'bayroq.json', textTarget: { rootLayerLayouts: [
+      { layerIndex: 0, groupName: 'ATS text', pathCount: 3, removeGroups: ['Star'], layout: { width: 700, height: 330, centerX: 456, centerY: 505 } }
+    ] }, textLayout: { width: 700, height: 330, centerX: 456, centerY: 505 } },
+    { id: 'key', name: 'Tugma', file: 'tugma.json', textTarget: { rootLayerLayouts: [
+      { layerIndex: 10, groupName: 'ATS text', pathCount: 3, removeGroups: ['Star'], layout: { width: 136, height: 62, centerX: 251, centerY: 189 } }
+    ] }, textLayout: { width: 136, height: 62, centerX: 251, centerY: 189 } }
   ];
   const MAX_BYTES = 64 * 1024;
   const MAX_LENGTH = 12;
@@ -296,6 +303,8 @@
           ...buildTextPaths(text, target.layout, thickness),
           ...group.it.filter((item) => !['sh', 'mm'].includes(item.ty))
         ];
+        // Shablondagi ortiqcha bezaklar (masalan, logo) olib tashlanadi — markazda faqat foydalanuvchi yozuvi qoladi.
+        if (target.removeGroups) layer.shapes = layer.shapes.filter((shape) => !target.removeGroups.includes(shape.nm));
         continue;
       }
       const groups = layer?.shapes?.filter((shape) => shape.ty === 'gr' && shape.it?.some((item) => item.ty === 'sh')) || [];

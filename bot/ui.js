@@ -42,7 +42,9 @@ const TEMPLATE_BUTTONS = {
   'green-label':         { style: 'success', icon: { emoji: '💚', id: '' } },
   'gold-label':          { style: null,      icon: { emoji: '💛', id: '' } },
   'pink-label':          { style: 'danger',  icon: { emoji: '🩷', id: '' } },
-  'cyan-label':          { style: 'primary', icon: { emoji: '🩵', id: '' } }
+  'cyan-label':          { style: 'primary', icon: { emoji: '🩵', id: '' } },
+  'shield':              { style: 'primary', icon: { emoji: '🛡', id: '' } },
+  'key':                 { style: null, icon: { emoji: '⌨️', id: '' } }
 };
 
 // Stiker tagidagi tugmalar.
