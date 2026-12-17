@@ -85,17 +85,18 @@ bot.use(referral.capture);
 
 // Pastki doimiy menyu (oddiy tugmalar). Tugma bosilsa — matn mos buyruqqa aylantiriladi,
 // shuning uchun barcha tekshiruvlar (obuna, premium) buyruqlardagidek ishlaydi.
+// [matn, buyruq, rang] — rang: 'primary' (ko'k), 'success' (yashil), 'danger' (qizil).
 const MENU = [
-  [['🎨 Shablonlar', 'shablonlar'], ['📦 Mening paketim', 'paket']],
-  [['🎁 Hammasi bitta matndan', 'hammasi'], ['📸 Rasm/video → emoji', 'rasm']],
-  [['💎 Premium', 'premium'], ['👥 Do‘stlar', 'referal']],
-  [['🌗 Adaptiv emoji', 'adaptiv'], ['🖼 Stiker yasash', 'stiker']],
-  [['❓ Yordam', 'help']]
+  [['🎨 Shablonlar', 'shablonlar', 'primary'], ['📦 Mening paketim', 'paket', 'success']],
+  [['🎁 Hammasi bitta matndan', 'hammasi', 'danger'], ['📸 Rasm/video → emoji', 'rasm', 'primary']],
+  [['💎 Premium', 'premium', 'success'], ['👥 Do‘stlar', 'referal', 'danger']],
+  [['🌗 Adaptiv emoji', 'adaptiv', 'primary'], ['🖼 Stiker yasash', 'stiker', 'success']],
+  [['❓ Yordam', 'help', 'danger']]
 ];
-const MENU_COMMANDS = new Map(MENU.flat());
+const MENU_COMMANDS = new Map(MENU.flat().map(([text, command]) => [text, command]));
 function mainKeyboard(userId) {
-  const rows = MENU.map((row) => row.map(([text]) => ({ text })));
-  if (isAdmin(userId)) rows.at(-1).push({ text: '🛠 Admin panel' });
+  const rows = MENU.map((row) => row.map(([text, , style]) => ({ text, style })));
+  if (isAdmin(userId)) rows.at(-1).push({ text: '🛠 Admin panel', style: 'primary' });
   return { keyboard: rows, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Matn yozing yoki menyudan tanlang' };
 }
 MENU_COMMANDS.set('🛠 Admin panel', 'admin');
@@ -112,8 +113,8 @@ bot.use((ctx, next) => {
   return next();
 });
 
-// 3) Majburiy obuna (adminlar tekshirilmaydi). Obuna tasdiqlangach — shablonlar menyusi.
-const subscription = createSubscription({ store, isAdmin, onPassed: (ctx) => showTemplates(ctx) });
+// 3) Majburiy obuna (adminlar tekshirilmaydi). Obuna tasdiqlangach — salomlashuv va pastki menyu.
+const subscription = createSubscription({ store, isAdmin, onPassed: (ctx) => showWelcome(ctx) });
 bot.use(subscription.middleware);
 
 // 4) Admin panel (/admin, /id, /ban, /unban, majburiy obuna kanallari, premium sozlamalari).
@@ -604,13 +605,17 @@ bot.callbackQuery(/^mode:(emoji|sticker)$/, async (ctx) => {
 bot.command('rasm', photoHelp); // photoHelp — pastda (rasmdan emoji bo'limi)
 bot.callbackQuery('bulk', async (ctx) => { await ctx.answerCallbackQuery(); await askBulk(ctx); });
 
-bot.command(['start', 'shablonlar'], async (ctx) => {
-  // /start da pastki menyu (oddiy tugmalar) o'rnatiladi.
-  if (ctx.message.text.startsWith('/start')) {
-    await ctx.reply('👇 Pastdagi menyudan ham foydalanishingiz mumkin.', { reply_markup: mainKeyboard(ctx.from.id) }).catch(() => {});
-  }
-  await showTemplates(ctx, `${e('wave')} <b>Salom!</b> Men matnli animatsion emojilar yasayman ${e('star')}\nHar bir emoji sizning shaxsiy emoji paketingizga qo‘shiladi.\n\n${e('palette')} Shablonni tanlang:`);
-});
+// /start: faqat salomlashuv va pastki menyu. Shablonlar "🎨 Shablonlar" tugmasi bosilganda yuboriladi.
+async function showWelcome(ctx) {
+  const s = session(ctx.chat.id);
+  s.step = null;
+  await Promise.all([dropMenu(ctx, s), startNewAction(ctx, s)]);
+  await say(ctx,
+    `${e('wave')} <b>Salom!</b> Men matnli animatsion emojilar yasayman ${e('star')}\nHar bir emoji sizning shaxsiy emoji paketingizga qo‘shiladi.\n\nBoshlash uchun pastdagi menyudan tanlang ${e('down')}`,
+    { keep: true, reply_markup: mainKeyboard(ctx.from.id) });
+}
+bot.command('start', showWelcome);
+bot.command('shablonlar', (ctx) => showTemplates(ctx));
 
 bot.command('paket', async (ctx) => {
   const find = (kind) => emojiPack.findPack(ctx.api, { userId: ctx.from.id, botUsername: ctx.me.username, kind, from: ctx.from }).catch(() => null);
