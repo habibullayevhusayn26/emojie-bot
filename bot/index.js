@@ -298,6 +298,8 @@ async function askSet(ctx) {
   return ask(ctx, `🎁 <b>Butun to‘plam bitta yozuvdan</b>\n\nStikerlarning pastidagi yozuvni yuboring (<b>${core.SHOP_TEXT_LENGTH}</b> belgigacha). Masalan, do‘koningiz nomi.\n\n` +
     '📞 Telefon raqamli stiker ham kerak bo‘lsa, raqamni <b>ikkinchi qatorga</b> yozing:\n<code>Mening Shop\n+998 90 123 45 67</code>');
 }
+const adminDetail = (userId, error) => error && isAdmin(userId) ? `\n\n🛠 Sabab (faqat adminga ko‘rinadi): <code>${escapeHtml(error.description || error.message)}</code>` : '';
+const packError = (userId, error, text) => warn(emojiPack.limitNotice(error) || text) + adminDetail(userId, error);
 async function runSet(ctx, s, hex) {
   const userId = ctx.from.id;
   const { text, phone } = s.draft;
@@ -310,33 +312,37 @@ async function runSet(ctx, s, hex) {
   if (busyUsers.has(userId)) return say(ctx, `${e('wait')} Oldingi stiker hali yaratilmoqda — biroz kuting.`);
   busyUsers.add(userId);
   s.step = null;
-  let pack = null, inputs, reason = '';
+  let pack = null, inputs, failure = null, waited = false;
   try {
     await clearFlow(ctx, s);
     const progress = await say(ctx, `${e('wait')} <i>${templates.length} ta stiker tayyorlanmoqda...</i>`).catch(() => null);
     const onProgress = (done) => {
-      if (progress && done % 4 === 0) ctx.api.editMessageText(ctx.chat.id, progress.message_id, `${e('wait')} <i>Qo‘shilmoqda... ${done}/${templates.length}</i>`, { parse_mode: 'HTML' }).catch(() => {});
+      if (progress && (waited || done % 4 === 0)) ctx.api.editMessageText(ctx.chat.id, progress.message_id, `${e('wait')} <i>Qo‘shilmoqda... ${done}/${templates.length}</i>`, { parse_mode: 'HTML' }).catch(() => {});
+      waited = false;
+    };
+    const onWait = (seconds, done) => {
+      waited = true;
+      if (progress) ctx.api.editMessageText(ctx.chat.id, progress.message_id, `${e('wait')} <b>${done}/${templates.length}</b> ta stiker qo‘shildi.\n\nTelegram tezlikni chekladi. <b>${emojiPack.waitText(seconds)}dan</b> keyin o‘zi davom etadi, hech narsa bosish shart emas.`, { parse_mode: 'HTML' }).catch(() => {});
     };
     try {
       const watermark = await watermarkFor(userId).catch(() => null);
       inputs = templates.map((template) => shopInput(template, { text, phone }, hex));
       const files = inputs.map((input) => core.generateSticker({ ...input, thickness: core.MAX_THICKNESS, watermark }));
-      pack = await emojiPack.addStickers(ctx.api, { from: ctx.from, botUsername: ctx.me.username, files, onProgress });
+      pack = await emojiPack.addStickers(ctx.api, { from: ctx.from, botUsername: ctx.me.username, files, onProgress, onWait });
     } catch (error) {
-      reason = error instanceof GrammyError ? error.description : error.message;
+      failure = error;
       console.error('Stiker to‘plami xatosi:', error instanceof GrammyError ? error.description : error);
     }
     await clearFlow(ctx, s);
   } finally {
     busyUsers.delete(userId);
   }
-  const detail = (text) => text && isAdmin(userId) ? `\n\n🛠 Sabab (faqat adminga ko‘rinadi): <code>${escapeHtml(text)}</code>` : '';
-  if (!pack) return say(ctx, warn('To‘plamni yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.') + detail(reason));
+  if (!pack) return say(ctx, packError(userId, failure, 'To‘plamni yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.'));
   const added = pack.added.length;
   for (const i of pack.added) await logEmoji(userId, inputs[i], pack);
   await say(ctx, added === inputs.length
     ? `🎁 <b>${added} ta stiker</b> paketingizga qo‘shildi!`
-    : warn(`${inputs.length} tadan <b>${added} ta</b> stiker qo‘shildi, qolganini Telegram qabul qilmadi. Birozdan keyin qayta urinib ko‘ring.`) + detail(pack.reason), { keep: true });
+    : warn(`${inputs.length} tadan <b>${added} ta</b> stiker qo‘shildi, qolganini Telegram qabul qilmadi. Birozdan keyin qayta urinib ko‘ring.`) + adminDetail(userId, pack.failure), { keep: true });
   await deliverResult(ctx, s, pack);
 }
 
@@ -380,10 +386,10 @@ async function createSticker(ctx, s, input) {
       return fail(warn(escapeHtml(error.message)));
     }
     try {
-      pack = await emojiPack.addEmoji(ctx.api, { from: ctx.from, botUsername: ctx.me.username, tgs: data, kind: packKind(s, core.getTemplate(input.templateId)) });
+      pack = await emojiPack.addEmoji(ctx.api, { from: ctx.from, botUsername: ctx.me.username, tgs: data, kind: packKind(s, core.getTemplate(input.templateId)), onWait: (seconds) => showError(`${e('wait')} <i>Telegram navbatga qo‘ydi, ${emojiPack.waitText(seconds)} kutilmoqda...</i>`) });
     } catch (error) {
       console.error('Emoji pack xatosi:', error instanceof GrammyError ? error.description : error);
-      return fail(warn('Emojini paketga qo‘shib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.'));
+      return fail(packError(ctx.from.id, error, `${isSticker(packKind(s, core.getTemplate(input.templateId))) ? 'Stikerni' : 'Emojini'} paketga qo‘shib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.`));
     }
   } finally {
     if (!errorShown) await removeProgress();
@@ -511,7 +517,7 @@ async function createEmojiFromApp(user, body) {
     pack = await emojiPack.addEmoji(bot.api, { from: user, botUsername: bot.botInfo.username, tgs, kind });
   } catch (err) {
     console.error('Mini App emoji xatosi:', err instanceof GrammyError ? err.description : err.message);
-    return fail(500, err instanceof GrammyError ? 'Emojini paketga qo‘shib bo‘lmadi. Keyinroq urinib ko‘ring.' : err.message);
+    return fail(500, emojiPack.limitNotice(err) || (err instanceof GrammyError ? 'Paketga qo‘shib bo‘lmadi. Keyinroq urinib ko‘ring.' : err.message));
   } finally {
     busyUsers.delete(user.id);
   }
@@ -579,11 +585,12 @@ async function runBulk(ctx, s, raw) {
   await clearFlow(ctx, s);
   const progress = await say(ctx, `${e('wait')} <i>Yaratilmoqda... 0/${inputs.length}</i>`).catch(() => null);
   let pack = null, done = 0;
+  const onWait = (seconds) => progress && ctx.api.editMessageText(ctx.chat.id, progress.message_id, `${e('wait')} <i>${done}/${inputs.length} tayyor. Telegram tezlikni chekladi, ${emojiPack.waitText(seconds)}dan keyin o‘zi davom etadi.</i>`, { parse_mode: 'HTML' }).catch(() => {});
   try {
     for (const input of inputs) {
       try {
         const tgs = core.generateSticker({ ...input, thickness: core.MAX_THICKNESS });
-        pack = await emojiPack.addEmoji(ctx.api, { from: ctx.from, botUsername: ctx.me.username, tgs, kind: packKind(s) });
+        pack = await emojiPack.addEmoji(ctx.api, { from: ctx.from, botUsername: ctx.me.username, tgs, kind: packKind(s), maxWait: emojiPack.LONG_WAIT_S, onWait });
         done++;
         await logEmoji(userId, input, pack);
       } catch (error) {
@@ -893,7 +900,7 @@ bot.callbackQuery(/^photo:(circle|round|square|original|cutout|cancel)$/, async 
     });
   } catch (error) {
     console.error('Media → emoji xatosi:', error instanceof GrammyError ? error.description : error.message);
-    const text = warn(escapeHtml(error instanceof GrammyError ? 'Emojini to‘plamga qo‘shib bo‘lmadi. Keyinroq urinib ko‘ring.' : error.message));
+    const text = warn(escapeHtml(emojiPack.limitNotice(error) || (error instanceof GrammyError ? 'To‘plamga qo‘shib bo‘lmadi. Keyinroq urinib ko‘ring.' : error.message)));
     if (progress) await ctx.api.editMessageText(ctx.chat.id, progress.message_id, text, { parse_mode: 'HTML' }).catch(() => {});
     return;
   } finally {

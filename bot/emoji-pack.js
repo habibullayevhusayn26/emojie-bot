@@ -42,8 +42,9 @@ async function getSet(api, name) {
 }
 
 const TASK_TIMEOUT_MS = 2 * 60 * 1000;
-const SET_TIMEOUT_MS = 6 * 60 * 1000;
-const MAX_RETRY_WAIT_S = 60;
+const SET_BUDGET_MS = 25 * 60 * 1000;
+const SHORT_WAIT_S = 60;
+const LONG_WAIT_S = 15 * 60;
 const MAX_CREATE_ATTEMPTS = 3;
 const queues = new Map();
 function withTimeout(promise, ms) {
@@ -61,7 +62,27 @@ function queued(userId, task, ms = TASK_TIMEOUT_MS) {
   return next;
 }
 
-function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format = 'animated', adaptive = false, kind: kindName }) {
+const reasonOf = (error) => error instanceof GrammyError ? error.description : error.message;
+const retryAfter = (error) => error instanceof GrammyError && error.error_code === 429 ? error.parameters?.retry_after ?? 5 : null;
+function waitText(seconds) { return seconds < 60 ? `${Math.max(1, Math.ceil(seconds))} soniya` : `${Math.ceil(seconds / 60)} daqiqa`; }
+function limitNotice(error) {
+  const seconds = retryAfter(error);
+  return seconds === null ? null : `Telegram paketga qo‘shish tezligini vaqtincha chekladi. Taxminan ${waitText(seconds)}dan keyin qayta urinib ko‘ring.`;
+}
+async function patient(request, { maxWait = SHORT_WAIT_S, budget, onWait = () => {} } = {}) {
+  const deadline = budget ?? Date.now() + maxWait * 1000;
+  for (;;) {
+    try { return await request(); }
+    catch (error) {
+      const seconds = retryAfter(error);
+      if (seconds === null || seconds > maxWait || Date.now() + seconds * 1000 > deadline) throw error;
+      onWait(seconds);
+      await new Promise((resolve) => setTimeout(resolve, (seconds + 1) * 1000));
+    }
+  }
+}
+
+function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format = 'animated', adaptive = false, kind: kindName, maxWait = SHORT_WAIT_S, onWait }) {
   const userId = from.id;
   const kind = kindOf({ kind: kindName, adaptive });
   const cfg = KINDS[kind];
@@ -73,12 +94,12 @@ function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format =
       let set = await getSet(api, name);
       let created = false;
       if (!set) {
-        await api.createNewStickerSet(userId, name, title, [input()], { sticker_type: cfg.type, ...(cfg.repaint ? { needs_repainting: true } : {}) });
+        await patient(() => api.createNewStickerSet(userId, name, title, [input()], { sticker_type: cfg.type, ...(cfg.repaint ? { needs_repainting: true } : {}) }), { maxWait, onWait });
         created = true;
       } else if (set.stickers.length >= cfg.max) {
         continue;
       } else {
-        await api.addStickerToSet(userId, name, input());
+        await patient(() => api.addStickerToSet(userId, name, input()), { maxWait, onWait });
         if (set.title !== title) await api.setStickerSetTitle(name, title).catch((error) => console.warn('Pack nomini yangilab bo‘lmadi:', error.message));
       }
       set = await api.getStickerSet(name);
@@ -86,25 +107,14 @@ function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format =
       return { name, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: cfg.max, customEmojiId: last?.custom_emoji_id, fileId: last?.file_id, created, adaptive: kind === 'adaptive', kind };
     }
     throw new Error(`Paketlar to‘lib qoldi (${MAX_PACKS} × ${cfg.max}).`);
-  });
+  }, TASK_TIMEOUT_MS + maxWait * 1000);
 }
 
-const reasonOf = (error) => error instanceof GrammyError ? error.description : error.message;
-async function patient(request) {
-  for (let attempt = 1; ; attempt++) {
-    try { return await request(); }
-    catch (error) {
-      const wait = error instanceof GrammyError && error.error_code === 429 ? error.parameters?.retry_after ?? 5 : null;
-      if (wait === null || wait > MAX_RETRY_WAIT_S || attempt >= 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, wait * 1000));
-    }
-  }
-}
-
-function addStickers(api, { from, botUsername, files, kind = 'shop', emoji = DEFAULT_EMOJI, onProgress = () => {} }) {
+function addStickers(api, { from, botUsername, files, kind = 'shop', emoji = DEFAULT_EMOJI, onProgress = () => {}, onWait = () => {} }) {
   const userId = from.id;
   const cfg = KINDS[kind];
   return queued(userId, async () => {
+    const budget = Date.now() + SET_BUDGET_MS;
     const input = (data) => ({ sticker: new InputFile(data, 'sticker.tgs'), format: 'animated', emoji_list: [emoji] });
     for (let index = 1; index <= MAX_PACKS; index++) {
       const name = packName(userId, botUsername, index, kind);
@@ -118,7 +128,7 @@ function addStickers(api, { from, botUsername, files, kind = 'shop', emoji = DEF
         try {
           await patient(() => ready
             ? api.addStickerToSet(userId, name, input(data))
-            : api.createNewStickerSet(userId, name, title, [input(data)], { sticker_type: cfg.type }));
+            : api.createNewStickerSet(userId, name, title, [input(data)], { sticker_type: cfg.type }), { maxWait: LONG_WAIT_S, budget, onWait: (seconds) => onWait(seconds, added.length) });
           ready = true;
           added.push(i);
         } catch (error) {
@@ -131,10 +141,10 @@ function addStickers(api, { from, botUsername, files, kind = 'shop', emoji = DEF
       if (!added.length) throw failure;
       if (existing && existing.title !== title) await api.setStickerSetTitle(name, title).catch((error) => console.warn('Pack nomini yangilab bo‘lmadi:', error.message));
       const set = await api.getStickerSet(name);
-      return { name, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: cfg.max, fileId: (set.stickers.at(-added.length) || set.stickers.at(-1))?.file_id, created: !existing, kind, added, reason: failure && reasonOf(failure) };
+      return { name, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: cfg.max, fileId: (set.stickers.at(-added.length) || set.stickers.at(-1))?.file_id, created: !existing, kind, added, failure };
     }
     throw new Error(`Paketlar to‘lib qoldi (${MAX_PACKS} × ${cfg.max}).`);
-  }, SET_TIMEOUT_MS);
+  }, SET_BUDGET_MS + TASK_TIMEOUT_MS);
 }
 
 async function findPack(api, { userId, botUsername, adaptive = false, kind: kindName, from = null }) {
@@ -150,4 +160,4 @@ async function findPack(api, { userId, botUsername, adaptive = false, kind: kind
   return set ? { name, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: KINDS[kind].max, kind } : null;
 }
 
-module.exports = { addEmoji, addStickers, isSticker, findPack, packTitle, MAX_PER_PACK, KINDS };
+module.exports = { addEmoji, addStickers, limitNotice, waitText, LONG_WAIT_S, isSticker, findPack, packTitle, MAX_PER_PACK, KINDS };
