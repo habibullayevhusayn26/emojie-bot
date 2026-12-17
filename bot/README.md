@@ -31,6 +31,11 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 - `inline.js` — inline rejim (`@bot matn` istalgan chatda).
 - `photo-emoji.js` — rasm / GIF / video → emoji yoki stiker (rasm: 100×100 / 512 px WEBP, `sharp`; GIF/video: 100×100 / 512 px WEBM VP9, `ffmpeg-static`).
 
+## 🛍 Savdo stikerlari
+
+`/savdo` — 16 ta tayyor stiker (`templates/st-*.json`). Foydalanuvchi faqat pastki yozuv va rangni o‘zgartiradi;
+natija emoji va oddiy stikerlardan alohida «Savdo stikerlari» paketiga tushadi.
+
 ## Admin panel
 
 1. Botga `/id` yuboring — o'z Telegram ID ingizni olasiz.

@@ -32,7 +32,7 @@ function testTemplates() {
 
 async function testFlow() {
   const sets = new Map(), calls = [];
-  let messageId = 10, updateId = 1, failAfter = Infinity, failCreate = [];
+  let messageId = 10, updateId = 1, failCreate = [];
   bot.botInfo = { id: 1, is_bot: true, first_name: 'Bot', username: 'test_bot' };
   const add = (name, count, title) => {
     const set = sets.get(name) || { name, title, stickers: [] };
@@ -46,10 +46,7 @@ async function testFlow() {
     if (method === 'getStickerSet') return sets.has(payload.name) ? ok(structuredClone(sets.get(payload.name))) : { ok: false, error_code: 400, description: 'Bad Request: STICKERSET_INVALID' };
     if (method === 'createNewStickerSet' && failCreate.length) return failCreate.shift();
     if (method === 'createNewStickerSet') { add(payload.name, payload.stickers.length, payload.title); return ok(true); }
-    if (method === 'addStickerToSet') {
-      if (failAfter-- <= 0) return { ok: false, error_code: 400, description: 'Bad Request: test' };
-      add(payload.name, 1); return ok(true);
-    }
+    if (method === 'addStickerToSet') { add(payload.name, 1); return ok(true); }
     if (method === 'sendPhoto') return ok({ message_id: ++messageId, date: 0, chat, photo: [{ file_id: 'p' + messageId }] });
     if (method.startsWith('send')) return ok({ message_id: ++messageId, date: 0, chat, text: payload.text });
     return ok(true);
@@ -62,8 +59,13 @@ async function testFlow() {
   const count = (prefix) => [...sets.values()].filter((s) => s.name.startsWith(prefix)).map((s) => s.stickers.length);
   const buttons = () => calls.filter(([m]) => m === 'sendPhoto').at(-1)[1].reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
 
+  const templates = (prefix = '') => buttons().filter((d) => d?.startsWith('tpl:' + prefix)).length;
+  await say(20, '/savdo');
+  check('savdo bo‘limida faqat 16 ta stiker', templates('st-') === 16 && templates() === 16 && !buttons().includes('set') && !buttons().includes('bulk'));
   await say(20, '/stiker');
-  check('stiker rejimida 16 ta shablon va to‘plam tugmasi', buttons().filter((d) => d?.startsWith('tpl:st-')).length === 16 && buttons().includes('set') && buttons().filter((d) => d?.startsWith('tpl:')).length === 16);
+  check('stiker rejimida savdo stikerlari yo‘q', templates('st-') === 0 && templates() === 17);
+  await tap(20, 'mode:shop');
+  check('savdo bo‘limi tugmadan ochiladi', templates('st-') === 16);
   await say(20, '/emoji');
   check('emoji rejimida stiker shablonlari yo‘q', !buttons().some((d) => d?.startsWith('tpl:st-')) && buttons().filter((d) => d?.startsWith('tpl:')).length === 17);
 
@@ -84,29 +86,13 @@ async function testFlow() {
   await say(20, '#ff8800');
   check('telefonli stiker, rang kodi bilan', count('u').join() === '2');
 
+  await say(20, '/savdo');
+  const packButton = calls.filter(([m]) => m === 'sendPhoto').at(-1)[1].reply_markup.inline_keyboard.flat().find((b) => b.url?.includes('/addstickers/u'));
+  check('bo‘limda o‘z paketi ko‘rinadi', packButton?.text.includes('(2)'));
+  const before = calls.length;
   await tap(20, 'set');
-  await say(20, `Shop\n${PHONE}`);
-  await tap(20, 'col:0');
-  check('bor paketga 16 ta qo‘shiladi', count('u').join() === '18' && texts().some((t) => t.includes('16 ta stiker')));
-  await tap(20, 'set');
-  await say(20, 'Shop');
-  await tap(20, 'col:1');
-  check('bepul limit yetmasa — to‘plam yasalmaydi', count('u').join() === '18' && last().includes('12/30'));
-
-  await tap(1, 'set');
-  await say(1, 'Shop');
-  await tap(1, 'col:1');
-  const created = calls.filter(([m]) => m === 'createNewStickerSet').at(-1)[1];
-  check('telefonsiz to‘plam — 15 ta, bittalab', created.user_id === 1 && created.stickers.length === 1 && sets.get(created.name).stickers.length === 15);
+  check('eski «butun to‘plam» tugmasi ishlamaydi', calls.slice(before).every(([m]) => m === 'answerCallbackQuery') && count('u').join() === '2');
   const refused = { ok: false, error_code: 400, description: 'Bad Request: <bad>' };
-  const makeSet = async (id) => { await tap(id, 'set'); await say(id, 'Shop'); await tap(id, 'col:1'); };
-  failCreate = [refused];
-  await makeSet(31);
-  check('birinchi stiker o‘tmasa ham qolgani qo‘shiladi', texts().some((t) => t.includes('15 tadan <b>14 ta')));
-  failCreate = [{ ok: false, error_code: 429, description: 'Too Many Requests', parameters: { retry_after: 0 } }];
-  await makeSet(32);
-  check('429 bo‘lsa kutib qayta uriniladi', texts().at(-2).includes('15 ta stiker') || last().includes('15 ta stiker'));
-  check('kutish vaqti foydalanuvchiga aytiladi', calls.some(([m, p]) => m === 'editMessageText' && p.text.includes('o‘zi davom etadi')));
   const limited = (seconds) => ({ ok: false, error_code: 429, description: 'Too Many Requests', parameters: { retry_after: seconds } });
   const shown = () => calls.filter(([m]) => m === 'editMessageText').at(-1)[1].text;
   failCreate = [limited(0)];
@@ -119,29 +105,14 @@ async function testFlow() {
   await say(35, 'Shop');
   await tap(35, 'col:1');
   check('uzoq cheklovda aniq vaqt aytiladi', shown().includes('4 daqiqa'));
-  failCreate = [refused, refused, refused];
-  await makeSet(33);
-  check('to‘plam yaralmasa — sabab oddiy userga ko‘rinmaydi', last().includes('To‘plamni yaratib bo‘lmadi') && !last().includes('bad') && !failCreate.length);
-  failCreate = [refused, refused, refused];
-  const ownName = created.name, ownSet = sets.get(ownName);
-  sets.delete(ownName);
-  await makeSet(1);
-  sets.set(ownName, ownSet);
-  check('admin haqiqiy sababni ko‘radi', last().includes('&lt;bad&gt;'));
-  failAfter = 3;
-  await tap(1, 'again');
-  await say(1, 'Shop');
-  await tap(1, 'col:1');
-  failAfter = Infinity;
-  check('yarmida uzilsa — qo‘shilgani aniq aytiladi', texts().some((t) => t.includes('15 tadan <b>3 ta')));
-
-  const own = [...sets.values()].find((s) => s.name === created.name);
-  while (own.stickers.length < 110) own.stickers.push({ file_id: 'x', file_unique_id: 'x' });
-  await tap(1, 'set');
-  await say(1, 'Shop');
-  await tap(1, 'col:1');
-  check('joy yetmasa — to‘plam yangi paketga butunligicha', sets.get(created.name.replace('_by_', '_2_by_'))?.stickers.length === 15);
-
+  const makeOne = async (id) => { await tap(id, 'tpl:st-salom'); await say(id, 'Shop'); await tap(id, 'col:1'); };
+  failCreate = [refused];
+  await makeOne(33);
+  check('xato sababi oddiy userga ko‘rinmaydi', shown().includes('qo‘shib bo‘lmadi') && !shown().includes('bad'));
+  failCreate = [refused];
+  await makeOne(1);
+  check('admin haqiqiy sababni ko‘radi', shown().includes('&lt;bad&gt;'));
+  await makeOne(1);
   await say(1, '/paket');
   check('/paket da ko‘rinadi', last().includes('Savdo stikerlari'));
   await tap(1, 'tpl:purple-label');

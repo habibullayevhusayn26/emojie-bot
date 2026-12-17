@@ -33,7 +33,7 @@
   };
   const metaOf = (template) => META[template.id] || { title: template.name, sub: template.shop ? 'Savdo stikeri' : '', cat: template.shop ? 'shop' : 'label', glow: template.shop ? '#f61d32' : BRAND };
   const numberOf = (template) => engine().TEMPLATES.filter((t) => Boolean(t.shop) === Boolean(template.shop)).indexOf(template) + 1;
-  const CATS = [['all', '✨ Hammasi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn'], ['adaptive', '🌗 Adaptiv'], ['shop', '🛍 Stikerlar']];
+  const CATS = [['all', '✨ Hammasi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn'], ['adaptive', '🌗 Adaptiv'], ['shop', '🛍 Savdo stikerlari']];
   const c = (r, g, b) => [r, g, b, 1];
   // Rangli belgilar uchun tayyor palitralar (base — asosiy, highlight — yaltirash, light — och).
   const PALETTES = [
@@ -195,7 +195,7 @@
     grid.textContent = '';
     engine().TEMPLATES.forEach((template, index) => {
       const meta = metaOf(template);
-      if (state.filter !== 'all' && meta.cat !== state.filter) return;
+      if (state.filter === 'all' ? meta.cat === 'shop' : meta.cat !== state.filter) return;
       const card = document.createElement('button');
       card.type = 'button'; card.className = 'tpl'; card.setAttribute('role', 'listitem');
       card.style.setProperty('--glow', meta.glow);

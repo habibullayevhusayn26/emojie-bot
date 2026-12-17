@@ -78,6 +78,7 @@ const MENU = [
   [['🎁 Hammasi bitta matndan', 'hammasi', 'danger'], ['📸 Rasm/video → emoji', 'rasm', 'primary']],
   [['💎 Premium', 'premium', 'success'], ['👥 Do‘stlar', 'referal', 'danger']],
   [['🌗 Adaptiv emoji', 'adaptiv', 'primary'], ['🖼 Stiker yasash', 'stiker', 'success']],
+  [['🛍 Savdo stikerlari', 'savdo', 'primary']],
   [['❓ Yordam', 'help', 'danger']]
 ];
 const MENU_COMMANDS = new Map(MENU.flat().map(([text, command]) => [text, command]));
@@ -93,7 +94,7 @@ bot.use((ctx, next) => {
   const command = message?.text && ctx.chat.type === 'private' ? MENU_COMMANDS.get(message.text.trim()) : null;
   if (command) {
     const s = session(ctx.chat.id);
-    if (['bulk', 'setText', 'color'].includes(s.step)) s.step = null;
+    if (['bulk', 'color'].includes(s.step)) s.step = null;
     message.text = '/' + command;
     message.entities = [{ type: 'bot_command', offset: 0, length: command.length + 1 }];
   }
@@ -164,43 +165,47 @@ async function startNewAction(ctx, s) {
   await Promise.all([clearFlow(ctx, s), dropStickerButtons(ctx, s)]);
 }
 
-function templatesKeyboard(s = {}) {
-  const rows = [];
-  const sticker = s.kind === 'sticker';
-  rows.push([
-    { text: `${sticker ? '' : '✅ '}✨ Emoji`, callback_data: 'mode:emoji', style: sticker ? undefined : 'success' },
-    { text: `${sticker ? '✅ ' : ''}🖼 Stiker`, callback_data: 'mode:sticker', style: sticker ? 'success' : undefined }
-  ]);
-  if (sticker) rows.push([{ text: `🎁 Butun to‘plam (${core.SHOP_TEMPLATES.length} ta) — bitta yozuvdan`, callback_data: 'set', style: 'success' }]);
-  const list = sticker ? core.SHOP_TEMPLATES : core.TEMPLATES.filter((template) => !template.adaptive && !template.shop);
+const MODES = [['emoji', '✨ Emoji'], ['sticker', '🖼 Stiker'], ['shop', '🛍 Savdo']];
+const modeOf = (s) => (MODES.some(([kind]) => kind === s.kind) ? s.kind : 'emoji');
+function templatesKeyboard(s = {}, shopPack = null) {
+  const mode = modeOf(s);
+  const rows = [MODES.map(([kind, label]) => ({ text: `${kind === mode ? '✅ ' : ''}${label}`, callback_data: `mode:${kind}`, style: kind === mode ? 'success' : undefined }))];
+  const list = mode === 'shop' ? core.SHOP_TEMPLATES : core.TEMPLATES.filter((template) => !template.adaptive && !template.shop);
   list.forEach((template, index) => {
     if (index % 4 === 0) rows.push([]);
     const look = ui.TEMPLATE_BUTTONS[template.id] || {};
     rows.at(-1).push(ui.button(`${index + 1}${template.premium ? ' 💎' : ''}`, `tpl:${template.id}`, look));
   });
-  if (sticker) rows.push([{ text: '📸 Rasm/GIF/video → stiker', callback_data: 'photo:help', style: 'primary' }]);
-  else {
+  if (mode === 'shop') {
+    if (shopPack) rows.push([ui.urlButton(`Savdo stikerlarim (${shopPack.count})`, shopPack.link, ui.RESULT_BUTTONS.open)]);
+  } else {
     rows.push([{ text: '🌗 Adaptiv emojilar', callback_data: 'adaptive', style: 'success' }]);
     rows.push([
       { text: '🎁 Hammasi bitta matndan', callback_data: 'bulk', style: 'primary' },
-      { text: '📸 Rasm/GIF/video → emoji', callback_data: 'photo:help', style: 'primary' }
+      { text: mode === 'sticker' ? '📸 Rasm/GIF/video → stiker' : '📸 Rasm/GIF/video → emoji', callback_data: 'photo:help', style: 'primary' }
     ]);
   }
   if (WEBAPP_URL) rows.push([{ text: '🎨 Studio’da ochish', web_app: { url: WEBAPP_URL }, style: 'success' }]);
   return InlineKeyboard.from(rows);
 }
-const TEMPLATE_IMAGES = { emoji: path.join(__dirname, 'assets', 'templates.png'), sticker: path.join(__dirname, 'assets', 'stickers.png') };
+const MODE_NOTES = {
+  emoji: '✨ Rejim: <b>Emoji</b> — natija emoji paketingizga qo‘shiladi.',
+  sticker: '🖼 Rejim: <b>Stiker</b> — natija stiker paketingizga qo‘shiladi.',
+  shop: '🛍 Bo‘lim: <b>Savdo stikerlari</b> — natija alohida «Savdo stikerlari» paketingizga qo‘shiladi.'
+};
+const TEMPLATE_IMAGES = { emoji: path.join(__dirname, 'assets', 'templates.png'), shop: path.join(__dirname, 'assets', 'stickers.png') };
 const templateImageIds = {};
 async function showTemplates(ctx, text = `${e('palette')} Shablonni tanlang:`) {
   const s = session(ctx.chat.id);
   s.step = null;
   await Promise.all([dropMenu(ctx, s), startNewAction(ctx, s)]);
-  const mode = s.kind === 'sticker'
-    ? '🖼 Rejim: <b>Stiker</b> — pastki yozuv va rang sizniki bo‘ladi, natija alohida stiker paketingizga qo‘shiladi.'
-    : '✨ Rejim: <b>Emoji</b> — natija emoji paketingizga qo‘shiladi.';
-  const caption = `${text}\n\n${mode}\nRasmdagi raqamga qarab, pastdagi tugmani bosing ${e('down')}`;
-  const reply_markup = templatesKeyboard(s);
-  const image = s.kind === 'sticker' ? 'sticker' : 'emoji';
+  const mode = modeOf(s);
+  const shopPack = mode === 'shop'
+    ? await emojiPack.findPack(ctx.api, { userId: ctx.from.id, botUsername: ctx.me.username, kind: 'shop', from: ctx.from }).catch(() => null)
+    : null;
+  const caption = `${text}\n\n${MODE_NOTES[mode]}\nRasmdagi raqamga qarab, pastdagi tugmani bosing ${e('down')}`;
+  const reply_markup = templatesKeyboard(s, shopPack);
+  const image = mode === 'shop' ? 'shop' : 'emoji';
   try {
     const message = await ctx.replyWithPhoto(templateImageIds[image] || new InputFile(TEMPLATE_IMAGES[image]), { caption, parse_mode: 'HTML', reply_markup });
     templateImageIds[image] = message.photo.at(-1).file_id;
@@ -214,7 +219,7 @@ async function showTemplates(ctx, text = `${e('palette')} Shablonni tanlang:`) {
 }
 function resultKeyboard(pack) {
   return InlineKeyboard.from([
-    [ui.urlButton(isSticker(pack.kind) ? 'Stiker paketni ochish' : 'Emoji paketni ochish', pack.link, ui.RESULT_BUTTONS.open)],
+    [ui.urlButton(pack.kind === 'shop' ? 'Savdo stikerlarini ochish' : isSticker(pack.kind) ? 'Stiker paketni ochish' : 'Emoji paketni ochish', pack.link, ui.RESULT_BUTTONS.open)],
     ...(pack.customEmojiId ? [[ui.button('TGS fayl', `tgs:${pack.customEmojiId}`, ui.RESULT_BUTTONS.tgs)]] : []),
     [
       ui.button('Boshqa matn', 'again', ui.RESULT_BUTTONS.again),
@@ -286,66 +291,9 @@ function shopInput(template, draft, hex) {
   const colors = hex ? core.groupColorMap(template, { main: hex }) : {};
   return { templateId: template.id, text: draft.text, phone: draft.phone, colors: Object.keys(colors).length ? colors : undefined };
 }
-async function finishShop(ctx, s, hex) {
-  if (s.set) return runSet(ctx, s, hex);
-  return sendSticker(ctx, s, shopInput(core.getTemplate(s.templateId), s.draft, hex));
-}
-async function askSet(ctx) {
-  const s = session(ctx.chat.id);
-  if (!(await withinFreeLimit(ctx, 'sticker'))) return;
-  await startNewAction(ctx, s);
-  Object.assign(s, { templateId: null, set: true, step: 'setText', draft: {}, kind: 'sticker' });
-  return ask(ctx, `🎁 <b>Butun to‘plam bitta yozuvdan</b>\n\nStikerlarning pastidagi yozuvni yuboring (<b>${core.SHOP_TEXT_LENGTH}</b> belgigacha). Masalan, do‘koningiz nomi.\n\n` +
-    '📞 Telefon raqamli stiker ham kerak bo‘lsa, raqamni <b>ikkinchi qatorga</b> yozing:\n<code>Mening Shop\n+998 90 123 45 67</code>');
-}
+const finishShop = (ctx, s, hex) => sendSticker(ctx, s, shopInput(core.getTemplate(s.templateId), s.draft, hex));
 const adminDetail = (userId, error) => error && isAdmin(userId) ? `\n\n🛠 Sabab (faqat adminga ko‘rinadi): <code>${escapeHtml(error.description || error.message)}</code>` : '';
 const packError = (userId, error, text) => warn(emojiPack.limitNotice(error) || text) + adminDetail(userId, error);
-async function runSet(ctx, s, hex) {
-  const userId = ctx.from.id;
-  const { text, phone } = s.draft;
-  const templates = core.SHOP_TEMPLATES.filter((t) => phone || !t.phone);
-  const { left, limit } = await freeLeft(userId, 'sticker');
-  if (left < templates.length) {
-    return ctx.reply(`🔢 To‘plamda <b>${templates.length} ta</b> stiker bor, bepul tarifda esa yana <b>${left}/${limit}</b> ta qoldi.\n\nStikerlarni bittalab yasang yoki 💎 <b>Premium</b> oling — cheksiz.`,
-      { parse_mode: 'HTML', reply_markup: premium.offerKeyboard() });
-  }
-  if (busyUsers.has(userId)) return say(ctx, `${e('wait')} Oldingi stiker hali yaratilmoqda — biroz kuting.`);
-  busyUsers.add(userId);
-  s.step = null;
-  let pack = null, inputs, failure = null, waited = false;
-  try {
-    await clearFlow(ctx, s);
-    const progress = await say(ctx, `${e('wait')} <i>${templates.length} ta stiker tayyorlanmoqda...</i>`).catch(() => null);
-    const onProgress = (done) => {
-      if (progress && (waited || done % 4 === 0)) ctx.api.editMessageText(ctx.chat.id, progress.message_id, `${e('wait')} <i>Qo‘shilmoqda... ${done}/${templates.length}</i>`, { parse_mode: 'HTML' }).catch(() => {});
-      waited = false;
-    };
-    const onWait = (seconds, done) => {
-      waited = true;
-      if (progress) ctx.api.editMessageText(ctx.chat.id, progress.message_id, `${e('wait')} <b>${done}/${templates.length}</b> ta stiker qo‘shildi.\n\nTelegram tezlikni chekladi. <b>${emojiPack.waitText(seconds)}dan</b> keyin o‘zi davom etadi, hech narsa bosish shart emas.`, { parse_mode: 'HTML' }).catch(() => {});
-    };
-    try {
-      const watermark = await watermarkFor(userId).catch(() => null);
-      inputs = templates.map((template) => shopInput(template, { text, phone }, hex));
-      const files = inputs.map((input) => core.generateSticker({ ...input, thickness: core.MAX_THICKNESS, watermark }));
-      pack = await emojiPack.addStickers(ctx.api, { from: ctx.from, botUsername: ctx.me.username, files, onProgress, onWait });
-    } catch (error) {
-      failure = error;
-      console.error('Stiker to‘plami xatosi:', error instanceof GrammyError ? error.description : error);
-    }
-    await clearFlow(ctx, s);
-  } finally {
-    busyUsers.delete(userId);
-  }
-  if (!pack) return say(ctx, packError(userId, failure, 'To‘plamni yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.'));
-  const added = pack.added.length;
-  for (const i of pack.added) await logEmoji(userId, inputs[i], pack);
-  await say(ctx, added === inputs.length
-    ? `🎁 <b>${added} ta stiker</b> paketingizga qo‘shildi!`
-    : warn(`${inputs.length} tadan <b>${added} ta</b> stiker qo‘shildi, qolganini Telegram qabul qilmadi. Birozdan keyin qayta urinib ko‘ring.`) + adminDetail(userId, pack.failure), { keep: true });
-  await deliverResult(ctx, s, pack);
-}
-
 const busyUsers = new Set();
 async function sendSticker(ctx, s, input) {
   const userId = ctx.from.id;
@@ -564,7 +512,6 @@ function bulkInputs(raw) {
 }
 async function askBulk(ctx) {
   const s = session(ctx.chat.id);
-  if (s.kind === 'sticker') return askSet(ctx);
   if (!(await premium.isPremium(ctx.from.id))) {
     return ctx.reply('🎁 <b>Bitta matndan hammasi</b> — Premium funksiya.\nBir matn yozasiz — u barcha shablonlarda emoji bo‘lib, to‘plamingizga qo‘shiladi.',
       { parse_mode: 'HTML', reply_markup: premium.offerKeyboard() });
@@ -612,25 +559,29 @@ async function runBulk(ctx, s, raw) {
   await deliverResult(ctx, s, pack);
 }
 bot.command('hammasi', askBulk);
+const MODE_TEXTS = {
+  emoji: '✨ <b>Emoji rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>emoji</b> bo‘lib, emoji paketingizga qo‘shiladi.',
+  sticker: '🖼 <b>Stiker rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>stiker</b> bo‘lib, stiker paketingizga qo‘shiladi.',
+  shop: '🛍 <b>Savdo stikerlari</b>\nStikerni tanlang, pastki yozuv va rangni o‘zingizniki qiling.'
+};
 async function setMode(ctx, kind) {
   const s = session(ctx.chat.id);
-  Object.assign(s, { kind, templateId: null, set: false, draft: {} });
-  await showTemplates(ctx, kind === 'sticker'
-    ? '🖼 <b>Stiker rejimi</b>\nButun to‘plamni bitta yozuvdan yasang yoki stikerni alohida tanlang. Rasm/GIF/video yuborsangiz ham stiker bo‘ladi.'
-    : '✨ <b>Emoji rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>emoji</b> bo‘lib, emoji paketingizga qo‘shiladi.');
+  Object.assign(s, { kind, templateId: null, draft: {} });
+  await showTemplates(ctx, MODE_TEXTS[kind]);
 }
 bot.command(['stiker', 'sticker'], (ctx) => setMode(ctx, 'sticker'));
 bot.command('emoji', (ctx) => setMode(ctx, 'emoji'));
-bot.callbackQuery(/^mode:(emoji|sticker)$/, async (ctx) => {
-  await ctx.answerCallbackQuery({ text: ctx.match[1] === 'sticker' ? '🖼 Stiker rejimi' : '✨ Emoji rejimi' });
+bot.command('savdo', (ctx) => setMode(ctx, 'shop'));
+bot.callbackQuery(/^mode:(emoji|sticker|shop)$/, async (ctx) => {
+  await ctx.answerCallbackQuery({ text: MODES.find(([kind]) => kind === ctx.match[1])[1] });
   await setMode(ctx, ctx.match[1]);
 });
 bot.command('rasm', photoHelp);
-bot.callbackQuery('set', async (ctx) => { await ctx.answerCallbackQuery(); await askSet(ctx); });
+bot.callbackQuery('set', (ctx) => ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Stikerlarni bittalab yarating.' }));
 bot.callbackQuery(/^col:(\d)$/, async (ctx) => {
   const s = session(ctx.chat.id);
   const color = ui.SHOP_COLORS[Number(ctx.match[1])];
-  if (!color || s.step !== 'color' || !s.draft?.text) return ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Shablonni qayta tanlang.' });
+  if (!color || s.step !== 'color' || !s.draft?.text || !s.templateId) return ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Shablonni qayta tanlang.' });
   await ctx.answerCallbackQuery({ text: color.text });
   return finishShop(ctx, s, color.hex);
 });
@@ -686,7 +637,8 @@ bot.command('help', (ctx) => say(ctx,
   '💎 <b>Premium</b> (/premium): har bir emojining <b>.tgs</b> faylini olish; istalgan custom emoji yoki stikerni yuborsangiz — faylini qaytaraman; suv belgisisiz emojilar.\n' +
   '🎁 /hammasi — bitta matndan hamma shablonlarda emoji (Premium).\n' +
   '📸 Rasm, GIF yoki video yuboring — emojiga aylantiraman (bepul).\n' +
-  '🖼 /stiker — tayyor savdo stikerlari: pastki yozuv va rangni o‘zingizniki qiling, bittalab yoki butun to‘plamni birdan (/emoji — qaytish).\n' +
+  '🖼 /stiker — stiker rejimi: hammasi oddiy <b>stiker</b> bo‘lib, stiker paketingizga tushadi (/emoji — qaytish).\n' +
+  '🛍 /savdo — tayyor savdo stikerlari: pastki yozuv va rang sizniki bo‘ladi (alohida paket).\n' +
   '🌗 /adaptiv — rangsiz emoji, Telegram uni matn rangiga bo‘yaydi (alohida paket).\n' +
   '👥 /referal — do‘stlarni taklif qiling va Premium’ni bepul oling.\n' +
   '⚡ Istalgan chatda <code>@' + (bot.botInfo?.username || 'bot') + ' matn</code> yozing — emoji tayyor.\n\n' +
@@ -701,7 +653,9 @@ bot.callbackQuery(/^tpl:(.+)$/, async (ctx) => {
   if (!(await premiumTemplateAllowed(ctx, template))) return;
   const s = session(ctx.chat.id);
   if (!(await withinFreeLimit(ctx, limitKind(packKind(s, template))))) return;
-  Object.assign(s, { templateId: template.id, set: false });
+  s.templateId = template.id;
+  if (template.shop) s.kind = 'shop';
+  else if (s.kind === 'shop') s.kind = 'emoji';
   await startNewAction(ctx, s);
   await say(ctx, `${e('check')} Tanlandi: <b>${escapeHtml(template.name)}</b>`);
   await askFirstStep(ctx, s);
@@ -715,7 +669,6 @@ bot.callbackQuery('list', async (ctx) => {
 bot.callbackQuery('again', async (ctx) => {
   await ctx.answerCallbackQuery();
   const s = session(ctx.chat.id);
-  if (s.set) return askSet(ctx);
   if (!s.templateId) return showTemplates(ctx, `${e('palette')} Avval shablonni tanlang:`);
   await startNewAction(ctx, s);
   await askFirstStep(ctx, s);
@@ -724,7 +677,7 @@ bot.callbackQuery('again', async (ctx) => {
 bot.callbackQuery('cancel', async (ctx) => {
   await ctx.answerCallbackQuery({ text: 'Bekor qilindi' });
   const s = session(ctx.chat.id);
-  Object.assign(s, { templateId: null, set: false, step: null, draft: {} });
+  Object.assign(s, { templateId: null, step: null, draft: {} });
   await showTemplates(ctx);
 });
 
@@ -750,17 +703,7 @@ bot.on('message:text', async (ctx) => {
   const raw = ctx.message.text;
   if (raw.startsWith('/')) return say(ctx, 'Noma’lum buyruq. /help ni bosing.');
   if (s.step === 'bulk') return runBulk(ctx, s, raw);
-  if (s.step === 'setText') {
-    const [text, phone = '', ...extra] = raw.split('\n').map((line) => line.trim()).filter(Boolean);
-    if (!text || extra.length || !core.validText(core.SHOP_TEMPLATES[0], text)) {
-      return say(ctx, warn(`Yozuv <b>${core.SHOP_TEXT_LENGTH}</b> belgigacha bo‘lsin: lotin/rus harflari, raqamlar va tinish belgilari. Qayta yuboring.`));
-    }
-    if (phone && !core.phoneLines(phone)) return say(ctx, warn(`2-qator: ${PHONE_ERROR}`));
-    s.draft = { text, phone };
-    s.step = 'color';
-    return askColor(ctx);
-  }
-  if (s.step === 'color' && s.draft?.text) {
+  if (s.step === 'color' && s.draft?.text && s.templateId) {
     const hex = /^#?([0-9a-f]{6})$/i.exec(raw.trim())?.[1];
     if (!hex) return say(ctx, warn('Tugmalardan rang tanlang yoki rang kodini yuboring. Masalan: <code>#FF8800</code>'));
     return finishShop(ctx, s, `#${hex.toLowerCase()}`);
@@ -852,13 +795,13 @@ bot.on(['message:photo', 'message:animation', 'message:video', 'message:video_no
   if (media.size && media.size > photoEmoji.MAX_INPUT) return say(ctx, warn('Fayl juda katta — <b>20 MB</b> gacha bo‘lsin.'));
   if (media.video && !photoEmoji.videoSupported()) return say(ctx, warn('GIF/video → emoji hozircha mavjud emas. Rasm yuborib ko‘ring.'));
   const s = session(ctx.chat.id);
-  const sticker = s.kind === 'sticker';
+  const sticker = modeOf(s) !== 'emoji';
   if (!(await withinFreeLimit(ctx, sticker ? 'sticker' : 'emoji'))) return;
   await startNewAction(ctx, s);
   s.photo = null;
   s.media = { ...media, kind: sticker ? 'sticker' : 'emoji' };
   const note = (media.video ? '\n<i>Videoning birinchi 3 soniyasi olinadi, ovozsiz.</i>' : '') +
-    (sticker ? '\n<i>🖼 Stiker rejimi — natija stiker paketingizga qo‘shiladi (/emoji — emoji rejimi).</i>' : '');
+    (sticker ? '\n<i>🖼 Natija stiker paketingizga qo‘shiladi (/emoji — emoji rejimi).</i>' : '');
   return say(ctx, `${media.video ? '🎬' : '📸'} ${sticker ? 'Stiker' : 'Emoji'} <b>shaklini</b> tanlang:${note}`, { reply_markup: { inline_keyboard: photoEmoji.shapeButtons({ video: media.video, sticker }) } });
 });
 async function photoHelp(ctx) {
@@ -930,6 +873,7 @@ bot.api.setMyCommands([
   { command: 'rasm', description: 'Rasm/GIF/video → emoji' },
   { command: 'adaptiv', description: 'Adaptiv (rangsiz) emojilar' },
   { command: 'stiker', description: 'Stiker rejimi (stiker paket)' },
+  { command: 'savdo', description: 'Savdo stikerlari (alohida paket)' },
   { command: 'emoji', description: 'Emoji rejimi' },
   { command: 'help', description: 'Yordam' }
 ]).catch(() => {});
