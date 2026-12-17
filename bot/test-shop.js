@@ -33,6 +33,17 @@ function testTemplates() {
     check(`${template.id}: asosiy matn`, frames(custom) === 1 && frames(make('Oddiy matn')) === 0 && frames(plain) === 0 && moves(custom) === moves(plain) &&
       custom.layers.filter((l) => l.shapes?.[0]?.nm === 'title').length === 2 && core.validTitle(template.title) && [template.title, 'A', '1\n2\n3\n4', 'Щ'.repeat(40)].every((t) => make(t)));
   }
+  check('15 ta dasturchi stikeri', core.DEV_TEMPLATES.length === 15);
+  for (const template of core.DEV_TEMPLATES) {
+    const make = (options) => core.generateSticker({ templateId: template.id, text: 'Мой магазин 24-7', watermark: 'emoji_bot', ...options });
+    const longest = make({ title: 'Щ'.repeat(20) + ' ' + '*' + 'Ю'.repeat(19) + '*' }), plain = open(make({})), custom = open(make({ title: 'Salom' }));
+    const green = core.colorKeys(open(make({ colors: core.groupColorMap(template, { main: '#12a150' }) })), template);
+    const text = JSON.stringify(plain);
+    const refs = new Set(plain.assets.map((asset) => asset.id));
+    check(`${template.id}: 3D, matn, rang, hajm`, longest.length < 60 * 1024 && plain.op === 180 && plain.fr === 60 && plain.w === 512 && plain.h === 512 &&
+      (text.match(/"a":1/g) || []).length > 20 && text !== JSON.stringify(custom) && green.includes('#12a150') && !green.includes(template.colorGroups[0].ref) &&
+      plain.layers.every((layer) => !layer.refId || refs.has(layer.refId)) && !text.includes('null') && !/"ddd":1|"ty":"(sr|rp|gs|mm)"/.test(text));
+  }
   check('asosiy matn chegaralari', core.validTitle('Bo‘ldi!') && !core.validTitle('a'.repeat(41)) && !core.validTitle('1\n2\n3\n4\n5') && !core.validTitle('salom 😀') && !core.validTitle(' ** '));
   const { glyphs } = JSON.parse(require('fs').readFileSync(`${__dirname}/../templates/glyphs.json`, 'utf8')).weights['1.2'];
   check('ruscha harflar shrifti butun', [...'аеорсуВОРС'].every((ch, i) => glyphs[ch].contours.flat().length === glyphs['aeopcyBOPC'[i]].contours.flat().length));
@@ -76,6 +87,10 @@ async function testFlow() {
   check('savdo stikerlari stiker yasash ichida', buttons().includes('mode:shop') && !buttons().includes('adaptive'));
   await tap(20, 'mode:shop');
   check('savdo bo‘limi tugmadan ochiladi', templates('st-') === 16 && buttons().includes('mode:sticker'));
+  await tap(20, 'mode:dev');
+  check('dasturchi bo‘limida faqat 15 ta stiker', templates('dv-') === 15 && templates() === 15 && buttons().includes('mode:sticker'));
+  await tap(20, 'mode:sticker');
+  check('stiker bo‘limida ikkala to‘plam', buttons().includes('mode:shop') && buttons().includes('mode:dev'));
   await say(20, '/emoji');
   check('emoji rejimida stiker shablonlari yo‘q', !buttons().includes('mode:shop') && buttons().includes('adaptive') && !buttons().some((d) => d?.startsWith('tpl:st-')) && buttons().filter((d) => d?.startsWith('tpl:')).length === 17);
 
@@ -158,6 +173,13 @@ async function testFlow() {
   await store.deleteSetting('emojiChannel');
   for (const name of [...sets.keys()]) if (!name.startsWith('u')) sets.delete(name);
 
+  await tap(1, 'tpl:dv-react');
+  await say(1, 'React *zo‘r*');
+  await say(1, 'Shop');
+  await tap(1, 'col:2');
+  check('dasturchi stikeri alohida paketga', count('d').join() === '1' && last().includes('yaratildi'));
+  await say(1, '/paket');
+  check('/paket da dasturchi paketi', last().includes('Dasturchilar uchun 3D'));
   await say(1, '/paket');
   check('/paket da ko‘rinadi', last().includes('Savdo stikerlari'));
   await tap(1, 'tpl:purple-label');

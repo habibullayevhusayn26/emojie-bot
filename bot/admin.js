@@ -672,7 +672,7 @@ async function notifyNewUser(api, store, from) {
 async function announceEmoji(api, store, { pack, input, botUsername }) {
   const chat = await store.getSetting('emojiChannel').catch(() => null);
   if (!chat) return;
-  const sticker = pack.kind === 'sticker' || pack.kind === 'shop';
+  const sticker = ['sticker', 'shop', 'dev'].includes(pack.kind);
   const preview = sticker ? '🖼' : pack.customEmojiId ? `<tg-emoji emoji-id="${pack.customEmojiId}">✨</tg-emoji>` : '✨';
   const caption = input.text ?? [input.firstName, input.lastName].filter(Boolean).join(' ');
   const text =

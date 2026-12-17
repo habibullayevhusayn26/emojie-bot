@@ -14,7 +14,8 @@ const KINDS = {
   emoji: { prefix: 'e', tag: '', type: 'custom_emoji', link: 'addemoji', max: 200 },
   adaptive: { prefix: 'a', tag: ' Adaptiv', type: 'custom_emoji', link: 'addemoji', max: 200, repaint: true },
   sticker: { prefix: 's', tag: ' Stikerlar', type: 'regular', link: 'addstickers', max: 120 },
-  shop: { prefix: 'u', tag: ' Savdo stikerlari', type: 'regular', link: 'addstickers', max: 120 }
+  shop: { prefix: 'u', tag: ' Savdo stikerlari', type: 'regular', link: 'addstickers', max: 120 },
+  dev: { prefix: 'd', tag: ' Dev stikerlar', type: 'regular', link: 'addstickers', max: 120 }
 };
 const isSticker = (kind) => KINDS[kind]?.type === 'regular';
 const kindOf = ({ kind, adaptive }) => KINDS[kind] ? kind : adaptive ? 'adaptive' : 'emoji';

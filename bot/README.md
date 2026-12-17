@@ -37,6 +37,11 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 (asosiy matnda `*so‘z*` — oq ramkada; shrift — Montserrat, OFL litsenziyasi);
 natija emoji va oddiy stikerlardan alohida «Savdo stikerlari» paketiga tushadi.
 
+## 👨‍💻 Dasturchilar uchun 3D stikerlar
+
+«Stiker yasash» ichida — 15 ta 3D animatsiyali stiker (`templates/dv-*.json`), alohida «Dev stikerlar» paketi. Asosiy matn,
+pastki yozuv va rang o‘zgaradi, texnologiya logotiplari o‘z rangida qoladi (belgilar — Simple Icons, CC0; logotiplar egalarining tovar belgilari).
+
 ## Admin panel
 
 1. Botga `/id` yuboring — o'z Telegram ID ingizni olasiz.

@@ -27,6 +27,16 @@
         : [{ id: 'main', name: 'Asosiy rang', hint: 'Yozuv va belgi', ref: '#f61d32', colors: ['#f61d32'] }, white]
     };
   }
+  const DEV_TITLE = { width: 470, height: 124, centerX: 256, centerY: 351, maxCap: 76 };
+  function devTemplate(id, name, title, colors) {
+    return {
+      id, name, file: `${id}.json`, shop: true, pack: 'dev', phone: false, title, titleBox: DEV_TITLE, maxTextLength: SHOP_TEXT_LENGTH, customColors: true,
+      colorGroups: [
+        { id: 'main', name: 'Asosiy rang', hint: 'Yozuvlar va qo‘shimcha qismlar', ref: colors[0], colors },
+        { id: 'second', name: 'Oq qism', hint: 'So‘z ramkasi', ref: '#ffffff', colors: ['#ffffff'] }
+      ]
+    };
+  }
   const TEMPLATES = [
     { id: 'husayn-original', name: 'Original', file: 'husayn-template.json', textTarget: { assetId: 'comp_2', groupName: 't0', groupCount: 2 }, textLayout: { width: 182, height: 56, centerX: 0, centerY: -33 } },
     { id: 'purple-label', name: 'Binafsha', file: 'custom-emoji-template.json', colorPalette: { base: [0.42, 0, 0.85, 1], highlight: [0.85, 0.5, 1, 1], light: [0.917, 0.725, 1, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
@@ -105,9 +115,25 @@
     shopTemplate('st-money-ru', 'Деньги пришли!', { title: "Деньги пришли!" }),
     shopTemplate('st-account-ru', 'UC на аккаунте!', { title: "*UC* на аккаунте!" }),
     shopTemplate('st-logo', 'Yorliq', { solo: true }),
-    shopTemplate('st-logo-2', 'Yorliq (harakatli)', { solo: true })
+    shopTemplate('st-logo-2', 'Yorliq (harakatli)', { solo: true }),
+    devTemplate('dv-js', "JavaScript", "JavaScript *PRO*", ['#f0b400', '#765800', '#ffd148']),
+    devTemplate('dv-python', "Python", "Python *bilan* oson", ['#2f7fd8', '#164476', '#78ace6']),
+    devTemplate('dv-react', "React", "React *master*", ['#12a5c9', '#084959', '#43cdee']),
+    devTemplate('dv-html', "HTML5", "HTML *ham* til!", ['#f0562b', '#96290b', '#f6977c']),
+    devTemplate('dv-node', "Node.js", "npm *install*", ['#43a047', '#1f4a21', '#75c578']),
+    devTemplate('dv-git', "Git", "git *push* qildim", ['#ee4e34', '#9b210d', '#f59484']),
+    devTemplate('dv-github', "GitHub", "Kod *GitHub* da", ['#7c5cff', '#2c00e1', '#c2b3ff']),
+    devTemplate('dv-docker', "Docker", "Menda *ishlayapti!*", ['#1d8ef0', '#094e89', '#6eb7f5']),
+    devTemplate('dv-bot', "Telegram bot", "Bot *tayyor!*", ['#22a2e6', '#0e587f', '#70c3ef']),
+    devTemplate('dv-cube', "Kod kubi", "Kod *yozyapman*", ['#8b5cf6', '#460bcc', '#c5aefb']),
+    devTemplate('dv-laptop', "Noutbuk", "Ishdaman, *xalaqit* berma!", ['#0ea5a4', '#043434', '#1eeceb']),
+    devTemplate('dv-bug', "Bug", "*Bug* topildi!", ['#ef4444', '#aa0f0f', '#f69494']),
+    devTemplate('dv-rocket', "Deploy raketa", "Deploy *bo'ldi!*", ['#ff6b1a', '#9f3800', '#ffa371']),
+    devTemplate('dv-coffee', "Kofe va kod", "Kofe + *kod*", ['#b9692e', '#573116', '#d99665']),
+    devTemplate('dv-db', "Ma’lumotlar bazasi", "Backup *qildingmi?*", ['#10b981', '#064832', '#32edaf'])
   ];
-  const SHOP_TEMPLATES = TEMPLATES.filter((template) => template.shop);
+  const SHOP_TEMPLATES = TEMPLATES.filter((template) => template.shop && !template.pack);
+  const DEV_TEMPLATES = TEMPLATES.filter((template) => template.pack === 'dev');
   const MAX_BYTES = 64 * 1024;
   const MAX_LENGTH = 12;
   const TEXT_SIZES = [1, 1.2, 1.4, 1.6];
@@ -542,7 +568,7 @@
     for (const split of given.length > 1 ? [given] : titleSplits(given[0], maxLines)) {
       const lines = split.map((words) => titleLine(words, font));
       const height = capHeight + (lines.length - 1) * lineHeight;
-      const scale = Math.min(area.width / Math.max(...lines.map((line) => line.width)), area.height / height, SHOP_TITLE.maxCap / capHeight);
+      const scale = Math.min(area.width / Math.max(...lines.map((line) => line.width)), area.height / height, (area.maxCap || SHOP_TITLE.maxCap) / capHeight);
       if (!best || scale > best.scale) best = { lines, height, scale };
     }
     const { lines, height, scale } = best;
@@ -592,8 +618,20 @@
       main.shapes.push({ ty: 'gr', nm: 'frame', bm: 0, hd: false, it: [...boxes, { ty: 'fl', c: { a: 0, k: [1, 1, 1, 1] }, o: { a: 0, k: 100 }, r: 1, bm: 0, nm: 'f', hd: false }, transform] });
     }
   }
+  function fillTitle(animation, title, area) {
+    const { paths, boxes } = buildTitle(title, area);
+    const layers = [...namedLayers(animation, 'title'), ...namedLayers(animation, 'title-side')];
+    if (layers.length !== 2) throw new Error('Stiker shablonida asosiy matn topilmadi.');
+    for (const layer of layers) {
+      const [text, frame] = layer.shapes;
+      text.it.unshift(...clone(paths));
+      frame.it.unshift(...clone(boxes));
+      if (!boxes.length) layer.shapes = [text];
+    }
+  }
   function replaceShopText(animation, template, text, phone, thickness, title) {
-    if (title && template.title) replaceShopTitle(animation, title);
+    if (template.titleBox) fillTitle(animation, title || template.title, template.titleBox);
+    else if (title && template.title) replaceShopTitle(animation, title);
     const [layer] = namedLayers(animation, 'brand');
     const group = layer?.shapes.find((shape) => shape.nm === 'brand');
     if (!group) throw new Error('Stiker shablonida yorliq topilmadi.');
@@ -697,7 +735,7 @@
   }
 
   return {
-    TEMPLATES, SHOP_TEMPLATES, SHOP_TEXT_LENGTH, SHOP_TITLE, SHOP_WATERMARK, normalizeTitle, validTitle, phoneLines, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
+    TEMPLATES, SHOP_TEMPLATES, DEV_TEMPLATES, SHOP_TEXT_LENGTH, SHOP_TITLE, SHOP_WATERMARK, normalizeTitle, validTitle, phoneLines, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
     useGlyphs, getTemplate, colorKeys, recolor, highlightColor, groupColorMap, validColors, textLengthLimit, normalizeText, validText, validLetter, validName, validCardNumber, validPalette,
     applyPalette, replaceText, addWatermark
   };

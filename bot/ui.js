@@ -35,7 +35,7 @@ const TEMPLATE_BUTTONS = {
 };
 
 const SHOP_COLORS = [
-  { text: '🔴 Asl rang', hex: null, style: 'danger' },
+  { text: '🎨 Asl rang', hex: null },
   { text: '🔵 Ko‘k', hex: '#1d6cf6', style: 'primary' },
   { text: '🟢 Yashil', hex: '#12a150', style: 'success' },
   { text: '🟣 Binafsha', hex: '#7c3aed' },

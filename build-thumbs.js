@@ -32,7 +32,7 @@ const FRAMES = {
   'username-template': 170, 'username-template-2': 170, 'watch-name-template': 100,
   'emoji-card': 170, 'bank-card': 140, 'wrapped-text': 140,
   'green-label': 170, 'gold-label': 170, 'pink-label': 170, 'cyan-label': 170,
-  'shield': 0, 'key': 0, 'adaptive-text': 90, 'st-uc': 60, 'st-account-ru': 60, 'st-pul': 60, 'st-money-ru': 60
+  'shield': 0, 'key': 0, 'adaptive-text': 90, 'dv-docker': 110, 'dv-laptop': 135, 'st-uc': 60, 'st-account-ru': 60, 'st-pul': 60, 'st-money-ru': 60
 };
 // Sinov: node build-thumbs.js --try=0,40,80,120,160  → thumbs/_try/<id>-<kadr>.webp (tanlash uchun)
 const tryFrames = (process.argv.find((a) => a.startsWith('--try=')) || '').slice(6).split(',').filter(Boolean).map(Number);
@@ -43,7 +43,7 @@ const animations = core.TEMPLATES.flatMap((template) => {
   const json = JSON.parse(zlib.gunzipSync(tgs));
   // Adaptiv shablon oq — kartada ko'rinishi uchun binafsha rangda chiziladi.
   if (template.adaptive) core.recolor(json, { '#ffffff': '#8b5cf6' });
-  const frames = tryFrames.length ? tryFrames : [FRAMES[template.id] ?? (template.shop ? 130 : null) ?? Math.round((json.op - json.ip) * 0.5)];
+  const frames = tryFrames.length ? tryFrames : [FRAMES[template.id] ?? (template.pack === 'dev' ? 15 : template.shop ? 130 : null) ?? Math.round((json.op - json.ip) * 0.5)];
   return frames.map((frame) => ({ id: tryFrames.length ? `_try/${template.id}-${frame}` : template.id, json, frame }));
 });
 
