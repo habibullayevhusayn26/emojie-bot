@@ -64,10 +64,11 @@ async function testFlow() {
   check('savdo bo‘limida faqat 16 ta stiker', templates('st-') === 16 && templates() === 16 && !buttons().includes('set') && !buttons().includes('bulk'));
   await say(20, '/stiker');
   check('stiker rejimida savdo stikerlari yo‘q', templates('st-') === 0 && templates() === 17);
+  check('savdo stikerlari stiker yasash ichida', buttons().includes('mode:shop'));
   await tap(20, 'mode:shop');
-  check('savdo bo‘limi tugmadan ochiladi', templates('st-') === 16);
+  check('savdo bo‘limi tugmadan ochiladi', templates('st-') === 16 && buttons().includes('mode:sticker'));
   await say(20, '/emoji');
-  check('emoji rejimida stiker shablonlari yo‘q', !buttons().some((d) => d?.startsWith('tpl:st-')) && buttons().filter((d) => d?.startsWith('tpl:')).length === 17);
+  check('emoji rejimida stiker shablonlari yo‘q', !buttons().includes('mode:shop') && !buttons().some((d) => d?.startsWith('tpl:st-')) && buttons().filter((d) => d?.startsWith('tpl:')).length === 17);
 
   await tap(20, 'tpl:st-salom');
   await say(20, 'Mening Shop');

@@ -78,7 +78,6 @@ const MENU = [
   [['🎁 Hammasi bitta matndan', 'hammasi', 'danger'], ['📸 Rasm/video → emoji', 'rasm', 'primary']],
   [['💎 Premium', 'premium', 'success'], ['👥 Do‘stlar', 'referal', 'danger']],
   [['🌗 Adaptiv emoji', 'adaptiv', 'primary'], ['🖼 Stiker yasash', 'stiker', 'success']],
-  [['🛍 Savdo stikerlari', 'savdo', 'primary']],
   [['❓ Yordam', 'help', 'danger']]
 ];
 const MENU_COMMANDS = new Map(MENU.flat().map(([text, command]) => [text, command]));
@@ -89,6 +88,7 @@ function mainKeyboard(userId) {
 }
 MENU_COMMANDS.set('🛠 Admin panel', 'admin');
 MENU_COMMANDS.set('📸 Rasmdan emoji', 'rasm');
+MENU_COMMANDS.set('🛍 Savdo stikerlari', 'savdo');
 bot.use((ctx, next) => {
   const message = ctx.message;
   const command = message?.text && ctx.chat.type === 'private' ? MENU_COMMANDS.get(message.text.trim()) : null;
@@ -165,11 +165,13 @@ async function startNewAction(ctx, s) {
   await Promise.all([clearFlow(ctx, s), dropStickerButtons(ctx, s)]);
 }
 
-const MODES = [['emoji', '✨ Emoji'], ['sticker', '🖼 Stiker'], ['shop', '🛍 Savdo']];
+const MODES = [['emoji', '✨ Emoji'], ['sticker', '🖼 Stiker'], ['shop', '🛍 Savdo stikerlari']];
 const modeOf = (s) => (MODES.some(([kind]) => kind === s.kind) ? s.kind : 'emoji');
 function templatesKeyboard(s = {}, shopPack = null) {
   const mode = modeOf(s);
-  const rows = [MODES.map(([kind, label]) => ({ text: `${kind === mode ? '✅ ' : ''}${label}`, callback_data: `mode:${kind}`, style: kind === mode ? 'success' : undefined }))];
+  const tab = mode === 'shop' ? 'sticker' : mode;
+  const rows = [MODES.slice(0, 2).map(([kind, label]) => ({ text: `${kind === tab ? '✅ ' : ''}${label}`, callback_data: `mode:${kind}`, style: kind === tab ? 'success' : undefined }))];
+  if (mode === 'sticker') rows.push([{ text: `🛍 Savdo stikerlari (${core.SHOP_TEMPLATES.length} ta)`, callback_data: 'mode:shop', style: 'primary' }]);
   const list = mode === 'shop' ? core.SHOP_TEMPLATES : core.TEMPLATES.filter((template) => !template.adaptive && !template.shop);
   list.forEach((template, index) => {
     if (index % 4 === 0) rows.push([]);
@@ -178,6 +180,7 @@ function templatesKeyboard(s = {}, shopPack = null) {
   });
   if (mode === 'shop') {
     if (shopPack) rows.push([ui.urlButton(`Savdo stikerlarim (${shopPack.count})`, shopPack.link, ui.RESULT_BUTTONS.open)]);
+    rows.push([{ text: '⬅️ Stiker yasash', callback_data: 'mode:sticker' }]);
   } else {
     rows.push([{ text: '🌗 Adaptiv emojilar', callback_data: 'adaptive', style: 'success' }]);
     rows.push([
@@ -561,7 +564,7 @@ async function runBulk(ctx, s, raw) {
 bot.command('hammasi', askBulk);
 const MODE_TEXTS = {
   emoji: '✨ <b>Emoji rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>emoji</b> bo‘lib, emoji paketingizga qo‘shiladi.',
-  sticker: '🖼 <b>Stiker rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>stiker</b> bo‘lib, stiker paketingizga qo‘shiladi.',
+  sticker: '🖼 <b>Stiker rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>stiker</b> bo‘lib, stiker paketingizga qo‘shiladi.\n🛍 Tayyor <b>savdo stikerlari</b> ham shu yerda.',
   shop: '🛍 <b>Savdo stikerlari</b>\nStikerni tanlang, pastki yozuv va rangni o‘zingizniki qiling.'
 };
 async function setMode(ctx, kind) {
@@ -638,7 +641,7 @@ bot.command('help', (ctx) => say(ctx,
   '🎁 /hammasi — bitta matndan hamma shablonlarda emoji (Premium).\n' +
   '📸 Rasm, GIF yoki video yuboring — emojiga aylantiraman (bepul).\n' +
   '🖼 /stiker — stiker rejimi: hammasi oddiy <b>stiker</b> bo‘lib, stiker paketingizga tushadi (/emoji — qaytish).\n' +
-  '🛍 /savdo — tayyor savdo stikerlari: pastki yozuv va rang sizniki bo‘ladi (alohida paket).\n' +
+  '🛍 Stiker rejimi ichida <b>Savdo stikerlari</b> ham bor: pastki yozuv va rang sizniki bo‘ladi (alohida paket).\n' +
   '🌗 /adaptiv — rangsiz emoji, Telegram uni matn rangiga bo‘yaydi (alohida paket).\n' +
   '👥 /referal — do‘stlarni taklif qiling va Premium’ni bepul oling.\n' +
   '⚡ Istalgan chatda <code>@' + (bot.botInfo?.username || 'bot') + ' matn</code> yozing — emoji tayyor.\n\n' +
@@ -873,7 +876,6 @@ bot.api.setMyCommands([
   { command: 'rasm', description: 'Rasm/GIF/video → emoji' },
   { command: 'adaptiv', description: 'Adaptiv (rangsiz) emojilar' },
   { command: 'stiker', description: 'Stiker rejimi (stiker paket)' },
-  { command: 'savdo', description: 'Savdo stikerlari (alohida paket)' },
   { command: 'emoji', description: 'Emoji rejimi' },
   { command: 'help', description: 'Yordam' }
 ]).catch(() => {});
