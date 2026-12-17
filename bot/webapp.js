@@ -47,7 +47,8 @@ function loadStatic(rel) {
   const file = path.join(ROOT, source);
   if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) return null;
   const body = fs.readFileSync(file);
-  const entry = { type, body, gzip: zlib.gzipSync(body, { level: 9 }) };
+  const etag = `W/"${crypto.createHash('sha1').update(body).digest('hex').slice(0, 20)}"`;
+  const entry = { type, body, etag, gzip: zlib.gzipSync(body, { level: 9 }) };
   fileCache.set(rel, entry);
   return entry;
 }
@@ -55,9 +56,14 @@ function sendStatic(req, res, rel) {
   const entry = loadStatic(rel);
   if (!entry) return sendText(res, 404, 'Topilmadi');
   const gzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  const cache = {
+    ETag: entry.etag,
+    'Cache-Control': /\.(html|css|js|json)$/.test(rel) ? 'no-cache' : 'public, max-age=86400'
+  };
+  if (String(req.headers['if-none-match'] || '').split(/,\s*/).includes(entry.etag)) return res.writeHead(304, cache).end();
   res.writeHead(200, {
     'Content-Type': entry.type,
-    'Cache-Control': /\.(html|css|js)$/.test(rel) ? 'no-cache' : 'public, max-age=86400',
+    ...cache,
     'X-Content-Type-Options': 'nosniff',
     ...(gzip ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {})
   });

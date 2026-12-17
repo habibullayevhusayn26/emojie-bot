@@ -97,7 +97,7 @@
   const jsonCache = new Map();
   function fetchJson(url) {
     if (!jsonCache.has(url)) {
-      const request = fetch(url).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+      const request = fetch(url, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
       request.catch(() => jsonCache.delete(url));
       jsonCache.set(url, request);
     }
