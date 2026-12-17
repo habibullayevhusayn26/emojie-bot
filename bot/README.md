@@ -16,14 +16,16 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 
 ## Fayllar
 
-- `core.js` — stiker yaratish (`../app.js` dagi mantiqdan ko'chirilgan). Saytda shablon qo'shsangiz yoki o'zgartirsangiz, bu yerni ham yangilang.
+- `core.js` — stiker yaratish (chizish mantig'i — `engine.js`, Mini App bilan umumiy).
 - `index.js` — Telegram bilan muloqot (grammY).
 - `ui.js` — emojilar (premium emoji ID lari) va tugma ranglari.
 - `emoji-pack.js` — foydalanuvchining shaxsiy custom emoji pack'i.
 - `db.js` — MongoDB (foydalanuvchilar, sessiyalar, emojilar). `MONGODB_URI` bo'lmasa — xotira.
 - `admin.js` — admin panel.
 - `premium.js` — premium obuna: to'lov hisoblari, TGS fayllar, eslatmalar.
-- `userbot.js` / `userbot-login.js` — admin akkaunti orqali @CardXabarBot xabarlarini o'qish / sessiya olish.
+- `userbot.js` — admin akkaunti orqali @CardXabarBot xabarlarini o'qish, sessiyani shifrlab saqlash.
+- `userbot-auth.js` / `admin-userbot.js` — akkauntga kirish bosqichlari / admin paneldagi «Avtoto'lov» oynasi.
+- `userbot-login.js` — zaxira usul: sessiyani terminalda olish.
 - `card-parser.js` — karta bildirishnomasidan summa va kirim/chiqimni ajratish.
 - `referral.js` — referal (do'stlarni taklif qilish → bepul Premium).
 - `inline.js` — inline rejim (`@bot matn` istalgan chatda).
@@ -75,17 +77,29 @@ Karta bilan avtomatik pul yechish (haqiqiy avtoto'lov) Click/Payme shartnomasiz 
 Qo'lda boshqarish: foydalanuvchi kartasida (🔎 Foydalanuvchi) **💎 Premium berish / Olib tashlash**, yoki
 `/premium_ber 123456789 30`, `/premium_ol 123456789`.
 
-### Userbot'ni ulash
+### Avtoto'lovni ulash (botning o'zida)
 
-1. https://my.telegram.org → **API development tools** → `api_id` va `api_hash` ni oling.
-2. `bot/` papkasida: `npm run userbot` → **@CardXabarBot ulangan admin akkaunti** raqami, kod (va 2FA parol) bilan kiring.
-3. Chiqqan uzun qatorni `USERBOT_SESSION` ga, `api_id` / `api_hash` ni `TG_API_ID` / `TG_API_HASH` ga yozing
-   (`.env` yoki Render → Environment) va botni qayta ishga tushiring.
-4. `/admin` → 💎 Premium: **Userbot: 🟢 ulangan** chiqishi kerak.
+1. Karta **@CardXabarBot** ga ulangan bo'lsin.
+2. `/admin` → **💎 Premium** → **🤖 Avtoto'lovni ulash** → **🔗 Akkauntni ulash**.
+3. Birinchi marta bot API kalit so'raydi: https://my.telegram.org → **API development tools** → `api_id` va `api_hash`.
+4. @CardXabarBot ulangan akkaunt raqamini yuboring va kelgan kodni **tugmalar bilan** tering
+   (kod chatga yozilsa, Telegram uni bekor qiladi). Ikki bosqichli parol yoqilgan bo'lsa, u ham so'raladi.
+5. **Holat: 🟢 ulangan** chiqsa — tayyor. Qayta ishga tushirish yoki `.env` ni o'zgartirish shart emas.
 
-⚠️ `USERBOT_SESSION` — akkauntga **to'liq** kirish kaliti. Hech kimga bermang va GitHub'ga yuklamang. Shubha bo'lsa —
-Telegram → Settings → Devices bo'limidan sessiyani o'chiring va yangisini oling. Userbot faqat @CardXabarBot xabarlarini o'qiydi,
-hech narsa yubormaydi.
+Akkauntni almashtirish va uzish ham shu oynada. Sessiya MongoDB'da shifrlangan holda saqlanadi, kalit `BOT_TOKEN` dan
+olinadi: token almashsa, akkauntni qayta ulash kerak. Parol va kod saqlanmaydi. Userbot faqat @CardXabarBot xabarlarini
+o'qiydi, hech narsa yubormaydi. Shubha bo'lsa — Telegram → Settings → Devices bo'limidan sessiyani o'chiring.
+
+⚠️ `BOT_TOKEN` va `MONGODB_URI` birga qo'lga tushsa, sessiyani ochish mumkin. `.env` faylini hech kimga bermang.
+
+Zaxira usul: `npm run userbot` bilan olingan sessiyani `.env` dagi `USERBOT_SESSION` ga yozish ham ishlaydi
+(panelda akkaunt ulanmagan bo'lsa ishlatiladi).
+
+### Botni boshqa odamga topshirish
+
+1. Panelda **🔌 Akkauntni uzish** ni bosing.
+2. `bot/.env` faylini bermang — yangi egasi `.env.example` dan o'zinikini yaratadi (o'z `BOT_TOKEN`, `MONGODB_URI`, `ADMIN_IDS`).
+3. Yangi egasi narx va kartani kiritib, avtoto'lovni yuqoridagi tartibda o'zi ulaydi.
 
 ### Xabar formati
 
@@ -160,7 +174,6 @@ botning **Menu → Studio** tugmasi va shablonlar menyusidagi **🎨 Studio’da
 - Majburiy obuna va bloklash Mini App'da ham ishlaydi; server har so'rovda Telegram imzosini tekshiradi.
 
 Emoji chizish mantig'i `engine.js` da — bot (`core.js` orqali) va Mini App bir xil faylni ishlatadi.
-Kompyuterdagi oddiy sayt (`../index.html`) alohida va o'zgarmagan.
 
 - **Render'da** hech narsa sozlash shart emas: manzil `RENDER_EXTERNAL_URL/app/` bo'ladi.
 - **Kompyuterda** Telegram faqat HTTPS manzilni ochadi: tunnel (masalan, `ngrok http 3000`) oching va
@@ -173,5 +186,4 @@ turadi. Shablon qo'shsangiz yoki o'zgartirsangiz, ularni qayta yarating (Chrome 
 
 ```
 node build-thumbs.js            # loyiha papkasida
-node build-data.js              # file:// orqali ochish uchun templates/data.js
 ```

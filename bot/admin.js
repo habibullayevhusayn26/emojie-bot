@@ -3,6 +3,7 @@ const core = require('./core');
 const ui = require('./ui');
 const { parseCardMessage, cardTailOf } = require('./card-parser');
 const { formatSum, formatCard, isActive } = require('./premium');
+const { attachUserbotPanel } = require('./admin-userbot');
 const { escapeHtml } = ui;
 
 const ADMIN_IDS = new Set(String(process.env.ADMIN_IDS || '').split(/[,\s]+/).filter(Boolean).map(Number));
@@ -60,17 +61,17 @@ function panelKeyboard() {
 
 async function premiumView(store, premium) {
   const [s, count, pay, ref] = await Promise.all([premium.settings(), store.countPremium(), store.paymentStats(), store.referralStats()]);
-  const bot = premium.userbotStatus();
+  const bot = premium.userbot.status();
   const userbotLine = bot.connected
     ? `🟢 ulangan — ${escapeHtml(bot.account)} → @${escapeHtml(bot.cardBot)}`
-    : `🔴 ulanmagan${bot.error ? ` (${escapeHtml(bot.error)})` : ''} — to‘lovlar faqat qo‘lda tasdiqlanadi`;
+    : `🔴 ${escapeHtml(bot.error || 'ulanmagan')} — to‘lovlar faqat qo‘lda tasdiqlanadi`;
   const sale = premium.onSale(s) ? '🟢 sotuvda' : s.enabled ? '🟡 yoqilgan, lekin narx yoki karta kiritilmagan' : '🔴 o‘chiq';
   const text = '💎 <b>Premium</b>\n\n' +
     `Holat: ${sale}\n` +
     `💰 Narx: <b>${s.price ? formatSum(s.price) + ' so‘m' : '—'}</b> / ${s.days} kun\n` +
     `💳 Karta: ${s.card ? `<code>${formatCard(s.card)}</code>` : '—'}\n` +
     `👤 Karta egasi: ${s.holder ? escapeHtml(s.holder) : '—'}\n\n` +
-    `🤖 Userbot: ${userbotLine}\n\n` +
+    `🤖 Avtoto‘lov: ${userbotLine}\n\n` +
     `👥 Premium foydalanuvchilar: <b>${count}</b>\n` +
     `💵 Bugun: <b>${pay.today.count}</b> ta · ${formatSum(pay.today.total)} so‘m\n` +
     `💵 Jami: <b>${pay.all.count}</b> ta · ${formatSum(pay.all.total)} so‘m\n\n` +
@@ -80,6 +81,7 @@ async function premiumView(store, premium) {
     '<i>Foydalanuvchi noyob summa (narx + 1…99 so‘m) o‘tkazadi — @CardXabarBot xabari kelishi bilan premium avtomatik yoqiladi.</i>';
   const reply_markup = InlineKeyboard.from([
     [{ text: s.enabled ? '⏸ Sotuvni to‘xtatish' : '▶️ Sotuvni yoqish', callback_data: 'adm:prem:toggle', style: s.enabled ? 'danger' : 'success' }],
+    [{ text: bot.connected ? '🤖 Avtoto‘lov sozlamasi' : '🤖 Avtoto‘lovni ulash', callback_data: 'adm:ub', style: bot.connected ? 'primary' : 'success' }],
     [
       { text: '💰 Narx', callback_data: 'adm:prem:set:price', style: 'primary' },
       { text: '📅 Muddat', callback_data: 'adm:prem:set:days', style: 'primary' }
@@ -243,7 +245,7 @@ function userKeyboard(user) {
   ]);
 }
 
-function createAdmin({ store, session, subscription, premium }) {
+function createAdmin({ store, session, subscription, premium, mainKeyboard }) {
   const admin = new Composer();
   let broadcasting = false;
 
@@ -528,6 +530,8 @@ function createAdmin({ store, session, subscription, premium }) {
     if (!user) return ctx.reply('Foydalanuvchi topilmadi.');
     await ctx.reply(userCard(user), { ...html, reply_markup: userKeyboard(user) });
   });
+
+  attachUserbotPanel({ only, session, userbot: premium.userbot, persistent: store.kind === 'MongoDB', mainKeyboard });
 
   only.on('message:chat_shared', async (ctx) => {
     const s = session(ctx.chat.id);

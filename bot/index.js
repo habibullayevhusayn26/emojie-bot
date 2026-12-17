@@ -103,7 +103,7 @@ bot.use((ctx, next) => {
 const subscription = createSubscription({ store, isAdmin, onPassed: (ctx) => showWelcome(ctx) });
 bot.use(subscription.middleware);
 
-bot.use(createAdmin({ store, session, subscription, premium }));
+bot.use(createAdmin({ store, session, subscription, premium, mainKeyboard }));
 
 bot.use(premium.composer);
 

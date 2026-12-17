@@ -30,7 +30,7 @@ const userName = (user) => escapeHtml([user?.firstName, user?.lastName].filter(B
 
 function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) {
   let api = botApi;
-  const userbot = createUserbot({ onMessage: (message) => handleCardMessage(message) });
+  const userbot = createUserbot({ store, token, onMessage: (message) => handleCardMessage(message) });
 
   async function settings() { return { ...DEFAULTS, ...(await store.getSetting('premium')) }; }
   async function saveSettings(patch) {
@@ -119,10 +119,10 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     return { payment, settings: s };
   }
 
-  async function handleCardMessage({ id, text, date }) {
+  async function handleCardMessage({ id, account = null, text, date }) {
     const parsed = parseCardMessage(text);
     if (!parsed?.credit) return null;
-    const txId = `cx:${id}`;
+    const txId = account ? `cx:${account}:${id}` : `cx:${id}`;
     if (await store.isTxUsed(txId)) return null;
     const s = await settings();
     const tail = cardTailOf(s.card);
@@ -447,7 +447,7 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
 
   return {
     composer, start, settings, saveSettings, onSale, isPremium, grant, handleCardMessage,
-    userbotStatus: () => userbot.status(), syncUserbot: () => userbot.sync(), offerKeyboard,
+    userbot, offerKeyboard,
     appStatus, appBuy, appCheck, appAsk
   };
 }
