@@ -1,4 +1,3 @@
-// Tokensiz tekshiruv: har bir shablon uchun stiker yaratadi va test-output/ ga saqlaydi.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -30,7 +29,6 @@ for (const input of cases) {
   }
 }
 
-// Noto'g'ri kiritishlar rad etilishi kerak
 const bad = [
   ['husayn-original', 'Juda uzun matn bu yerda'],
   ['husayn-original', 'Emoji 😀'],
@@ -42,7 +40,6 @@ for (const [id, text] of bad) {
   console.log(`${ok ? '✓' : '✗'} rad etildi: ${JSON.stringify(text)}`);
 }
 
-// @CardXabarBot xabarlarini tahlil qilish
 const { parseCardMessage } = require('./card-parser');
 const parseCases = [
   ['🟢 Пополнение\n➕ 15 037.00 UZS\n💳 HUMOCARD *1234\n🕓 12:30 15.12.2026\n💰 1 250 000.00 UZS', { amount: 15037, credit: true, cardTail: '1234' }],
@@ -59,7 +56,6 @@ for (const [text, expected] of parseCases) {
   console.log(`${ok ? '✓' : '✗'} karta xabari: ${JSON.stringify(text.split('\n')[0])} -> ${JSON.stringify(got)}`);
 }
 
-// Studio: emoji to'plam havolasidan nomini olish
 const { setNameFrom } = require('./studio-api');
 for (const [input, expected] of [
   ['https://t.me/addemoji/Husayn_Pack', 'Husayn_Pack'], ['t.me/addstickers/Cats123', 'Cats123'],
@@ -70,9 +66,8 @@ for (const [input, expected] of [
   console.log(`${got === expected ? '✓' : '✗'} havola: ${input} -> ${got}`);
 }
 
-// Premium to'lov oqimi (xotira bazasi, userbotsiz)
 async function premiumFlow() {
-  delete process.env.USERBOT_SESSION; delete process.env.MONGODB_URI; // xotira bazasi
+  delete process.env.USERBOT_SESSION; delete process.env.MONGODB_URI;
   const { createStore } = require('./db');
   const { createPremium } = require('./premium');
   const store = createStore();
@@ -100,7 +95,6 @@ async function premiumFlow() {
 async function featureFlow() {
   const check = (name, ok) => { if (!ok) failed++; console.log(`${ok ? '✓' : '✗'} ${name}`); };
 
-  // Suv belgisi: yuqori qatlam sifatida qo'shiladi, fayl hajmi chegarada qoladi.
   const template = core.getTemplate('black-label');
   const plain = core.generateSticker({ templateId: template.id, text: 'Salom' });
   const marked = core.generateSticker({ templateId: template.id, text: 'Salom', watermark: 'emojibot' });
@@ -108,13 +102,11 @@ async function featureFlow() {
   check('suv belgisi: qatlam qo‘shildi', layers[0].nm === 'watermark');
   check(`suv belgisi: hajm ${(marked.length / 1024).toFixed(1)} KB < 64 KB`, marked.length < 64 * 1024 && marked.length > plain.length);
 
-  // Harf kattaligi: Bayroq/Tugma da 1.6 — kattaroq, boshqa shablonlarda e'tiborsiz.
   const textBox = (buf) => { const j = JSON.parse(zlib.gunzipSync(buf)); const ys = []; const walk = (it) => it.forEach((x) => { if (x.ty === 'gr') walk(x.it); if (x.ty === 'sh') x.ks.k.v.forEach((p) => ys.push(p[1])); }); walk(j.layers[0].shapes.find((g) => g.nm === 'ATS text').it); return Math.max(...ys) - Math.min(...ys); };
   const small = textBox(core.generateSticker({ templateId: 'shield', text: 'OK' })), big = textBox(core.generateSticker({ templateId: 'shield', text: 'OK', textSize: 1.6 }));
   check(`kattalik: bayroq OK 1 → 1.6 (${small.toFixed(0)} → ${big.toFixed(0)})`, big > small * 1.5);
   check('kattalik: logo olib tashlangan', !JSON.parse(zlib.gunzipSync(core.generateSticker({ templateId: 'key', text: 'OK' }))).layers[10].shapes.some((g) => g.nm === 'Star'));
   check('kattalik: oddiy shablonga ta‘sir qilmaydi', core.generateSticker({ templateId: 'black-label', text: 'OK', textSize: 1.6 }).equals(core.generateSticker({ templateId: 'black-label', text: 'OK' })));
-  // Erkin ranglar: har bir rang alohida almashadi; noto'g'ri qiymatlar e'tiborsiz.
   for (const id of ['shield', 'key']) {
     const t = core.getTemplate(id);
     const keys = core.colorKeys(JSON.parse(zlib.gunzipSync(core.generateSticker({ templateId: id, text: 'OK' }))), t);
@@ -122,7 +114,6 @@ async function featureFlow() {
     const after = core.colorKeys(JSON.parse(zlib.gunzipSync(core.generateSticker({ templateId: id, text: 'OK', colors }))), t);
     check(`ranglar: ${id} — ${keys.length} ta rang, yozuv ${keys[0]} → ${after[0]}`, keys.length >= 9 && after[0] === '#ffffff' && after.length === 2);
   }
-  // 3 ta rang guruhi: har bir rang aynan bitta guruhda; tanlangan 3 rangdan barcha soyalar hisoblanadi.
   for (const id of ['shield', 'key']) {
     const t = core.getTemplate(id);
     const keys = core.colorKeys(JSON.parse(zlib.gunzipSync(core.generateSticker({ templateId: id, text: 'OK' }))), t);
@@ -134,7 +125,6 @@ async function featureFlow() {
   check('ranglar: oddiy shablonga ta‘sir qilmaydi', core.generateSticker({ templateId: 'red-label', text: 'OK', colors: { '#ffffff': '#000000' } }).equals(core.generateSticker({ templateId: 'red-label', text: 'OK' })));
   check('premium: Bayroq va Tugma premium', core.getTemplate('shield').premium && core.getTemplate('key').premium && !core.getTemplate('black-label').premium);
 
-  // Rasmdan emoji: 100x100 WEBP, shaffof burchaklar.
   const sharp = require('sharp');
   const { makePhotoEmoji } = require('./photo-emoji');
   const photo = await sharp({ create: { width: 640, height: 480, channels: 3, background: '#3a7bd5' } }).jpeg().toBuffer();
@@ -146,7 +136,6 @@ async function featureFlow() {
     check(`rasm: ${shape} → ${meta.format} ${meta.width}x${meta.height}, burchak alfa ${corner[3]}`, meta.format === 'webp' && meta.width === 100 && meta.height === 100 && cornerOk);
   }
 
-  // GIF/video → video emoji: WEBM (VP9), ≤256 KB.
   const pe = require('./photo-emoji');
   if (pe.videoSupported()) {
     const os = require('os'), { execFileSync } = require('child_process');
@@ -159,7 +148,6 @@ async function featureFlow() {
     console.log('– video: ffmpeg yo‘q, o‘tkazib yuborildi');
   }
 
-  // Referal: har 3 do'st (birinchi emojisi bilan) — 7 kun premium.
   const { createStore } = require('./db');
   const { createPremium } = require('./premium');
   const { createReferral } = require('./referral');
@@ -174,12 +162,12 @@ async function featureFlow() {
     await store.touchUser({ id, first_name: 'Do‘st' + id });
     await start(id, '/start ref_1');
   }
-  await start(1, '/start ref_1'); // o'zini taklif qila olmaydi
+  await start(1, '/start ref_1');
   check('referal: o‘zini taklif qilolmaydi', !(await store.getUser(1)).referredBy);
   await store.touchUser({ id: 5, first_name: 'Eski' });
   check('referal: ikkinchi marta yozilmaydi', !(await store.setReferrer(2, 5)));
   await referral.onEmoji(api, 2);
-  await referral.onEmoji(api, 2); // ikkinchi emoji hisoblanmaydi
+  await referral.onEmoji(api, 2);
   await referral.onEmoji(api, 3);
   check('referal: 2 ta do‘st — hali premium yo‘q', !(await premium.isPremium(1)) && (await store.getUser(1)).refCount === 2);
   await referral.onEmoji(api, 4);

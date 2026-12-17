@@ -1,6 +1,3 @@
-// Admin panel (bot ichida): /admin
-//   📊 Statistika · 📢 Hammaga xabar yuborish · 🔎 Foydalanuvchini topish va bloklash
-// Adminlar .env dagi ADMIN_IDS orqali beriladi (vergul bilan). O'z ID ingizni /id bilan bilasiz.
 const { Composer, InlineKeyboard, GrammyError } = require('grammy');
 const core = require('./core');
 const ui = require('./ui');
@@ -14,7 +11,6 @@ const html = { parse_mode: 'HTML' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function templateName(id) { return core.getTemplate(id)?.name || id; }
-/** Shablon emojisi — botdagi tugmalardagi bilan bir xil (ui.js → TEMPLATE_BUTTONS). */
 function templateEmoji(id) {
   const icon = ui.TEMPLATE_BUTTONS[id]?.icon;
   if (!icon) return '✨';
@@ -62,7 +58,6 @@ function panelKeyboard() {
   ]);
 }
 
-// --- Premium ---
 async function premiumView(store, premium) {
   const [s, count, pay, ref] = await Promise.all([premium.settings(), store.countPremium(), store.paymentStats(), store.referralStats()]);
   const bot = premium.userbotStatus();
@@ -148,9 +143,6 @@ function parsePremiumInput(field, raw) {
   return text.length <= 64 ? { value: text } : { error: 'Ism 64 belgidan oshmasin.' };
 }
 
-// --- Majburiy obuna: kanal/guruhni tugma orqali tanlash ---
-// Telegram ro'yxatda faqat admin o'zi admin bo'lgan (va botni admin qila oladigan) chatlarni ko'rsatadi,
-// tanlanganda esa botni o'sha chatga shu huquqlar bilan admin qilib qo'shadi.
 function rights(extra) {
   return {
     is_anonymous: false, can_manage_chat: true, can_delete_messages: false, can_manage_video_chats: false,
@@ -159,10 +151,9 @@ function rights(extra) {
     ...extra
   };
 }
-const BOT_RIGHTS = rights();                                   // bot: a'zolarni ko'rish + taklif havolasi
-const USER_RIGHTS = rights({ can_promote_members: true });     // admin: botni admin qila olishi kerak
+const BOT_RIGHTS = rights();
+const USER_RIGHTS = rights({ can_promote_members: true });
 const REQUEST_CHANNEL = 1, REQUEST_GROUP = 2, REQUEST_EMOJI_CHANNEL = 3;
-// Emoji kanal: bot kanalga xabar yoza olishi kerak.
 const POST_BOT_RIGHTS = rights({ can_invite_users: false, can_post_messages: true });
 const POST_USER_RIGHTS = rights({ can_invite_users: false, can_post_messages: true, can_promote_members: true });
 function pickEmojiChannelKeyboard() {
@@ -252,17 +243,10 @@ function userKeyboard(user) {
   ]);
 }
 
-/**
- * @param store   db.js dagi store
- * @param session (chatId) => sessiya obyekti
- * @param subscription subscription.js dagi obyekt (kanallar o'zgarganda keshni yangilash uchun)
- * @param premium premium.js dagi obyekt (narx, karta, to'lovlar)
- */
 function createAdmin({ store, session, subscription, premium }) {
   const admin = new Composer();
   let broadcasting = false;
 
-  // Hamma uchun: o'z ID sini bilish (ADMIN_IDS ga yozish uchun kerak).
   admin.command('id', (ctx) => ctx.reply(`Sizning ID: <code>${ctx.from.id}</code>`, html));
 
   const only = admin.filter((ctx) => Boolean(ctx.from && isAdmin(ctx.from.id)));
@@ -310,7 +294,6 @@ function createAdmin({ store, session, subscription, premium }) {
       backKeyboard());
   });
 
-  // --- Hammaga xabar yuborish ---
   only.callbackQuery('adm:bc', async (ctx) => {
     await ctx.answerCallbackQuery();
     if (broadcasting) return ctx.reply('⏳ Oldingi xabar hali yuborilmoqda. Tugashini kuting.');
@@ -326,7 +309,6 @@ function createAdmin({ store, session, subscription, premium }) {
     s.admin = null;
     const ids = await store.broadcastIds();
     const status = await ctx.editMessageText(`📤 Yuborilmoqda... 0/${ids.length}`).catch(() => null);
-    // Fon rejimida: webhook so'rovi kutib qolmasligi uchun await qilinmaydi.
     runBroadcast(ctx.api, ids, pending, ctx.chat.id, status?.message_id).catch((error) => console.error('Broadcast xatosi:', error));
   });
 
@@ -350,7 +332,7 @@ function createAdmin({ store, session, subscription, premium }) {
             break;
           } catch (error) {
             if (error instanceof GrammyError && error.error_code === 429) {
-              await sleep(((error.parameters?.retry_after) || 3) * 1000); // Telegram limiti — kutamiz
+              await sleep(((error.parameters?.retry_after) || 3) * 1000);
               continue;
             }
             if (error instanceof GrammyError && error.error_code === 403) {
@@ -363,7 +345,7 @@ function createAdmin({ store, session, subscription, premium }) {
           }
         }
         if ((i + 1) % 25 === 0) await report(false);
-        await sleep(40); // ~25 ta xabar/soniya — Telegram limitidan past
+        await sleep(40);
       }
     } finally {
       broadcasting = false;
@@ -371,7 +353,6 @@ function createAdmin({ store, session, subscription, premium }) {
     }
   }
 
-  // --- Foydalanuvchini topish ---
   only.callbackQuery('adm:user', async (ctx) => {
     await ctx.answerCallbackQuery();
     session(ctx.chat.id).admin = { mode: 'user' };
@@ -386,7 +367,6 @@ function createAdmin({ store, session, subscription, premium }) {
   };
   only.callbackQuery(/^adm:ban:(\d+)$/, (ctx) => setBan(ctx, Number(ctx.match[1]), true));
   only.callbackQuery(/^adm:unban:(\d+)$/, (ctx) => setBan(ctx, Number(ctx.match[1]), false));
-  // Yangi foydalanuvchi xabaridagi "👤 Ko'rish" tugmasi.
   only.callbackQuery(/^adm:view:(\d+)$/, async (ctx) => {
     const user = await store.getUser(Number(ctx.match[1]));
     if (!user) return ctx.answerCallbackQuery({ text: 'Foydalanuvchi topilmadi.' });
@@ -394,7 +374,6 @@ function createAdmin({ store, session, subscription, premium }) {
     await ctx.reply(userCard(user), { ...html, reply_markup: userKeyboard(user) });
   });
 
-  // Buyruqlar: /ban 123456  /unban 123456
   for (const [command, banned] of [['ban', true], ['unban', false]]) {
     only.command(command, async (ctx) => {
       const id = Number(ctx.match.trim());
@@ -406,7 +385,6 @@ function createAdmin({ store, session, subscription, premium }) {
     });
   }
 
-  // --- Majburiy obuna ---
   const showSubs = async (ctx, asNew = false) => {
     const { text, reply_markup } = subsView(await store.listChannels(), subscription.channelUrl);
     const options = { ...html, reply_markup, link_preview_options: { is_disabled: true } };
@@ -435,7 +413,6 @@ function createAdmin({ store, session, subscription, premium }) {
     await showSubs(ctx);
   });
 
-  // --- Emoji kanal ---
   const showEmojiChannel = async (ctx, asNew = false) => {
     const { text, reply_markup } = emojiChannelView(await store.getSetting('emojiChannel'));
     const options = { ...html, reply_markup, link_preview_options: { is_disabled: true } };
@@ -472,7 +449,6 @@ function createAdmin({ store, session, subscription, premium }) {
     }
   });
 
-  // --- Premium ---
   const showPremium = async (ctx, asNew = false) => {
     const { text, reply_markup } = await premiumView(store, premium);
     const options = { ...html, reply_markup, link_preview_options: { is_disabled: true } };
@@ -523,7 +499,6 @@ function createAdmin({ store, session, subscription, premium }) {
       InlineKeyboard.from([[{ text: '⬅️ Orqaga', callback_data: 'adm:prem' }]]));
   });
 
-  // Foydalanuvchi kartasidagi premium tugmalari va buyruqlar: /premium_ber 123456 [kun], /premium_ol 123456
   only.callbackQuery(/^adm:pgive:(\d+)$/, async (ctx) => {
     const { days } = await premium.settings();
     const user = await premium.grant(Number(ctx.match[1]), days);
@@ -554,7 +529,6 @@ function createAdmin({ store, session, subscription, premium }) {
     await ctx.reply(userCard(user), { ...html, reply_markup: userKeyboard(user) });
   });
 
-  // Admin kanal/guruhni tanladi — bot u yerga admin bo'lib qo'shilgan.
   only.on('message:chat_shared', async (ctx) => {
     const s = session(ctx.chat.id);
     s.admin = null;
@@ -580,7 +554,6 @@ function createAdmin({ store, session, subscription, premium }) {
       const chat = await ctx.api.getChat(shared.chat_id);
       let inviteLink = null;
       if (!chat.username) {
-        // Yopiq kanal/guruh — obuna uchun taklif havolasi yaratamiz.
         inviteLink = (await ctx.api.createChatInviteLink(shared.chat_id, { name: 'Majburiy obuna' })).invite_link;
       }
       await store.saveChannel({
@@ -604,7 +577,6 @@ function createAdmin({ store, session, subscription, premium }) {
     await showSubs(ctx, true);
   });
 
-  // Admin rejimidagi xabarlar (broadcast matni yoki qidiruv). Boshqa holatda — oddiy bot ishlaydi.
   only.on('message', async (ctx, next) => {
     const s = session(ctx.chat.id);
     const mode = s.admin?.mode;
@@ -674,7 +646,6 @@ function createAdmin({ store, session, subscription, premium }) {
   return admin;
 }
 
-/** Yangi foydalanuvchi kelganda barcha adminlarga xabar. */
 async function notifyNewUser(api, store, from) {
   if (!ADMIN_IDS.size || isAdmin(from.id)) return;
   const total = await store.countUsers().catch(() => null);
@@ -693,15 +664,10 @@ async function notifyNewUser(api, store, from) {
   ));
 }
 
-/**
- * Yangi emoji — emoji kanalga (admin paneldan tanlangan bo'lsa).
- * pack — emoji-pack.addEmoji natijasi, input — yaratish ma'lumoti, botUsername — "Botni ochish" uchun.
- */
 async function announceEmoji(api, store, { pack, input, botUsername }) {
   const chat = await store.getSetting('emojiChannel').catch(() => null);
   if (!chat) return;
   const preview = pack.customEmojiId ? `<tg-emoji emoji-id="${pack.customEmojiId}">✨</tg-emoji>` : '✨';
-  // Karta raqami hech qachon e'lon qilinmaydi.
   const caption = input.text ?? [input.firstName, input.lastName].filter(Boolean).join(' ');
   const text =
     `${preview} <b>Yangi emoji!</b>\n\n` +

@@ -1,28 +1,14 @@
-// Inline rejim: istalgan chatda "@bot Salom" — tayyor emoji (stiker) variantlari chiqadi.
-//
-// Telegram inline natijada faqat Telegram'dagi fayl (file_id) ni qabul qiladi. Shuning uchun yangi stiker
-// "ombor" chatga (INLINE_STORAGE_CHAT_ID yoki birinchi admin) ovozsiz yuboriladi, file_id olinadi va xabar
-// darhol o'chiriladi. Bir xil matn + shablon keshlanadi — qayta yuklanmaydi.
-//
-// Yoqish: @BotFather → /setinline → botni tanlang → placeholder (masalan: "Matn yozing...").
 const { Composer, InputFile } = require('grammy');
 
-// Inline'da ko'rsatiladigan shablonlar (tez va oddiy matnli). Tartib — natijalar tartibi.
 const INLINE_TEMPLATES = ['husayn-original', 'purple-label', 'username-template', 'red-label', 'watch-name-template', 'gold-label', 'green-label', 'username-template-2'];
 const MAX_RESULTS = 6;
-const DEBOUNCE_MS = 700;           // foydalanuvchi yozib bo'lishini kutamiz
+const DEBOUNCE_MS = 700;
 const CACHE_MAX = 2000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * @param core         core.js (generateSticker, getTemplate, validText, normalizeText)
- * @param store        db.js
- * @param watermarkFor async (userId) => string | null
- * @param storageChat  () => chat id | null
- */
 function createInline({ core, store, watermarkFor, storageChat, isAdmin }) {
-  const cache = new Map();     // `${templateId}|${watermark}|${text}` -> Promise<file_id>
-  const latest = new Map();    // userId -> oxirgi inline so'rov id
+  const cache = new Map();
+  const latest = new Map();
   let warned = false;
 
   function stickerFileId(api, chatId, template, text, watermark) {
@@ -52,7 +38,7 @@ function createInline({ core, store, watermarkFor, storageChat, isAdmin }) {
       return ctx.answerInlineQuery([], { cache_time: 5, is_personal: true, button: button('✍️ Matn yozing — emoji tayyorlayman') }).catch(() => {});
     }
     await sleep(DEBOUNCE_MS);
-    if (latest.get(userId) !== query.id) return; // foydalanuvchi yozishda davom etyapti
+    if (latest.get(userId) !== query.id) return;
     latest.delete(userId);
 
     const user = await store.getUser(userId).catch(() => null);

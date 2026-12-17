@@ -1,12 +1,3 @@
-// Userbot: admin Telegram akkaunti orqali @CardXabarBot xabarlarini o'qish (to'lovlarni avtomatik tasdiqlash uchun).
-// Bot API boshqa botning xabarlarini o'qiy olmaydi, shuning uchun admin akkaunti (MTProto, GramJS) ishlatiladi.
-//
-// Sozlash (.env):
-//   TG_API_ID, TG_API_HASH — https://my.telegram.org → API development tools
-//   USERBOT_SESSION        — `npm run userbot` bilan olinadi (akkauntga to'liq kirish kaliti — HECH KIMGA BERMANG)
-//   CARD_BOT               — bildirishnoma boti (standart: CardXabarBot)
-//
-// Userbot faqat o'qiydi: hech narsa yubormaydi va hech narsani o'chirmaydi.
 const { TelegramClient } = require('telegram');
 const { StringSession } = require('telegram/sessions');
 const { NewMessage } = require('telegram/events');
@@ -20,10 +11,6 @@ function config() {
   return apiId && apiHash && session ? { apiId, apiHash, session } : null;
 }
 
-/**
- * onMessage({ id, text, date }) — @CardXabarBot dan har bir xabar uchun (yangi va qayta tekshirilganlar).
- * Bir xil xabar bir necha marta kelishi mumkin — qabul qiluvchi o'zi takrorlanishni tekshiradi (txId).
- */
 function createUserbot({ onMessage }) {
   const cfg = config();
   const state = { enabled: Boolean(cfg), connected: false, account: null, error: cfg ? null : 'sozlanmagan', lastMessageAt: null };
@@ -49,12 +36,12 @@ function createUserbot({ onMessage }) {
       if (!(await client.checkAuthorization())) throw new Error('USERBOT_SESSION yaroqsiz (akkauntdan chiqarilgan?). `npm run userbot` bilan qayta oling.');
       const me = await client.getMe();
       state.account = me.username ? `@${me.username}` : [me.firstName, me.lastName].filter(Boolean).join(' ') || String(me.id);
-      await client.getInputEntity(CARD_BOT); // bot topilmasa — darhol xato
+      await client.getInputEntity(CARD_BOT);
       client.addEventHandler((event) => handle(event.message), new NewMessage({ chats: [CARD_BOT], incoming: true }));
       state.connected = true;
       state.error = null;
       console.log(`Userbot ulandi: ${state.account} → @${CARD_BOT}`);
-      await sync(); // bot o'chiq turgan paytdagi xabarlar
+      await sync();
     } catch (error) {
       state.connected = false;
       state.error = error.errorMessage || error.message;
@@ -62,7 +49,6 @@ function createUserbot({ onMessage }) {
     }
   }
 
-  /** Oxirgi xabarlarni qayta o'qish (Render uxlab qolgan bo'lsa yoki "To'ladim" bosilganda). */
   let syncing = null;
   function sync(limit = 20) {
     if (!client || !state.connected) return Promise.resolve(false);

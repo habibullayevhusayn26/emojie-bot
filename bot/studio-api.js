@@ -1,32 +1,16 @@
-// Studio (Mini App) API: premium va "Emoji yuklab olish" (TGS + PNG).
-//
-// Telegram Premium'i yo'q foydalanuvchi chatga custom emoji yubora olmaydi — Studio'da esa emoji to'plam havolasini
-// (t.me/addemoji/... yoki t.me/addstickers/...) qo'yib, istalgan emojini tanlaydi. PNG ni Studio o'zi chizadi
-// (lottie → canvas), server esa asl faylni (TGS/WEBM/WEBP) va PNG ni bot orqali chatga yuboradi.
-//
-// Yo'nalishlar (POST /app/api/<nom>, Telegram initData imzosi webapp.js da tekshiriladi):
-//   premium          — holat: premium, narx, muddat
-//   premium/buy      — to'lov hisobi (noyob summa, karta)
-//   premium/check    — hisob holati (userbot @CardXabarBot ni qayta o'qiydi)
-//   premium/ask      — 1 daqiqada topilmasa: adminga so'rov
-//   pack             — to'plamdagi emojilar ro'yxati ({ link } yoki { mine: true })
-//   sticker          — bitta emoji: lottie JSON (TGS) yoki fayl (base64) — ko'rinish va PNG uchun
-//   sticker/send     — premium: asl fayl + PNG chatga
-// GET /app/api/thumb?f=<file_id>&s=<imzo> — kichik rasm (imzo faqat server bergan havolalarga ruxsat beradi).
 const crypto = require('crypto');
 const zlib = require('zlib');
 const { InputFile, GrammyError } = require('grammy');
 
-const SET_TTL = 30 * 1000;               // to'plam ro'yxati keshi
-const FILE_CACHE_MAX = 300;               // xotirada saqlanadigan fayllar soni
-const MAX_FILE = 2 * 1024 * 1024;         // emoji fayli (TGS ~64 KB, WEBM ~256 KB)
-const MAX_PNG = 3 * 1024 * 1024;          // Studio chizgan PNG
+const SET_TTL = 30 * 1000;
+const FILE_CACHE_MAX = 300;
+const MAX_FILE = 2 * 1024 * 1024;
+const MAX_PNG = 3 * 1024 * 1024;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TYPES = { webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', tgs: 'application/x-tgsticker', webm: 'video/webm' };
 const ok = (body) => ({ status: 200, body: { ok: true, ...body } });
 const fail = (status, error, extra = {}) => ({ status, body: { ok: false, error, ...extra } });
 
-/** "https://t.me/addemoji/Name", "t.me/addstickers/Name", "tg://addemoji?set=Name", "Name" -> "Name" */
 function setNameFrom(input) {
   const text = String(input || '').trim();
   const m = text.match(/(?:addemoji|addstickers)[/?](?:set=)?([A-Za-z0-9_]{1,64})/i) || text.match(/^@?([A-Za-z0-9_]{1,64})$/);
@@ -35,16 +19,10 @@ function setNameFrom(input) {
 const kindOf = (sticker) => (sticker.is_animated ? 'tgs' : sticker.is_video ? 'webm' : 'webp');
 const keyOf = (sticker) => sticker.custom_emoji_id || sticker.file_unique_id;
 
-/**
- * @param api        bot.api
- * @param token      BOT_TOKEN (fayllarni yuklab olish va thumb havolalarini imzolash uchun)
- * @param store, premium, isAdmin, emojiPack, botUsername: () => string, subscription
- */
 function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUsername, subscription }) {
   const sign = (fileId) => crypto.createHmac('sha256', token).update(`thumb:${fileId}`).digest('hex').slice(0, 24);
 
-  // --- Telegram fayllari (keshlangan) ---
-  const files = new Map(); // file_id -> Promise<Buffer>
+  const files = new Map();
   function download(fileId) {
     if (!files.has(fileId)) {
       const task = (async () => {
@@ -60,7 +38,7 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
     }
     return files.get(fileId);
   }
-  const sets = new Map(); // nom -> { at, promise }
+  const sets = new Map();
   function getSet(name) {
     const cached = sets.get(name);
     if (cached && Date.now() - cached.at < SET_TTL) return cached.promise;
@@ -75,7 +53,6 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
     let set = await getSet(name).catch(() => null);
     let sticker = set?.stickers.find((s) => keyOf(s) === key);
     if (!sticker && set) {
-      // Yangi qo'shilgan emoji keshdagi ro'yxatda bo'lmasligi mumkin — bir marta yangilab ko'ramiz.
       sets.delete(name);
       set = await getSet(name).catch(() => null);
       sticker = set?.stickers.find((s) => keyOf(s) === key);
@@ -83,7 +60,6 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
     return sticker ? { set, sticker } : null;
   }
 
-  // Bloklangan foydalanuvchi va majburiy obuna — botdagi kabi.
   async function guard(user) {
     const dbUser = await store.touchUser(user).catch(() => null);
     if (dbUser?.banned && !isAdmin(user.id)) return fail(403, 'Siz botdan foydalanishdan bloklangansiz.');
@@ -93,7 +69,6 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
   }
 
   const routes = {
-    // ------------------------------------------------ Premium
     premium: { handler: async (user) => (await guard(user)) || ok(await premium.appStatus(user.id)) },
     'premium/buy': {
       cooldownMs: 1500,
@@ -119,7 +94,6 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
       }
     },
 
-    // ------------------------------------------------ Emoji yuklab olish
     pack: {
       cooldownMs: 800,
       handler: async (user, body) => {
@@ -163,7 +137,7 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
       }
     },
     'sticker/send': {
-      maxBody: Math.ceil(MAX_PNG * 1.4) + 4096, // base64
+      maxBody: Math.ceil(MAX_PNG * 1.4) + 4096,
       cooldownMs: 2500,
       handler: async (user, body) => {
         const blocked = await guard(user);
@@ -180,7 +154,6 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
         try {
           const { body: data } = await download(found.sticker.file_id);
           const note = kind === 'tgs' ? '' : `\n<i>Bu ${kind === 'webm' ? 'video' : 'rasm'} emoji — .${kind} fayl.</i>`;
-          // disable_content_type_detection — fayllar stiker/rasmga aylanmasdan, hujjat bo'lib borsin.
           await api.sendDocument(user.id, new InputFile(data, `${base}.${kind}`), {
             parse_mode: 'HTML', caption: `📥 <b>${base}.${kind}</b>${note}`, disable_content_type_detection: true
           });
@@ -199,7 +172,6 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
     }
   };
 
-  /** GET /app/api/thumb — faqat server imzolagan file_id lar. */
   async function getThumb(params) {
     const fileId = params.get('f') || '';
     const signature = params.get('s') || '';

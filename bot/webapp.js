@@ -1,13 +1,3 @@
-// HTTP server: Telegram Mini App (sayt) + uning API si + (Render'da) Telegram webhook.
-//
-//   GET  /               — "Bot ishlayapti" (Render health check)
-//   GET  /app/           — Mini App (miniapp/index.html + miniapp.css/js, engine.js, logo, thumbs, templates)
-//   POST /app/api/me     — foydalanuvchi profili: ismi, emoji to'plami, majburiy obuna holati
-//   GET  /app/api/config — bot username (Telegram'dan tashqarida ochilganda havola uchun)
-//   POST /app/api/emoji  — Mini App'dan emoji yaratish (Telegram initData imzosi tekshiriladi)
-//   POST /app/api/<nom>  — qo'shimcha yo'nalishlar (routes): premium, to'plam, TGS/PNG yuborish (studio-api.js)
-//   GET  /app/api/thumb  — emoji kichik rasmi (imzolangan havola, studio-api.js)
-//   POST /telegram/<…>   — Telegram webhook (faqat webhook rejimida)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -15,8 +5,6 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..');
-// Faqat shu fayllar tashqariga beriladi — bot/.env va boshqa fayllar hech qachon.
-// Kalit — URL dagi yo'l (/app/ dan keyin), qiymat — [loyihadagi fayl, turi].
 const STATIC = new Map([
   ['index.html', ['miniapp/index.html', 'text/html; charset=utf-8']],
   ['miniapp.css', ['miniapp/miniapp.css', 'text/css; charset=utf-8']],
@@ -27,9 +15,8 @@ const STATIC = new Map([
 const TEMPLATE_JSON = /^templates\/[a-z0-9-]+\.json$/;
 const THUMB = /^thumbs\/[a-z0-9-]+\.webp$/;
 const MAX_BODY = 16 * 1024;
-const INIT_DATA_MAX_AGE = 24 * 60 * 60; // soniya
+const INIT_DATA_MAX_AGE = 24 * 60 * 60;
 
-// --- Telegram initData imzosini tekshirish (https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app)
 function validateInitData(initData, token, maxAge = INIT_DATA_MAX_AGE) {
   if (typeof initData !== 'string' || !initData) return null;
   const params = new URLSearchParams(initData);
@@ -51,7 +38,6 @@ function validateInitData(initData, token, maxAge = INIT_DATA_MAX_AGE) {
   } catch { return null; }
 }
 
-// --- Statik fayllar (xotirada, gzip bilan) ---
 const fileCache = new Map();
 function loadStatic(rel) {
   if (fileCache.has(rel)) return fileCache.get(rel);
@@ -96,26 +82,14 @@ function readJson(req, maxBody = MAX_BODY) {
   });
 }
 
-/**
- * @param token        BOT_TOKEN
- * @param createEmoji  async (user, body) => { status, body } — index.js dagi mantiq
- * @param getProfile   async (user) => { status, body } — Mini App ochilganda
- * @param config       () => object — ochiq sozlamalar (bot username)
- * @param webhook      { path, secret, process(update) } | null
- * @param routes       { [nom]: { handler: async (user, body) => { status, body }, maxBody?, cooldownMs? } } — POST /app/api/<nom>
- * @param getThumb     async (URLSearchParams) => { type, body } | null — GET /app/api/thumb
- */
 function createServer({ token, createEmoji, getProfile = null, config = () => ({}), webhook = null, routes = {}, getThumb = null }) {
-  const cooldown = new Map(); // userId -> oxirgi so'rov vaqti (spamdan himoya)
+  const cooldown = new Map();
 
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const pathname = decodeURIComponent(url.pathname);
     try {
       if (webhook && req.method === 'POST' && pathname === webhook.path) {
-        // Telegram'ga DARHOL javob beramiz, update esa fonda ishlanadi.
-        // Aks holda uzoq ish (emoji paket yaratish) paytida Telegram 10 soniyadan keyin
-        // xuddi shu xabarni qayta-qayta yuboradi ("Yaratilmoqda..." takrorlanib ketadi).
         const header = req.headers['x-telegram-bot-api-secret-token'];
         if (header !== webhook.secret) return sendText(res, 401, 'secret');
         let update;

@@ -1,21 +1,15 @@
-// Har bir foydalanuvchi uchun bitta custom emoji pack (sticker pack emas).
-// Pack nomi foydalanuvchi ID sidan maxfiy hash bilan olinadi — baza kerak emas va
-// bot qayta ishga tushsa ham shu pack topiladi. Havolada ID ko‘rinmaydi; sarlavha — foydalanuvchi ismi.
 const crypto = require('crypto');
 const { InputFile, GrammyError } = require('grammy');
 
-// Pack nomi oxiriga har doim BOT username qo'shiladi: "Ism Familiya by @EmojieeeBot".
 const titleSuffix = (botUsername) => `by @${botUsername}`;
-const MAX_TITLE = 64;                  // Telegram limiti
-const MAX_PER_PACK = 200;              // Telegram limiti: emoji pack'da 200 ta
-const MAX_PACKS = 10;                  // to'lsa keyingi pack ochiladi (…_2, …_3)
-const DEFAULT_EMOJI = '✨';            // har bir emojiga bog'lanadigan oddiy emoji
+const MAX_TITLE = 64;
+const MAX_PER_PACK = 200;
+const MAX_PACKS = 10;
+const DEFAULT_EMOJI = '✨';
 
 function userHash(userId) {
-  // BOT_TOKEN maxfiy kalit sifatida: tashqaridan pack nomidan ID ni topib bo'lmaydi.
   return crypto.createHmac('sha256', process.env.BOT_TOKEN || '').update(String(userId)).digest('hex');
 }
-// Paket turlari: emoji (custom emoji), adaptiv (needs_repainting — Telegram matn rangiga bo'yaydi), stiker (oddiy stiker paket).
 const KINDS = {
   emoji: { prefix: 'e', tag: '', type: 'custom_emoji', link: 'addemoji', max: 200 },
   adaptive: { prefix: 'a', tag: ' Adaptiv', type: 'custom_emoji', link: 'addemoji', max: 200, repaint: true },
@@ -25,11 +19,9 @@ const kindOf = ({ kind, adaptive }) => KINDS[kind] ? kind : adaptive ? 'adaptive
 function packName(userId, botUsername, index, kind = 'emoji') {
   return `${KINDS[kind].prefix}${userHash(userId).slice(0, 12)}${index > 1 ? `_${index}` : ''}_by_${botUsername}`;
 }
-/** Foydalanuvchining ko'rinadigan ismi (Telegram profilidan). */
 function displayName(from) {
   return [from.first_name, from.last_name].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim() || 'Emoji';
 }
-/** Pack nomi: "Ism Familiya by @bot" (2-pack: "Ism Familiya #2 by @bot"). */
 function packTitle(name, index, kind = 'emoji', botUsername = '') {
   const tail = `${KINDS[kind].tag}${index > 1 ? ` #${index}` : ''} ${titleSuffix(botUsername)}`;
   const room = MAX_TITLE - tail.length;
@@ -47,8 +39,6 @@ async function getSet(api, name) {
   catch (error) { if (isMissingSet(error)) return null; throw error; }
 }
 
-// Bir foydalanuvchining so'rovlari ketma-ket bajariladi (ikki marta pack yaratilmasligi uchun).
-// Har bir vazifa ko'pi bilan TASK_TIMEOUT_MS davom etadi — osilib qolsa navbat to'xtab qolmaydi.
 const TASK_TIMEOUT_MS = 2 * 60 * 1000;
 const queues = new Map();
 function withTimeout(promise) {
@@ -66,12 +56,6 @@ function queued(userId, task) {
   return next;
 }
 
-/**
- * Emojini foydalanuvchining emoji pack'iga qo'shadi (pack bo'lmasa yaratadi).
- * from — Telegram foydalanuvchisi (ctx.from): pack nomi uning ismidan olinadi.
- * tgs — fayl (Buffer); format — 'animated' (.tgs, standart) yoki 'static' (.webp 100×100, rasmdan emoji).
- * Qaytaradi: { name, link, title, count, customEmojiId, created }
- */
 function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format = 'animated', adaptive = false, kind: kindName }) {
   const userId = from.id;
   const kind = kindOf({ kind: kindName, adaptive });
@@ -87,11 +71,9 @@ function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format =
         await api.createNewStickerSet(userId, name, title, [input()], { sticker_type: cfg.type, ...(cfg.repaint ? { needs_repainting: true } : {}) });
         created = true;
       } else if (set.stickers.length >= cfg.max) {
-        continue; // bu pack to'lgan — keyingisi
+        continue;
       } else {
         await api.addStickerToSet(userId, name, input());
-        // Foydalanuvchi pack nomini o'zi tahrirlagan, ismini o'zgartirgan yoki eski nomli pack bo'lsa —
-        // har safar asl nomi ("… by @bot") qaytariladi.
         if (set.title !== title) await api.setStickerSetTitle(name, title).catch((error) => console.warn('Pack nomini yangilab bo‘lmadi:', error.message));
       }
       set = await api.getStickerSet(name);
@@ -102,8 +84,6 @@ function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format =
   });
 }
 
-/** Foydalanuvchining birinchi pack'i (bo'lsa). */
-// from berilsa — foydalanuvchi o'zgartirgan nom asliga qaytariladi.
 async function findPack(api, { userId, botUsername, adaptive = false, kind: kindName, from = null }) {
   const kind = kindOf({ kind: kindName, adaptive });
   const name = packName(userId, botUsername, 1, kind);

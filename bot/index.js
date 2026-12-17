@@ -19,14 +19,10 @@ if (!token) {
   console.error('BOT_TOKEN topilmadi. bot/.env faylini yarating (namuna: bot/.env.example).');
   process.exit(1);
 }
-// Telegram API so'rovi 60 soniyada javob bermasa — xato (standart ~8 daqiqa kutardi va bot "qotib" qolardi).
 const bot = new Bot(token, { client: { timeoutSeconds: 60 } });
-const store = createStore(); // MongoDB (MONGODB_URI) yoki xotira
-// Premium emoji rad etilsa, xabar oddiy emojilar bilan qayta yuboriladi.
+const store = createStore();
 bot.api.config.use(ui.premiumFallback());
 
-// Har bir chat uchun holat. Xotirada keshlanadi va bazaga yoziladi — bot qayta ishga tushsa ham saqlanadi.
-// { templateId, step, draft, flow: [joriy amal xabarlari id], menuMsg, stickerMsg, admin, kind: 'emoji' | 'sticker' }
 const sessions = new Map();
 const freshSession = () => ({ templateId: null, step: null, draft: {}, flow: [], menuMsg: null, stickerMsg: null, admin: null, kind: 'emoji' });
 function session(chatId) {
@@ -34,7 +30,6 @@ function session(chatId) {
   return sessions.get(chatId);
 }
 
-// 0) Bir xil update ikki marta ishlanmasin (Telegram qayta yuborsa ham).
 const seenUpdates = new Set();
 bot.use((ctx, next) => {
   const id = ctx.update.update_id;
@@ -44,7 +39,6 @@ bot.use((ctx, next) => {
   return next();
 });
 
-// 1) Sessiyani bazadan yuklash va o'zgargan bo'lsa saqlash.
 bot.use(async (ctx, next) => {
   const chatId = ctx.chat?.id;
   if (chatId === undefined) return next();
@@ -61,11 +55,9 @@ bot.use(async (ctx, next) => {
   }
 });
 
-// 2) Foydalanuvchini bazaga yozish va bloklanganlarni to'xtatish.
 bot.use(async (ctx, next) => {
   if (!ctx.from || ctx.from.is_bot) return next();
   const user = await store.touchUser(ctx.from).catch((error) => { console.error('Foydalanuvchini saqlab bo‘lmadi:', error.message); return null; });
-  // Birinchi marta yozilgan bo'lsa (createdAt === lastSeenAt) — adminlarga xabar (fon rejimida).
   if (user && user.createdAt?.getTime() === user.lastSeenAt?.getTime()) {
     notifyNewUser(ctx.api, store, ctx.from).catch((error) => console.error('Yangi foydalanuvchi xabari:', error.message));
   }
@@ -77,15 +69,10 @@ bot.use(async (ctx, next) => {
   return next();
 });
 
-// Premium (sozlamalar, to'lov) va referal. /start ref_… majburiy obunadan OLDIN yozib olinadi —
-// aks holda obuna bo'lmagan yangi foydalanuvchining taklif havolasi yo'qolardi.
 const premium = createPremium({ store, isAdmin, adminIds: [...ADMIN_IDS], token, api: bot.api });
 const referral = createReferral({ store, premium });
 bot.use(referral.capture);
 
-// Pastki doimiy menyu (oddiy tugmalar). Tugma bosilsa — matn mos buyruqqa aylantiriladi,
-// shuning uchun barcha tekshiruvlar (obuna, premium) buyruqlardagidek ishlaydi.
-// [matn, buyruq, rang] — rang: 'primary' (ko'k), 'success' (yashil), 'danger' (qizil).
 const MENU = [
   [['🎨 Shablonlar', 'shablonlar', 'primary'], ['📦 Mening paketim', 'paket', 'success']],
   [['🎁 Hammasi bitta matndan', 'hammasi', 'danger'], ['📸 Rasm/video → emoji', 'rasm', 'primary']],
@@ -100,46 +87,39 @@ function mainKeyboard(userId) {
   return { keyboard: rows, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Matn yozing yoki menyudan tanlang' };
 }
 MENU_COMMANDS.set('🛠 Admin panel', 'admin');
-MENU_COMMANDS.set('📸 Rasmdan emoji', 'rasm'); // eski menyu tugmasi
+MENU_COMMANDS.set('📸 Rasmdan emoji', 'rasm');
 bot.use((ctx, next) => {
   const message = ctx.message;
   const command = message?.text && ctx.chat.type === 'private' ? MENU_COMMANDS.get(message.text.trim()) : null;
   if (command) {
     const s = session(ctx.chat.id);
-    if (s.step === 'bulk') s.step = null; // boshqa tugma bosildi — kutilayotgan matn bekor
+    if (s.step === 'bulk') s.step = null;
     message.text = '/' + command;
     message.entities = [{ type: 'bot_command', offset: 0, length: command.length + 1 }];
   }
   return next();
 });
 
-// 3) Majburiy obuna (adminlar tekshirilmaydi). Obuna tasdiqlangach — salomlashuv va pastki menyu.
 const subscription = createSubscription({ store, isAdmin, onPassed: (ctx) => showWelcome(ctx) });
 bot.use(subscription.middleware);
 
-// 4) Admin panel (/admin, /id, /ban, /unban, majburiy obuna kanallari, premium sozlamalari).
 bot.use(createAdmin({ store, session, subscription, premium }));
 
-// 5) Premium: /premium, to'lov, "📥 TGS fayl" tugmasi, custom emoji / stiker yuborilsa — fayli.
 bot.use(premium.composer);
 
-// 6) Referal (/referal) va inline rejim (istalgan chatda "@bot Salom").
 bot.use(referral.composer);
 bot.use(createInline({
   core, store, isAdmin, watermarkFor,
   storageChat: () => Number(process.env.INLINE_STORAGE_CHAT_ID) || [...ADMIN_IDS][0] || null
 }).composer);
 
-/** Watermark matni (bot nomi) — bepul foydalanuvchilar uchun; premium, admin yoki o'chirilgan bo'lsa — null. */
 async function watermarkFor(userId) {
   const s = await premium.settings();
   if (!s.watermark || await premium.isPremium(userId)) return null;
   return bot.botInfo?.username || null;
 }
 
-// ---------------------------------------------------------------- Bepul limit
 const KIND_WORD = { emoji: 'emoji', sticker: 'stiker' };
-/** Bepul tarifda qolgan son: Infinity — cheklovsiz (premium, admin yoki limit 0). kind: 'emoji' | 'sticker' (adaptiv — emoji). */
 async function freeLeft(userId, kind = 'emoji') {
   const { freeLimit } = await premium.settings();
   if (!freeLimit || await premium.isPremium(userId)) return { left: Infinity, limit: 0 };
@@ -148,28 +128,21 @@ async function freeLeft(userId, kind = 'emoji') {
   return { left: Math.max(0, freeLimit - used), limit: freeLimit, used };
 }
 const limitText = (kind, limit) => `🔢 Bepul tarifda ko‘pi bilan <b>${limit} ta ${KIND_WORD[kind]}</b> yasash mumkin — limitingiz tugadi.\n\n💎 <b>Premium</b> bilan — cheksiz ${KIND_WORD[kind]}lar (do‘stlarni taklif qilib bepul ham olishingiz mumkin).`;
-/** Limit tugagan bo'lsa — taklif ko'rsatiladi va false qaytadi. */
 async function withinFreeLimit(ctx, kind) {
   const { left, limit } = await freeLeft(ctx.from.id, kind);
   if (left > 0) return true;
   await ctx.reply(limitText(kind, limit), { parse_mode: 'HTML', reply_markup: premium.offerKeyboard() }).catch(() => {});
   return false;
 }
-/** Paket turi: adaptiv shablon — har doim adaptiv emoji; aks holda tanlangan rejim (emoji yoki stiker). */
 const packKind = (s, template) => (template?.adaptive ? 'adaptive' : s.kind === 'sticker' ? 'sticker' : 'emoji');
 const limitKind = (kind) => (kind === 'sticker' ? 'sticker' : 'emoji');
 
-/**
- * Barcha xabarlar HTML rejimida (premium emoji uchun kerak).
- * Xabar joriy amalga yoziladi va yangi amal boshlanganda o'chiriladi; { keep: true } — o'chirilmaydi.
- */
 async function say(ctx, text, { keep = false, ...extra } = {}) {
   const message = await ctx.reply(text, { parse_mode: 'HTML', ...extra });
   if (!keep) session(ctx.chat.id).flow.push(message.message_id);
   return message;
 }
 
-// --- Eski amal xabarlarini tozalash ---
 async function clearFlow(ctx, s) {
   const ids = s.flow.splice(0);
   await Promise.all(ids.map((id) => ctx.api.deleteMessage(ctx.chat.id, id).catch(() => {})));
@@ -184,15 +157,12 @@ async function dropStickerButtons(ctx, s) {
   if (!s.stickerMsg) return;
   const id = s.stickerMsg;
   s.stickerMsg = null;
-  // Stiker qoladi, faqat tagidagi tugmalar olib tashlanadi.
   await ctx.api.editMessageReplyMarkup(ctx.chat.id, id, { reply_markup: { inline_keyboard: [] } }).catch(() => {});
 }
-/** Yangi amal boshlanishidan oldin: eski xabarlar va stiker tugmalari olib tashlanadi. */
 async function startNewAction(ctx, s) {
   await Promise.all([clearFlow(ctx, s), dropStickerButtons(ctx, s)]);
 }
 
-// Tugmalardagi raqamlar assets/templates.png rasmidagi raqamlarga mos (TEMPLATES tartibi bilan bir xil).
 function templatesKeyboard(s = {}) {
   const rows = [];
   const sticker = s.kind === 'sticker';
@@ -200,14 +170,11 @@ function templatesKeyboard(s = {}) {
     { text: `${sticker ? '' : '✅ '}✨ Emoji`, callback_data: 'mode:emoji', style: sticker ? undefined : 'success' },
     { text: `${sticker ? '✅ ' : ''}🖼 Stiker`, callback_data: 'mode:sticker', style: sticker ? 'success' : undefined }
   ]);
-  // Adaptiv shablonlar raqamlangan ro'yxatda emas — alohida menyuda (pastdagi "🌗 Adaptiv emojilar").
   core.TEMPLATES.filter((template) => !template.adaptive).forEach((template, index) => {
-    if (index % 4 === 0) rows.push([]); // har qatorda 4 ta tugma
+    if (index % 4 === 0) rows.push([]);
     const look = ui.TEMPLATE_BUTTONS[template.id] || {};
     rows.at(-1).push(ui.button(`${index + 1}${template.premium ? ' 💎' : ''}`, `tpl:${template.id}`, look));
   });
-  // Mini App: ko'proq sozlama (rang, qalinlik, jonli ko'rinish) bilan yaratish.
-  // Premium: bitta matndan barcha shablonlar va rasmdan emoji.
   rows.push([{ text: '🌗 Adaptiv emojilar', callback_data: 'adaptive', style: 'success' }]);
   rows.push([
     { text: '🎁 Hammasi bitta matndan', callback_data: 'bulk', style: 'primary' },
@@ -217,11 +184,10 @@ function templatesKeyboard(s = {}) {
   return InlineKeyboard.from(rows);
 }
 const TEMPLATES_IMAGE = path.join(__dirname, 'assets', 'templates.png');
-let templatesImageId = null; // birinchi yuklashdan keyin Telegram file_id si qayta ishlatiladi
+let templatesImageId = null;
 async function showTemplates(ctx, text = `${e('palette')} Shablonni tanlang:`) {
   const s = session(ctx.chat.id);
   s.step = null;
-  // Eski menyu, eski amal xabarlari va eski stiker tugmalari olib tashlanadi.
   await Promise.all([dropMenu(ctx, s), startNewAction(ctx, s)]);
   const mode = s.kind === 'sticker'
     ? '🖼 Rejim: <b>Stiker</b> — natija stiker paketingizga qo‘shiladi.'
@@ -242,7 +208,6 @@ async function showTemplates(ctx, text = `${e('palette')} Shablonni tanlang:`) {
 function resultKeyboard(pack) {
   return InlineKeyboard.from([
     [ui.urlButton(pack.kind === 'sticker' ? 'Stiker paketni ochish' : 'Emoji paketni ochish', pack.link, ui.RESULT_BUTTONS.open)],
-    // Premium: shu emojining .tgs fayli (premium bo'lmasa — taklif ko'rsatiladi).
     ...(pack.customEmojiId ? [[ui.button('TGS fayl', `tgs:${pack.customEmojiId}`, ui.RESULT_BUTTONS.tgs)]] : []),
     [
       ui.button('Boshqa matn', 'again', ui.RESULT_BUTTONS.again),
@@ -251,7 +216,6 @@ function resultKeyboard(pack) {
   ]);
 }
 
-// Matn kiritish bosqichlaridagi "Bekor qilish" tugmasi.
 const cancelKeyboard = () => InlineKeyboard.from([[ui.button('Bekor qilish', 'cancel', { style: 'danger', icon: { emoji: '✖️', id: '' } })]]);
 const ask = (ctx, text) => say(ctx, text, { reply_markup: cancelKeyboard() });
 
@@ -266,7 +230,6 @@ function textPrompt(template) {
   return `${e('write')} Emoji ichidagi matnni yuboring (<b>${core.textLengthLimit(template)}</b> belgigacha).`;
 }
 
-// ---------------------------------------------------------------- Adaptiv emojilar menyusi
 async function showAdaptive(ctx) {
   const s = session(ctx.chat.id);
   await startNewAction(ctx, s);
@@ -292,13 +255,11 @@ async function askFirstStep(ctx, s) {
 }
 const warn = (text) => `${e('warn')} ${text}`;
 
-// Harf kattaligi (textSizes: true shablonlar — Bayroq, Tugma).
 const SIZE_LABELS = { 1: 'Odatiy', 1.2: 'Katta', 1.4: 'Juda katta', 1.6: 'Eng katta' };
 function sizeKeyboard() {
   const buttons = core.TEXT_SIZES.map((size, i) => ({ text: SIZE_LABELS[size], callback_data: `size:${i}`, style: i === core.TEXT_SIZES.length - 1 ? 'success' : undefined }));
   return InlineKeyboard.from([buttons.slice(0, 2), buttons.slice(2), [{ text: '✖️ Bekor qilish', callback_data: 'cancel', style: 'danger' }]]);
 }
-/** Premium shablon — obunasi yo'qlarga taklif ko'rsatiladi. true — davom etish mumkin. */
 async function premiumTemplateAllowed(ctx, template) {
   if (!template?.premium || (await premium.isPremium(ctx.from.id))) return true;
   await ctx.reply(`💎 <b>${escapeHtml(template.name)}</b> shabloni — faqat <b>Premium</b> obunachilar uchun.\nPremium bilan harf kattaligini ham o‘zingiz tanlaysiz.`,
@@ -306,8 +267,6 @@ async function premiumTemplateAllowed(ctx, template) {
   return false;
 }
 
-// Tayyor emoji foydalanuvchiga yuborilmaydi — uning shaxsiy emoji pack'iga qo'shiladi.
-// Hozir emojisi yaratilayotgan foydalanuvchilar (bir vaqtda faqat bittasi).
 const busyUsers = new Set();
 async function sendSticker(ctx, s, input) {
   const userId = ctx.from.id;
@@ -325,7 +284,6 @@ async function sendSticker(ctx, s, input) {
   }
 }
 async function createSticker(ctx, s, input) {
-  // Emoji tayyor bo'lguncha "Yaratilmoqda..." xabari ko'rinib turadi.
   const progress = await say(ctx, `${e('wait')} <i>Yaratilmoqda...</i>`).catch(() => null);
   const removeProgress = () => {
     if (!progress) return;
@@ -344,7 +302,6 @@ async function createSticker(ctx, s, input) {
     const watermark = await watermarkFor(ctx.from.id).catch(() => null);
     let data;
     try {
-      // Qalinlik har doim eng qalin — 1.2. Bepul foydalanuvchilarda — watermark.
       data = core.generateSticker({ ...input, thickness: core.MAX_THICKNESS, watermark });
     } catch (error) {
       return fail(warn(escapeHtml(error.message)));
@@ -356,8 +313,6 @@ async function createSticker(ctx, s, input) {
       return fail(warn('Emojini paketga qo‘shib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.'));
     }
   } finally {
-    // Emoji tayyor bo'lishi bilan (yoki kutilmagan xatoda) "Yaratilmoqda..." darhol o'chiriladi.
-    // Xato matni shu xabarning o'rniga yozilgan bo'lsa — qoldiriladi.
     if (!errorShown) await removeProgress();
   }
   await logEmoji(ctx.from.id, input, pack);
@@ -366,12 +321,10 @@ async function createSticker(ctx, s, input) {
   await deliverResult(ctx, s, pack);
 }
 
-/** Yangi emoji — admin tanlagan emoji kanalga (fonda; foydalanuvchi kutmaydi). */
 function shareToChannel(input, pack) {
   announceEmoji(bot.api, store, { pack, input, botUsername: bot.botInfo.username })
     .catch((error) => console.error('Emoji kanalga yuborib bo‘lmadi:', error.description || error.message));
 }
-/** Statistika uchun bazaga yozish (karta raqami saqlanmaydi). Birinchi emoji bo'lsa — referal hisoblanadi. */
 async function logEmoji(userId, input, pack) {
   await store.logEmoji({
     userId,
@@ -383,14 +336,12 @@ async function logEmoji(userId, input, pack) {
   }).catch((error) => console.error('Emojini bazaga yozib bo‘lmadi:', error.message));
   referral.onEmoji(bot.api, userId).catch((error) => console.error('Referal xatosi:', error.message));
 }
-/** Natija xabari: yangi emoji, paket nomi, soni va tugmalar. */
 async function deliverResult(ctx, s, pack) {
   const sticker = pack.kind === 'sticker';
   const word = sticker ? 'Stiker' : 'Emoji', words = sticker ? 'stikerlar' : 'emojilar';
   const preview = pack.customEmojiId ? `<tg-emoji emoji-id="${pack.customEmojiId}">✨</tg-emoji> ` : '';
-  // Stiker xabar ichida ko'rinmaydi — uni alohida yuboramiz (o'chirilmaydi).
   if (sticker && pack.fileId) {
-    await ctx.api.sendSticker(ctx.chat.id, pack.fileId).catch(() => null); // natija sifatida qoladi
+    await ctx.api.sendSticker(ctx.chat.id, pack.fileId).catch(() => null);
   }
   const { left, limit } = await freeLeft(ctx.chat.id, sticker ? 'sticker' : 'emoji').catch(() => ({ left: Infinity }));
   const text =
@@ -399,17 +350,12 @@ async function deliverResult(ctx, s, pack) {
     `${e('star')} ${sticker ? 'Stikerlar' : 'Emojilar'} soni: <b>${pack.count}/${pack.max || emojiPack.MAX_PER_PACK}</b>\n` +
     (Number.isFinite(left) ? `🔢 Bepul tarifda yana: <b>${left}/${limit}</b> ta\n` : '') +
     `\n<i>Paketni bir marta qo‘shib oling — keyingi ${words} unga avtomatik tushadi.</i>`;
-  // Natija xabari amal xabarlari bilan birga o'chmaydi (keep) — faqat tugmalari olib tashlanadi.
   const options = { keep: true, reply_markup: resultKeyboard(pack), link_preview_options: { is_disabled: true } };
-  // Yangi emoji ko'rinishi rad etilsa — usiz yuboramiz (natija baribir yetib borsin).
   const sent = await say(ctx, text, options).catch(() => say(ctx, text.replace(preview, ''), options));
-  // Oldingi natijaning tugmalari olib tashlanadi — tugmalar faqat eng oxirgi natijada.
   await dropStickerButtons(ctx, s);
   s.stickerMsg = sent.message_id;
 }
 
-// ---------------------------------------------------------------- Mini App
-/** Mini App ochilganda: ismi, emoji to'plami va majburiy obuna holati. */
 async function getProfileFromApp(user, body) {
   const dbUser = await store.touchUser(user).catch(() => null);
   if (dbUser?.banned && !isAdmin(user.id)) return { status: 403, body: { ok: false, error: 'Siz botdan foydalanishdan bloklangansiz.' } };
@@ -426,13 +372,11 @@ async function getProfileFromApp(user, body) {
       bot: bot.botInfo.username,
       pack: pack ? { link: pack.link, title: pack.title, count: pack.count, max: pack.max } : null,
       subscribe: missing,
-      watermark // Studio ko'rinishida ham shu yozuv chiziladi (natija bilan bir xil bo'lsin)
+      watermark
     }
   };
 }
-// Sayt (index.html) Telegram ichida Mini App sifatida ochiladi va emojini shu yerga yuboradi.
 const str = (value) => (typeof value === 'string' ? value : '');
-/** Mini App so'rovini tekshiradi: { input } yoki { error }. Qoidalar botdagi bilan bir xil. */
 function parseAppInput(body) {
   const template = core.getTemplate(str(body.templateId));
   if (!template) return { error: 'Shablon topilmadi.' };
@@ -466,7 +410,6 @@ async function loadSession(chatId) {
   }
   return sessions.get(chatId);
 }
-/** webapp.js chaqiradi: user — tekshirilgan Telegram foydalanuvchisi, body — sayt yuborgan ma'lumot. */
 async function createEmojiFromApp(user, body) {
   const fail = (status, error, extra = {}) => ({ status, body: { ok: false, error, ...extra } });
   const dbUser = await store.touchUser(user).catch(() => null);
@@ -498,7 +441,6 @@ async function createEmojiFromApp(user, body) {
   await logEmoji(user.id, input, pack);
   shareToChannel(input, pack);
 
-  // Natija botga ham yuboriladi (paket havolasi va tugmalar bilan).
   const s = await loadSession(user.id);
   const ctx = { api: bot.api, chat: { id: user.id }, reply: (text, options) => bot.api.sendMessage(user.id, text, options) };
   const before = JSON.stringify(s);
@@ -509,12 +451,11 @@ async function createEmojiFromApp(user, body) {
     status: 200,
     body: {
       ok: true, link: pack.link, title: pack.title, count: pack.count, max: emojiPack.MAX_PER_PACK, created: pack.created,
-      packName: pack.name, customEmojiId: pack.customEmojiId || null // "📥 TGS + PNG" uchun
+      packName: pack.name, customEmojiId: pack.customEmojiId || null
     }
   };
 }
 
-/** Studio API: premium va "Emoji yuklab olish" (TGS + PNG) — studio-api.js. */
 function studioApi() {
   return createStudioApi({
     api: bot.api, token, store, premium, isAdmin, emojiPack, subscription,
@@ -522,12 +463,10 @@ function studioApi() {
   });
 }
 
-// ---------------------------------------------------------------- Bitta matndan hammasi (Premium)
-/** Matn mos keladigan barcha shablonlar uchun kirishlar (bank karta — alohida ma'lumot kerak, o'tkazib yuboriladi). */
 function bulkInputs(raw) {
   const inputs = [];
   for (const template of core.TEMPLATES) {
-    if (template.bankCardTarget || template.adaptive) continue; // adaptiv — alohida pack
+    if (template.bankCardTarget || template.adaptive) continue;
     const text = core.normalizeText(template, template.wrappedTextTarget ? raw : raw.trim());
     if (!text.trim() || !core.validText(template, text)) continue;
     const input = { templateId: template.id, text };
@@ -588,7 +527,6 @@ async function runBulk(ctx, s, raw) {
   await deliverResult(ctx, s, pack);
 }
 bot.command('hammasi', askBulk);
-// Emoji / stiker rejimi: shablonlar, rasm/GIF/video va /hammasi natijasi qaysi paketga tushishi.
 async function setMode(ctx, kind) {
   const s = session(ctx.chat.id);
   s.kind = kind;
@@ -602,10 +540,9 @@ bot.callbackQuery(/^mode:(emoji|sticker)$/, async (ctx) => {
   await ctx.answerCallbackQuery({ text: ctx.match[1] === 'sticker' ? '🖼 Stiker rejimi' : '✨ Emoji rejimi' });
   await setMode(ctx, ctx.match[1]);
 });
-bot.command('rasm', photoHelp); // photoHelp — pastda (rasmdan emoji bo'limi)
+bot.command('rasm', photoHelp);
 bot.callbackQuery('bulk', async (ctx) => { await ctx.answerCallbackQuery(); await askBulk(ctx); });
 
-// /start: faqat salomlashuv va pastki menyu. Shablonlar "🎨 Shablonlar" tugmasi bosilganda yuboriladi.
 async function showWelcome(ctx) {
   const s = session(ctx.chat.id);
   s.step = null;
@@ -668,7 +605,6 @@ bot.callbackQuery(/^tpl:(.+)$/, async (ctx) => {
   const s = session(ctx.chat.id);
   if (!(await withinFreeLimit(ctx, limitKind(packKind(s, template))))) return;
   s.templateId = template.id;
-  // Oldingi tanlov xabarlari o'chiriladi; menyu esa qoladi (boshqa shablonni ham tanlash mumkin).
   await startNewAction(ctx, s);
   await say(ctx, `${e('check')} Tanlandi: <b>${escapeHtml(template.name)}</b>`);
   await askFirstStep(ctx, s);
@@ -687,7 +623,6 @@ bot.callbackQuery('again', async (ctx) => {
   await askFirstStep(ctx, s);
 });
 
-// Matn kiritishni bekor qilish: tanlov va kiritilganlar tozalanadi, shablonlar menyusi qaytadi.
 bot.callbackQuery('cancel', async (ctx) => {
   await ctx.answerCallbackQuery({ text: 'Bekor qilindi' });
   const s = session(ctx.chat.id);
@@ -706,12 +641,9 @@ bot.callbackQuery(/^size:(\d)$/, async (ctx) => {
   return sendSticker(ctx, s, { templateId: template.id, text: s.draft.text, textSize: size });
 });
 
-// Eski xabarlardagi qalinlik tugmalari uchun.
 bot.callbackQuery(/^th:/, (ctx) => ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Qalinlik endi avtomatik.' }));
 
 bot.on('message:text', async (ctx) => {
-  // Admin premium emoji yuborsa — uning ID sini qaytaramiz (ui.js ga qo'yish uchun).
-  // (Boshqalar uchun custom emoji premium.js da ishlanadi — .tgs fayli.)
   const customEmojis = ui.customEmojisIn(ctx.message);
   if (customEmojis.length && isAdmin(ctx.from.id)) {
     const lines = customEmojis.map(({ id, emoji }) => `<tg-emoji emoji-id="${id}">${escapeHtml(emoji)}</tg-emoji>  <code>{ emoji: '${escapeHtml(emoji)}', id: '${id}' }</code>`);
@@ -726,11 +658,10 @@ bot.on('message:text', async (ctx) => {
     return showTemplates(ctx, `${e('palette')} Avval shablonni tanlang:`);
   }
   const template = core.getTemplate(s.templateId);
-  // Agar stiker allaqachon yasalgan bo'lsa, yangi matn — yangi stiker.
   if (!s.step) resetSteps(s);
 
   switch (s.step) {
-    case 'size': // kattalik tanlanmay yangi matn yuborildi — matn yangilanadi
+    case 'size':
     case 'text': {
       const text = core.normalizeText(template, template.wrappedTextTarget ? raw : raw.trim());
       if (!core.validText(template, text)) {
@@ -778,11 +709,8 @@ bot.on('message:text', async (ctx) => {
   }
 });
 
-// ---------------------------------------------------------------- Rasm / GIF / video → emoji (bepul)
-// Rasm → statik emoji (WEBP), GIF va video → video emoji (WEBM, ≤3 s). Foydalanuvchi shaklni tanlaydi.
 const MEDIA_IMAGE = /^image\/(jpeg|png|webp)$/;
 const MEDIA_VIDEO = /^(image\/gif|video\/(mp4|webm|quicktime|x-matroska|mpeg4?))$/;
-/** Xabardagi media: { fileId, video, size } yoki null. */
 function mediaOf(message) {
   if (message.animation) return { fileId: message.animation.file_id, video: true, size: message.animation.file_size };
   if (message.video) return { fileId: message.video.file_id, video: true, size: message.video.file_size };
@@ -819,7 +747,6 @@ bot.callbackQuery('photo:help', async (ctx) => { await ctx.answerCallbackQuery()
 bot.callbackQuery(/^photo:(circle|round|square|original|cutout|cancel)$/, async (ctx) => {
   const shape = ctx.match[1];
   const s = session(ctx.chat.id);
-  // Eski sessiyalar: s.photo (faqat rasm fayl ID si).
   const media = s.media || (s.photo ? { fileId: s.photo, video: false } : null);
   if (shape === 'cancel') { await ctx.answerCallbackQuery({ text: 'Bekor qilindi' }); s.photo = null; s.media = null; return clearFlow(ctx, s); }
   if (!media) return ctx.answerCallbackQuery({ text: 'Fayl topilmadi — qaytadan yuboring.' });
@@ -859,7 +786,6 @@ bot.callbackQuery(/^photo:(circle|round|square|original|cutout|cancel)$/, async 
     s.flow = s.flow.filter((id) => id !== progress.message_id);
     await ctx.api.deleteMessage(ctx.chat.id, progress.message_id).catch(() => {});
   }
-  // Foydalanuvchi rasmi/videosi emoji kanalga yuborilmaydi (shaxsiy).
   await logEmoji(ctx.from.id, { templateId: media.video ? 'video' : 'photo', text: '' }, pack);
   await deliverResult(ctx, s, pack);
 });
@@ -884,8 +810,6 @@ bot.api.setMyCommands([
   { command: 'help', description: 'Yordam' }
 ]).catch(() => {});
 
-// Bot tavsifi: description — bo'sh chatda "Start" tugmasi ustida, short description — bot profilida.
-// Har ishga tushganda qayta yoziladi (bir xil matn — hech narsa o'zgarmaydi).
 bot.api.setMyDescription(
   '✨ Matnli animatsion emojilar yasaydigan bot.\n\n' +
   '1. Shablonni tanlang\n' +
@@ -897,17 +821,13 @@ bot.api.setMyDescription(
 bot.api.setMyShortDescription('✨ Matnli animatsion emojilar yasayman — matn yuboring, emoji paketingizga qo‘shaman.')
   .catch((error) => console.error('Qisqa tavsifni o‘rnatib bo‘lmadi:', error.description || error.message));
 
-// Render (yoki boshqa hosting) — webhook rejimi; kompyuterda — polling.
-// Render RENDER_EXTERNAL_URL ni o'zi beradi; boshqa hostingda WEBHOOK_URL ni qo'lda bering.
 const publicUrl = (process.env.WEBHOOK_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '') || null;
-// Mini App manzili (HTTPS bo'lishi shart). Render'da avtomatik: <publicUrl>/app/.
-// Kompyuterda sinash uchun WEBAPP_URL ga HTTPS tunnel manzilini bering (masalan, ngrok: https://xxxx.ngrok-free.app/app/).
 const WEBAPP_URL = process.env.WEBAPP_URL || (publicUrl ? `${publicUrl}/app/` : null);
 
 async function main() {
   await store.connect();
   console.log(`Baza: ${store.kind}`);
-  await bot.init(); // bot username Mini App uchun ham kerak
+  await bot.init();
   const port = Number(process.env.PORT) || 3000;
   const crypto = require('crypto');
   const secret = crypto.createHash('sha256').update(token).digest('hex');
@@ -915,7 +835,6 @@ async function main() {
     ? {
         path: `/telegram/${secret.slice(0, 32)}`,
         secret,
-        // Javob Telegram'ga darhol qaytariladi (webapp.js), update esa shu yerda fonda ishlanadi.
         process: (update) => bot.handleUpdate(update).catch((error) => console.error('Update xatosi:', error.message))
       }
     : null;
@@ -927,7 +846,7 @@ async function main() {
     console.log(`HTTP server: port ${port} (Mini App: http://localhost:${port}/app/)`);
   });
   await setupMenuButton();
-  premium.start(bot.api); // userbot (@CardXabarBot), to'lovlarni tekshirish va eslatmalar
+  premium.start(bot.api);
   if (webhook) {
     await bot.api.setWebhook(publicUrl + webhook.path, { secret_token: secret })
       .then(() => console.log(`Webhook o‘rnatildi: ${publicUrl}`))
@@ -936,7 +855,6 @@ async function main() {
     bot.start({ onStart: (info) => console.log(`Bot ishga tushdi (polling): @${info.username}`) });
   }
 }
-/** Chat pastidagi "Menu" tugmasi Mini App'ni ochadi. */
 async function setupMenuButton() {
   if (!WEBAPP_URL) {
     console.log('Mini App: WEBAPP_URL yo‘q — Menu tugmasi o‘rnatilmadi (Render’da avtomatik bo‘ladi).');
@@ -948,7 +866,6 @@ async function setupMenuButton() {
 }
 
 if (require.main === module) {
-  // Kutilmagan xato botni butunlay o'chirib yubormasin — logga yoziladi, bot ishlashda davom etadi.
   process.on('unhandledRejection', (reason) => console.error('Kutilmagan xato (promise):', reason?.stack || reason));
   process.on('uncaughtException', (error) => console.error('Kutilmagan xato:', error?.stack || error));
   main().catch((error) => {
@@ -960,7 +877,7 @@ if (require.main === module) {
   });
 }
 
-module.exports = bot; // testlar uchun
+module.exports = bot;
 module.exports.createEmojiFromApp = createEmojiFromApp;
 module.exports.getProfileFromApp = getProfileFromApp;
 

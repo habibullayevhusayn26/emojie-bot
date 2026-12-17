@@ -1,13 +1,3 @@
-// Botdagi emojilar va tugma ranglari shu yerda sozlanadi.
-//
-// PREMIUM EMOJI:
-//   Telegram qoidasi: premium (custom) emoji faqat bot egasida Telegram Premium bo'lsa
-//   (yoki bot Fragment'da qo'shimcha username sotib olgan bo'lsa) ishlaydi.
-//   ID olish: botga premium emojini yuboring — u ID va tayyor qatorni qaytaradi.
-//   Keyin pastdagi "id" maydoniga qo'ying. id bo'sh bo'lsa — oddiy emoji ishlatiladi.
-//
-// TUGMA RANGLARI (style): 'primary' — ko'k, 'success' — yashil, 'danger' — qizil, null — oddiy.
-
 const EMOJI = {
   wave:    { emoji: '👋', id: '' },
   check:   { emoji: '✅', id: '' },
@@ -24,9 +14,7 @@ const EMOJI = {
   star:    { emoji: '✨', id: '' }
 };
 
-// Shablon tugmalari: rang va (ixtiyoriy) premium emoji belgisi. Kalit — shablon id si.
 const TEMPLATE_BUTTONS = {
-  // emoji — premium ishlamasa ko'rinadigan oddiy emoji; id — premium emoji (1–11 tartibda).
   'husayn-original':     { style: 'primary', icon: { emoji: '🧊', id: '5429375021954936124' } },
   'purple-label':        { style: 'primary', icon: { emoji: '💜', id: '5427111926377262017' } },
   'red-label':           { style: 'danger',  icon: { emoji: '❤️', id: '5427073898736821930' } },
@@ -38,7 +26,6 @@ const TEMPLATE_BUTTONS = {
   'emoji-card':          { style: 'primary', icon: { emoji: '🅰️', id: '5237877754669609037' } },
   'bank-card':           { style: 'success', icon: { emoji: '💳', id: '5235817922714182728' } },
   'wrapped-text':        { style: 'danger',  icon: { emoji: '📝', id: '5238134194281950010' } },
-  // 12–15: yangi rangli belgilar (premium emoji id — botga premium emoji yuborib oling va shu yerga qo'ying)
   'green-label':         { style: 'success', icon: { emoji: '💚', id: '' } },
   'gold-label':          { style: null,      icon: { emoji: '💛', id: '' } },
   'pink-label':          { style: 'danger',  icon: { emoji: '🩷', id: '' } },
@@ -47,29 +34,24 @@ const TEMPLATE_BUTTONS = {
   'key':                 { style: null, icon: { emoji: '⌨️', id: '' } }
 };
 
-// Stiker tagidagi tugmalar.
 const RESULT_BUTTONS = {
   open:  { style: 'success', icon: { emoji: '📦', id: '' } },
   again: { style: 'primary', icon: EMOJI.again },
   list:  { style: 'danger',  icon: EMOJI.palette },
-  tgs:   { style: 'primary', icon: { emoji: '📥', id: '' } }   // premium: .tgs fayl
+  tgs:   { style: 'primary', icon: { emoji: '📥', id: '' } }
 };
-
-// ---------------------------------------------------------------------------
 
 function escapeHtml(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** HTML xabar uchun emoji: premium bo'lsa <tg-emoji>, aks holda oddiy emoji. */
 function e(name) {
   const item = EMOJI[name];
   if (!item) throw new Error(`ui.js: "${name}" emoji topilmadi`);
   return item.id ? `<tg-emoji emoji-id="${item.id}">${item.emoji}</tg-emoji>` : item.emoji;
 }
 
-/** Inline tugma: rang + premium belgi (bo'lsa), aks holda emoji matn boshida. */
-const fallbackEmoji = new Map(); // premium id -> oddiy emoji (premium rad etilganda kerak)
+const fallbackEmoji = new Map();
 function button(text, callbackData, { style = null, icon = null } = {}) {
   const result = { text, callback_data: callbackData };
   if (icon?.id) { result.icon_custom_emoji_id = icon.id; fallbackEmoji.set(icon.id, icon.emoji); }
@@ -78,16 +60,11 @@ function button(text, callbackData, { style = null, icon = null } = {}) {
   return result;
 }
 
-/** Havola tugmasi (masalan, emoji paketni ochish). */
 function urlButton(text, url, look = {}) {
   const { callback_data, ...rest } = button(text, '', look);
   return { ...rest, url };
 }
 
-/**
- * Premium emoji rad etilsa (bot egasida Premium yo'q bo'lsa), so'rovni premium emojisiz qayta yuboradi.
- * Bir marta rad etilgach, bot qayta ishga tushguncha premium emoji ishlatilmaydi.
- */
 let premiumDisabled = false;
 function stripPremium(payload) {
   const copy = { ...payload };
@@ -122,7 +99,6 @@ function premiumFallback() {
   };
 }
 
-/** Foydalanuvchi yuborgan xabardagi premium emojilar ro'yxati: [{ id, emoji }]. */
 function customEmojisIn(message) {
   const text = message.text || message.caption || '';
   const entities = message.entities || message.caption_entities || [];

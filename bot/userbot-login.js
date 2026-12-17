@@ -1,7 +1,3 @@
-// Userbot sessiyasini olish (bir marta): npm run userbot
-// Kartangizga @CardXabarBot xabarlari keladigan admin akkaunt bilan kiring.
-// Natijadagi qatorni .env (yoki Render → Environment) dagi USERBOT_SESSION ga qo'ying.
-// DIQQAT: bu qator akkauntingizga to'liq kirish beradi — hech kimga bermang, GitHub'ga yuklamang.
 const readline = require('readline/promises');
 const { TelegramClient } = require('telegram');
 const { StringSession } = require('telegram/sessions');

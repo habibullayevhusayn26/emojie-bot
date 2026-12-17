@@ -1,16 +1,3 @@
-// Premium obuna: emoji/stikerlarning .tgs faylini olish.
-//
-// To'lov (Click/Payme shartnomasiz):
-//   1. Foydalanuvchi "💳 Sotib olish" ni bosadi — bot NOYOB summa beradi: narx + 1…99 so'm (masalan, 15 037 so'm),
-//      hisob 30 daqiqa amal qiladi.
-//   2. Foydalanuvchi shu summani admin kartasiga o'tkazadi.
-//   3. Karta bildirishnomasi (@CardXabarBot) admin akkauntiga keladi — userbot.js uni o'qiydi, summani hisob bilan
-//      solishtiradi va premiumni avtomatik yoqadi. Bitta bildirishnoma faqat bitta hisobni yopadi.
-//   4. Foydalanuvchi "✅ To'lov qildim" ni bosadi — bot 1 daqiqa kutadi. Topilmasa, "📨 Adminga so'rov yuborish" tugmasi
-//      chiqadi va admin "✅ Tasdiqlash" bilan qo'lda tasdiqlaydi.
-// Muddat tugashidan oldin va tugaganda foydalanuvchiga "Uzaytirish" tugmasi bilan eslatma boradi.
-//
-// Sozlamalar (narx, muddat, karta) — admin panel → 💎 Premium.
 const crypto = require('crypto');
 const { Composer, InlineKeyboard, InputFile, GrammyError } = require('grammy');
 const { parseCardMessage, cardTailOf } = require('./card-parser');
@@ -18,15 +5,13 @@ const { createUserbot } = require('./userbot');
 const { escapeHtml } = require('./ui');
 
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
-const INVOICE_TTL = 30 * MIN;      // hisob amal qilish muddati
-const LATE_GRACE = 15 * MIN;       // muddatdan keyin kelgan to'lov ham qabul qilinadi
-const EARLY_SKEW = 2 * MIN;        // serverlar soati farqi
-const CONFIRM_WAIT = MIN;          // "To'lov qildim" dan keyin shuncha kutiladi, keyin — "Adminga so'rov yuborish"
-const CONFIRM_STEP = 10 * 1000;    // kutish paytida har 10 soniyada tekshiriladi
-const REMIND_BEFORE = 3 * DAY;     // tugashidan oldin eslatma
-const MAX_FILES = 10;              // bitta xabardan ko'pi bilan nechta fayl
-// watermark — bepul foydalanuvchilar emojisida kichik bot nomi; ref* — referal: refNeed ta do'st → refDays kun premium.
-// freeLimit — bepul tarifda ko'pi bilan nechta emoji (va alohida nechta stiker) yasash mumkin; 0 — cheksiz.
+const INVOICE_TTL = 30 * MIN;
+const LATE_GRACE = 15 * MIN;
+const EARLY_SKEW = 2 * MIN;
+const CONFIRM_WAIT = MIN;
+const CONFIRM_STEP = 10 * 1000;
+const REMIND_BEFORE = 3 * DAY;
+const MAX_FILES = 10;
 const DEFAULTS = { enabled: false, price: 0, days: 30, card: '', holder: '', watermark: true, refEnabled: true, refNeed: 3, refDays: 7, freeLimit: 30 };
 const html = { parse_mode: 'HTML' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -43,24 +28,16 @@ function formatTime(date) {
 const isActive = (user) => Boolean(user?.premiumUntil && new Date(user.premiumUntil) > new Date());
 const userName = (user) => escapeHtml([user?.firstName, user?.lastName].filter(Boolean).join(' ') || '—');
 
-/**
- * @param store    db.js
- * @param isAdmin  (id) => boolean — adminlarga premium shart emas
- * @param adminIds [id] — to'lov xabarlari yuboriladigan adminlar
- * @param token    BOT_TOKEN — fayllarni yuklab olish uchun
- */
 function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) {
-  let api = botApi; // fon xabarlari uchun (start() ham beradi)
+  let api = botApi;
   const userbot = createUserbot({ onMessage: (message) => handleCardMessage(message) });
 
-  // ---------------------------------------------------------------- Sozlamalar
   async function settings() { return { ...DEFAULTS, ...(await store.getSetting('premium')) }; }
   async function saveSettings(patch) {
     const next = { ...(await settings()), ...patch };
     await store.setSetting('premium', next);
     return next;
   }
-  /** Sotuv ochiqmi: yoqilgan, narx va karta kiritilgan. */
   const onSale = (s) => Boolean(s.enabled && s.price > 0 && s.days > 0 && cardTailOf(s.card));
 
   async function isPremium(userId) {
@@ -68,7 +45,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     return isActive(await store.getUser(userId).catch(() => null));
   }
 
-  // ---------------------------------------------------------------- Ko'rinishlar
   async function offerView(userId) {
     const [s, user] = await Promise.all([settings(), store.getUser(userId).catch(() => null)]);
     const active = isActive(user);
@@ -115,8 +91,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
   }
   const offerKeyboard = (label = '💎 Premium olish') => InlineKeyboard.from([[{ text: label, callback_data: 'prem:info', style: 'success' }]]);
 
-  // ---------------------------------------------------------------- Hisob (invoice)
-  /** Ochiq hisoblarda band bo'lmagan summa: narx + 1…99 (kerak bo'lsa — 999 gacha). */
   async function uniqueAmount(price) {
     const open = await store.openPayments(new Date(Date.now() - LATE_GRACE));
     const used = new Set(open.map((p) => p.amount));
@@ -133,7 +107,7 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     if (!onSale(s)) return { error: 'Premium hozircha sotuvda emas.' };
     const existing = await store.activePayment(userId);
     if (existing && existing.price === s.price && existing.days === s.days) return { payment: existing, settings: s };
-    if (existing) await store.updatePayment(existing._id, { status: 'cancelled' }); // narx o'zgargan
+    if (existing) await store.updatePayment(existing._id, { status: 'cancelled' });
     const now = new Date();
     const payment = {
       _id: crypto.randomBytes(5).toString('hex'),
@@ -145,8 +119,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     return { payment, settings: s };
   }
 
-  // ---------------------------------------------------------------- To'lovni tasdiqlash
-  /** @CardXabarBot xabari: summa ochiq hisobga mos kelsa — to'lov tasdiqlanadi. */
   async function handleCardMessage({ id, text, date }) {
     const parsed = parseCardMessage(text);
     if (!parsed?.credit) return null;
@@ -154,7 +126,7 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     if (await store.isTxUsed(txId)) return null;
     const s = await settings();
     const tail = cardTailOf(s.card);
-    if (tail && parsed.cardTail && parsed.cardTail !== tail) return null; // boshqa kartaga tushgan
+    if (tail && parsed.cardTail && parsed.cardTail !== tail) return null;
     const at = date.getTime();
     const open = await store.openPayments(new Date(at - LATE_GRACE));
     const payment = open.find((p) => Math.abs(p.amount - parsed.amount) < 0.01 &&
@@ -165,7 +137,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     return ok ? payment : null;
   }
 
-  /** Hisobni yopadi, premiumni uzaytiradi va foydalanuvchi + adminlarga xabar beradi. */
   async function completePayment(payment, fields) {
     if (!(await store.markPaid(payment._id, fields))) return false;
     const user = await store.addPremium(payment.userId, payment.days);
@@ -187,7 +158,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     return true;
   }
 
-  /** Admin qo'lda premium beradi (/premium_ber yoki foydalanuvchi kartasidagi tugma). */
   async function grant(userId, days) {
     const user = await store.addPremium(userId, days);
     if (user && api) {
@@ -196,7 +166,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     return user;
   }
 
-  // ---------------------------------------------------------------- Fayllar
   async function download(fileId) {
     const file = await api.getFile(fileId);
     const res = await fetch(`https://api.telegram.org/file/bot${token}/${file.file_path}`);
@@ -209,7 +178,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     const data = await download(sticker.file_id);
     const name = `${sticker.custom_emoji_id ? 'emoji' : 'sticker'}_${sticker.custom_emoji_id || sticker.file_unique_id || index}.${ext}`;
     const note = ext === 'tgs' ? '' : `\n<i>Bu ${ext === 'webm' ? 'video' : 'rasm'} emoji — .tgs emas, .${ext} fayl.</i>`;
-    // disable_content_type_detection — fayl stikerga aylanmasdan, hujjat bo'lib borsin.
     await ctx.replyWithDocument(new InputFile(data, name), {
       ...html, caption: `📥 <b>${name}</b>${note}`, disable_content_type_detection: true
     });
@@ -226,7 +194,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     return ctx.reply('⚠️ Faylni olib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.').catch(() => {});
   };
 
-  // ---------------------------------------------------------------- Foydalanuvchi tugmalari
   const composer = new Composer();
   composer.use((ctx, next) => { api ??= ctx.api; return next(); });
   const showOffer = async (ctx, edit = false) => {
@@ -248,17 +215,13 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     await ctx.answerCallbackQuery();
     const { text, reply_markup } = invoiceView(payment, s);
     const sent = await ctx.reply(text, { ...html, reply_markup });
-    // Oldingi hisob xabari bo'lsa — tugmalari olib tashlanadi (bitta hisob — bitta xabar).
     if (payment.message && payment.message !== sent.message_id) {
       await ctx.api.editMessageReplyMarkup(ctx.chat.id, payment.message, { reply_markup: { inline_keyboard: [] } }).catch(() => {});
     }
     await store.updatePayment(payment._id, { message: sent.message_id });
   });
 
-  // "✅ To'lov qildim": bot 1 daqiqa davomida (har 10 soniyada) @CardXabarBot xabarlarini tekshiradi.
-  // Topilsa — completePayment xabarni "To'lov qabul qilindi" ga almashtiradi.
-  // Topilmasa — "📨 Adminga so'rov yuborish" tugmasi chiqadi.
-  const watching = new Set(); // hozir kutilayotgan hisoblar (bir hisob — bitta kutish)
+  const watching = new Set();
   const waitView = (payment, left) => ({
     text: '⏳ <b>To‘lov tekshirilmoqda...</b>\n\n' +
       `💰 Summa: <b>${formatSum(payment.amount)} so‘m</b>\n` +
@@ -276,7 +239,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
       [{ text: '✖️ Bekor qilish', callback_data: `prem:cancel:${payment._id}`, style: 'danger' }]
     ])
   });
-  /** Hisob hali kutilayotgan holatdami (aks holda foydalanuvchiga sababini aytadi). */
   async function pendingPaymentFor(ctx, id) {
     const payment = await store.getPayment(id);
     if (!payment || payment.userId !== ctx.from.id) { await ctx.answerCallbackQuery({ text: 'Hisob topilmadi.' }); return null; }
@@ -292,7 +254,7 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     try {
       while (Date.now() < deadline) {
         if (userbot.status().connected) await userbot.sync();
-        if (await isPaid()) return; // xabar completePayment da yangilangan
+        if (await isPaid()) return;
         const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
         if (left <= 0) break;
         await edit(waitView(payment, left));
@@ -319,7 +281,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     await ctx.answerCallbackQuery({ text: '⏳ Tekshirilmoqda...' });
     const message = ctx.callbackQuery.message;
     if (message && payment.message !== message.message_id) await store.updatePayment(payment._id, { message: message.message_id });
-    // Fonda: webhook javobi kutib qolmasin.
     waitForPayment(payment, ctx.chat.id, message?.message_id ?? payment.message)
       .catch((error) => console.error('To‘lovni kutishda xato:', error.message));
   });
@@ -347,7 +308,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     await ctx.deleteMessage().catch(() => {});
   });
 
-  // Natija xabaridagi "📥 TGS fayl" tugmasi.
   composer.callbackQuery(/^tgs:(\d+)$/, async (ctx) => {
     if (!(await isPremium(ctx.from.id))) {
       await ctx.answerCallbackQuery({ text: '💎 TGS fayl — faqat Premium uchun' });
@@ -357,7 +317,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     await sendEmojiFiles(ctx, [ctx.match[1]]).catch((error) => fileError(ctx, error));
   });
 
-  // Istalgan custom emoji yoki stiker yuborilsa — faylini qaytarish (faqat shaxsiy chatda).
   composer.on(['message:text', 'message:sticker'], async (ctx, next) => {
     if (ctx.chat.type !== 'private') return next();
     const sticker = ctx.message.sticker;
@@ -372,10 +331,9 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     } catch (error) {
       await fileError(ctx, error);
     }
-    if (isAdmin(ctx.from.id)) return next(); // adminlarga emoji ID lari ham (index.js)
+    if (isAdmin(ctx.from.id)) return next();
   });
 
-  // ---------------------------------------------------------------- Admin: qo'lda tasdiqlash
   async function notifyAdminsToConfirm(payment, from) {
     if (!api) return;
     const name = escapeHtml([from.first_name, from.last_name].filter(Boolean).join(' ') || '—');
@@ -412,14 +370,11 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     await ctx.editMessageText(`${ctx.callbackQuery.message?.text ? escapeHtml(ctx.callbackQuery.message.text) : ''}\n\n${status}`, html).catch(() => {});
   });
 
-  // ---------------------------------------------------------------- Fon vazifalari
-  /** Ochiq hisob bo'lsa — CardXabar xabarlari har daqiqada qayta o'qiladi (bildirishnoma o'tib ketmasin). */
   async function pollOpenInvoices() {
     if (!userbot.status().connected) return;
     const open = await store.openPayments(new Date(Date.now() - LATE_GRACE));
     if (open.length) await userbot.sync();
   }
-  /** Muddat tugashiga oz qolganda va tugaganda eslatma ("Uzaytirish" tugmasi bilan). */
   async function sendReminders() {
     if (!api) return;
     const now = Date.now();
@@ -440,8 +395,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     }
   }
 
-  // ---------------------------------------------------------------- Studio (Mini App) uchun
-  // Bot bilan bir xil mantiq: noyob summa, 1 daqiqa kutish (Studio o'zi sanaydi), keyin — adminga so'rov.
   async function appStatus(userId) {
     const [s, user] = await Promise.all([settings(), store.getUser(userId).catch(() => null)]);
     return {
@@ -460,7 +413,6 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     const { payment, settings: s, error } = await createInvoice(userId).catch((err) => ({ error: err.message }));
     return error ? { error } : { invoice: invoiceForApp(payment, s) };
   }
-  /** Hisob holati: paid | pending | expired | cancelled (yoki null — hisob topilmadi). */
   async function appCheck(userId, id) {
     let payment = await store.getPayment(String(id || ''));
     if (!payment || payment.userId !== userId) return null;

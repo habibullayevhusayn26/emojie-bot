@@ -1,10 +1,8 @@
-// Majburiy obuna: foydalanuvchi admin qo'shgan barcha kanal/guruhlarga a'zo bo'lmaguncha bot ishlamaydi.
-// Kanallar admin paneldan qo'shiladi (admin.js → 📌 Majburiy obuna).
 const { InlineKeyboard } = require('grammy');
 const { escapeHtml } = require('./ui');
 
-const MEMBER_CACHE_MS = 5 * 60 * 1000;   // a'zolik tasdiqlansa — 5 daqiqa qayta tekshirilmaydi
-const CHANNELS_CACHE_MS = 30 * 1000;     // kanallar ro'yxati keshi
+const MEMBER_CACHE_MS = 5 * 60 * 1000;
+const CHANNELS_CACHE_MS = 30 * 1000;
 const MEMBER_STATUSES = new Set(['creator', 'administrator', 'member']);
 
 function channelUrl(channel) {
@@ -13,7 +11,7 @@ function channelUrl(channel) {
 
 function createSubscription({ store, isAdmin, onPassed }) {
   let channelsCache = null, channelsAt = 0;
-  const memberCache = new Map(); // `${userId}:${chatId}` -> vaqt
+  const memberCache = new Map();
   const warned = new Set();
 
   async function channels() {
@@ -34,7 +32,6 @@ function createSubscription({ store, isAdmin, onPassed }) {
       if (ok) memberCache.set(key, Date.now()); else memberCache.delete(key);
       return ok;
     } catch (error) {
-      // Bot kanaldan chiqarilgan/admin emas — foydalanuvchini qulflab qo'ymaslik uchun o'tkazib yuboramiz.
       if (!warned.has(chat._id)) {
         warned.add(chat._id);
         console.warn(`Majburiy obuna: "${chat.title}" (${chat._id}) ni tekshirib bo‘lmadi — bot u yerda adminmi?`, error.description || error.message);
@@ -42,7 +39,6 @@ function createSubscription({ store, isAdmin, onPassed }) {
       return true;
     }
   }
-  /** Foydalanuvchi a'zo bo'lmagan kanallar ro'yxati. */
   async function missing(api, userId, force = false) {
     const list = (await channels()).filter(channelUrl);
     const results = await Promise.all(list.map((chat) => isMember(api, chat, userId, force)));
@@ -62,7 +58,6 @@ function createSubscription({ store, isAdmin, onPassed }) {
   }
 
   async function middleware(ctx, next) {
-    // Faqat shaxsiy chatda, oddiy foydalanuvchilar uchun.
     if (!ctx.from || ctx.chat?.type !== 'private' || isAdmin(ctx.from.id)) return next();
 
     if (ctx.callbackQuery?.data === 'sub:check') {
@@ -85,7 +80,6 @@ function createSubscription({ store, isAdmin, onPassed }) {
     await ctx.reply(text, { parse_mode: 'HTML', reply_markup, link_preview_options: { is_disabled: true } });
   }
 
-  /** Mini App uchun: obuna bo'lmagan kanallar bo'lsa, botda obuna xabarini yuboradi va true qaytaradi. */
   async function blockIfMissing(api, userId) {
     if (isAdmin(userId)) return false;
     const list = await missing(api, userId).catch(() => []);
@@ -95,7 +89,6 @@ function createSubscription({ store, isAdmin, onPassed }) {
     return true;
   }
 
-  /** Mini App uchun: obuna bo'lmagan kanallar ro'yxati [{ title, url, type }] (adminlarga — bo'sh). */
   async function listMissing(api, userId, force = false) {
     if (isAdmin(userId)) return [];
     const list = await missing(api, userId, force).catch(() => []);

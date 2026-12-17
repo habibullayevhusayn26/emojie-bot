@@ -1,29 +1,13 @@
-// Ma'lumotlar bazasi: MongoDB (MONGODB_URI bo'lsa) yoki xotira (testlar / lokal sinov uchun).
-//
-// Kolleksiyalar:
-//   users    — { _id: userId, firstName, lastName, username, createdAt, lastSeenAt, banned, botBlocked, emojiCount, stickerCount, packs[] }
-//   sessions — { _id: chatId, data, updatedAt }  (suhbat holati; SESSION_DAYS kun faol bo'lmasa — avtomatik o'chadi)
-//   emojis   — { userId, templateId, text, packName, customEmojiId, createdAt }  (EMOJI_LOG_DAYS kundan keyin avtomatik o'chadi)
-//   counters — { _id: 'emojis:total' | 'tpl:<shablon>', value }  (abadiy umumiy statistika — yozuvlar o'chsa ham saqlanadi)
-//   channels — { _id: chatId, title, username, inviteLink, type, addedBy, addedAt }  (majburiy obuna)
-//   settings — { _id: kalit, value }  (masalan, emojiChannel — yangi emojilar yuboriladigan kanal; premium — narx va karta)
-//   payments — { _id, userId, amount, price, days, status: pending|paid|cancelled, createdAt, expiresAt, paidAt, txId, by, message }
-//              (premium to'lovlari; txId — @CardXabarBot xabari: bitta xabar faqat bitta to'lovni yopadi)
-// users.premiumUntil — premium tugash vaqti; users.premiumNotice — oxirgi eslatma (qayta yuborilmasligi uchun).
-// users.referredBy — kim taklif qilgan; refCredited — taklif hisoblanganmi (birinchi emojidan keyin); refCount — taklif qilganlari.
 const { MongoClient } = require('mongodb');
 
 const DAY = 24 * 60 * 60 * 1000;
-// Avtomatik tozalash (MongoDB TTL indekslari — server o'zi o'chiradi, bot hech narsa qilmaydi).
-const EMOJI_LOG_DAYS = Number(process.env.EMOJI_LOG_DAYS) || 90;  // emoji yozuvlari
-const SESSION_DAYS = Number(process.env.SESSION_DAYS) || 30;      // faol bo'lmagan chat sessiyalari
+const EMOJI_LOG_DAYS = Number(process.env.EMOJI_LOG_DAYS) || 90;
+const SESSION_DAYS = Number(process.env.SESSION_DAYS) || 30;
 function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 function profile(from) {
   return { firstName: from.first_name || '', lastName: from.last_name || '', username: from.username || null };
 }
 
-// ---------------------------------------------------------------- MongoDB
-/** TTL indeks: maydondagi vaqtdan `days` kun o'tgach hujjat avtomatik o'chadi. Eski oddiy indeks bo'lsa — almashtiriladi. */
 async function ttlIndex(collection, field, days) {
   const expireAfterSeconds = Math.round(days * 24 * 60 * 60);
   const name = `${field}_1`;
@@ -36,7 +20,6 @@ async function ttlIndex(collection, field, days) {
 function mongoStore(uri, dbName) {
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 15000 });
   let users, sessions, emojis, channels, settings, counters, payments;
-  /** Bir martalik: hisoblagichlar hali yo'q bo'lsa — mavjud emoji yozuvlaridan hisoblab qo'yadi. */
   async function migrateCounters() {
     if (await counters.findOne({ _id: 'emojis:total' })) return;
     const groups = await emojis.aggregate([{ $group: { _id: '$templateId', count: { $sum: 1 } } }]).toArray();
@@ -54,7 +37,7 @@ function mongoStore(uri, dbName) {
       const db = client.db(dbName);
       users = db.collection('users'); sessions = db.collection('sessions'); emojis = db.collection('emojis'); channels = db.collection('channels'); settings = db.collection('settings');
       counters = db.collection('counters'); payments = db.collection('payments');
-      await migrateCounters(); // TTL yozuvlarni o'chirishidan OLDIN — eski emojilar hisobdan yo'qolmasin
+      await migrateCounters();
       await Promise.all([
         users.createIndex({ username: 1 }),
         users.createIndex({ createdAt: 1 }),
@@ -109,7 +92,6 @@ function mongoStore(uri, dbName) {
         users.countDocuments({ lastSeenAt: { $gte: dayAgo } }),
         users.countDocuments({ banned: true }),
         users.countDocuments({ botBlocked: true }),
-        // Jami va eng ko'p ishlatilgan shablonlar — abadiy hisoblagichlardan (yozuvlar o'chsa ham to'g'ri).
         counters.findOne({ _id: 'emojis:total' }).then((doc) => doc?.value || 0),
         emojis.countDocuments({ createdAt: { $gte: today } }),
         counters.find({ _id: /^tpl:/ }).sort({ value: -1 }).limit(5).toArray()
@@ -125,9 +107,8 @@ function mongoStore(uri, dbName) {
     setSetting: (key, value) => settings.updateOne({ _id: key }, { $set: { value, updatedAt: new Date() } }, { upsert: true }),
     deleteSetting: (key) => settings.deleteOne({ _id: key }),
 
-    /** Xotira bandligi: butun klaster (Atlas limiti shunga qo'llanadi) va botning o'z bazasi. */
     async storageInfo() {
-      const limit = (Number(process.env.MONGODB_LIMIT_MB) || 512) * 1024 * 1024; // Atlas M0 (bepul) — 512 MB
+      const limit = (Number(process.env.MONGODB_LIMIT_MB) || 512) * 1024 * 1024;
       const db = client.db(dbName);
       const st = await db.command({ dbStats: 1, scale: 1 });
       let clusterUsed = null, databases = [];
@@ -135,18 +116,15 @@ function mongoStore(uri, dbName) {
         const list = await client.db('admin').command({ listDatabases: 1 });
         clusterUsed = list.totalSize;
         databases = list.databases.filter((d) => d.sizeOnDisk > 0).map((d) => ({ name: d.name, size: d.sizeOnDisk })).sort((a, b) => b.size - a.size);
-      } catch { /* ruxsat bo'lmasa — faqat bot bazasi ko'rsatiladi */ }
+      } catch { }
       const botUsed = st.storageSize + st.indexSize;
       return { limit, used: clusterUsed ?? botUsed, botUsed, dataSize: st.dataSize, objects: st.objects, databases, botDb: dbName };
     },
 
-    // --- Referal ---
-    /** Taklif qilgan odamni bir marta yozadi (oldin yozilgan bo'lsa — o'zgarmaydi). */
     async setReferrer(id, refId) {
       const res = await users.updateOne({ _id: id, referredBy: { $exists: false } }, { $set: { referredBy: refId } });
       return res.modifiedCount === 1;
     },
-    /** Atomik: taklif hali hisoblanmagan bo'lsa — hisoblangan deb belgilaydi va foydalanuvchini qaytaradi. */
     creditReferral: (id) => users.findOneAndUpdate({ _id: id, referredBy: { $type: 'number' }, refCredited: { $ne: true } }, { $set: { refCredited: true } }),
     incRefCount: (id) => users.findOneAndUpdate({ _id: id }, { $inc: { refCount: 1 } }, { returnDocument: 'after' }),
     async referralStats() {
@@ -154,8 +132,6 @@ function mongoStore(uri, dbName) {
       return { joined, credited };
     },
 
-    // --- Premium ---
-    /** Premiumni `days` kunga uzaytiradi (tugagan bo'lsa — hozirdan boshlab). */
     addPremium(id, days) {
       const now = new Date();
       return users.findOneAndUpdate(
@@ -172,17 +148,14 @@ function mongoStore(uri, dbName) {
     createPayment: (doc) => payments.insertOne(doc),
     getPayment: (id) => payments.findOne({ _id: id }),
     updatePayment: (id, fields) => payments.updateOne({ _id: id }, { $set: fields }),
-    /** Foydalanuvchining muddati o'tmagan, hali to'lanmagan hisobi. */
     activePayment: (userId) => payments.findOne({ userId, status: 'pending', expiresAt: { $gt: new Date() } }),
-    /** To'lanmagan hisoblar (muddati `since` dan keyin tugaydiganlar). */
     openPayments: (since) => payments.find({ status: 'pending', expiresAt: { $gt: since } }).toArray(),
-    /** Atomik: faqat hali to'lanmagan bo'lsa — to'langan deb belgilaydi. Shu xabar boshqa to'lovga ishlatilgan bo'lsa — false. */
     async markPaid(id, fields) {
       try {
         const res = await payments.updateOne({ _id: id, status: 'pending' }, { $set: { ...fields, status: 'paid', paidAt: new Date() } });
         return res.modifiedCount === 1;
       } catch (error) {
-        if (error.code === 11000) return false; // txId allaqachon ishlatilgan
+        if (error.code === 11000) return false;
         throw error;
       }
     },
@@ -202,7 +175,6 @@ function mongoStore(uri, dbName) {
   };
 }
 
-// ---------------------------------------------------------------- Xotira
 function memoryStore() {
   const users = new Map(), sessions = new Map(), emojis = [], channels = new Map(), settings = new Map(), counts = {}, payments = new Map();
   let emojiTotal = 0;

@@ -1,6 +1,3 @@
-// Botning profil rasmini o'rnatadi (assets/avatar.png).
-// Bir marta ishga tushiriladi: npm run avatar
-// Har chaqiruv Telegram'ga yangi rasm yuklaydi, shuning uchun bot ishga tushganda avtomatik chaqirilmaydi.
 const path = require('path');
 const { Api, InputFile } = require('grammy');
 

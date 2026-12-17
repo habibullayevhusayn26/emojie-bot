@@ -1,6 +1,3 @@
-// postinstall: ffmpeg-static binarisi borligini tekshiradi (GIF/video → emoji uchun).
-// Ba'zi npm versiyalari paketlarning o'z install skriptlarini bloklaydi — shunda binarini shu yerda yuklab olamiz.
-// Muvaffaqiyatsiz bo'lsa ham o'rnatish to'xtamaydi: bot ishlaydi, faqat GIF/video → emoji o'chiq bo'ladi.
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');

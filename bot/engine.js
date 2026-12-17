@@ -1,6 +1,3 @@
-// Emoji yaratish "dvigateli": shablonlar, tekshiruvlar va matnni vektor yo'llarga aylantirish.
-// Bitta fayl — ikki joyda: bot (Node.js, core.js orqali) va Mini App (brauzer, window.EmojiEngine).
-// Fayl tizimi, gzip va DOM ga bog'liq emas. Shrift (glyphs.json) tashqaridan useGlyphs() bilan beriladi.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.EmojiEngine = factory();
@@ -8,7 +5,6 @@
   'use strict';
   const clone = typeof structuredClone === 'function' ? structuredClone : (value) => JSON.parse(JSON.stringify(value));
   let GLYPHS = null;
-  /** glyphs.json ma'lumotini beradi (bir marta). */
   function useGlyphs(data) { GLYPHS = data; }
 
   const PALETTE_SOURCE = {
@@ -59,15 +55,10 @@
       assetId: 'precomp_Shape Layer - SVG', layerIndex: 1, groupName: 'editable-text', maxLineAdvance: 5000, lineSpacing: 0.95,
       layout: { width: 410, height: 150, centerX: 307.4, centerY: 396 }
     } },
-    // 12–15: rangli belgilar (custom-emoji-template.json, boshqa palitra)
     { id: 'green-label', name: 'Yashil', file: 'custom-emoji-template.json', colorPalette: { base: [0.04, 0.5, 0.24, 1], highlight: [0.55, 1, 0.7, 1], light: [0.4, 0.85, 0.55, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     { id: 'gold-label', name: 'Oltin', file: 'custom-emoji-template.json', colorPalette: { base: [0.8, 0.55, 0.02, 1], highlight: [1, 0.9, 0.5, 1], light: [0.98, 0.8, 0.35, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     { id: 'pink-label', name: 'Pushti', file: 'custom-emoji-template.json', colorPalette: { base: [0.85, 0.15, 0.5, 1], highlight: [1, 0.72, 0.86, 1], light: [0.98, 0.55, 0.75, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     { id: 'cyan-label', name: 'Moviy', file: 'custom-emoji-template.json', colorPalette: { base: [0.02, 0.52, 0.68, 1], highlight: [0.55, 0.95, 1, 1], light: [0.35, 0.85, 0.95, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
-    // 16–17: bayroq (qalqon) va 3D tugma — asl 'ATS' yozuvi va logo o'rniga markazda faqat foydalanuvchi yozuvi.
-    // premium — faqat bot Premium obunachilari uchun; textSizes — foydalanuvchi harf kattaligini tanlaydi (maxLayout gacha);
-    // customColors — Studio'da ranglarni o'zgartirish: colorGroups — 3 ta rang (asosiy, ikkinchi, yozuv); guruhdagi
-    // boshqa soyalar tanlangan rangga qarab avtomatik o'zgaradi (groupColorMap).
     { id: 'shield', name: 'Bayroq', file: 'bayroq.json', premium: true, textSizes: true, customColors: true, colorGroups: [
       { id: 'main', name: 'Asosiy rang', hint: 'Qalqon foni', ref: '#f7fbff', colors: ['#f7fbff', '#d3e6fb', '#b5d3f7'] },
       { id: 'second', name: 'Ikkinchi rang', hint: 'Hoshiya va buklanish izlari', ref: '#3aa6f0', colors: ['#3aa6f0', '#1b5ccf', '#6fa2ea', '#1a44a8', '#1f4fb8'] },
@@ -82,16 +73,12 @@
     ], textTarget: { rootLayerLayouts: [
       { layerIndex: 10, groupName: 'ATS text', pathCount: 3, removeGroups: ['Star'], layout: { width: 136, height: 62, centerX: 251, centerY: 189 }, maxLayout: { width: 190, height: 100 } }
     ] }, textLayout: { width: 136, height: 62, centerX: 251, centerY: 189 } },
-    // Adaptiv emojilar (adaptive: true) — animatsiyasiz, rangsiz (oq), Telegram ularni matn rangiga bo'yaydi (needs_repainting).
-    // Asosiy ro'yxatda raqamsiz, alohida "🌗 Adaptiv emojilar" menyusida; alohida adaptiv pack'ga qo'shiladi.
-    // adaptiveText: matn iloji boricha katta — 1 yoki 2 qatordan qaysi biri kattaroq chiqsa, shu tanlanadi.
     { id: 'adaptive-text', name: 'Adaptiv matn', file: 'adaptive-text.json', adaptive: true, maxTextLength: 16, textTarget: {},
       adaptiveText: { layerIndex: 0, groupName: 'text', width: 492, height: 410, centerX: 256, centerY: 256, lineSpacing: 0.92 },
       textLayout: { width: 492, height: 410, centerX: 256, centerY: 256 } }
   ];
   const MAX_BYTES = 64 * 1024;
   const MAX_LENGTH = 12;
-  // Harf kattaligi (textSizes: true shablonlarda): 1 — odatiy. Kattalashtirish maxLayout bilan cheklanadi.
   const TEXT_SIZES = [1, 1.2, 1.4, 1.6];
   function sizedLayout(layout, maxLayout, size) {
     if (!maxLayout || !TEXT_SIZES.includes(size) || size === 1) return layout;
@@ -107,7 +94,6 @@
 
   function getTemplate(id) { return TEMPLATES.find((template) => template.id === id); }
 
-  // --- Tekshiruvlar ---
   function textLengthLimit(template) { return template.maxTextLength || MAX_LENGTH; }
   function normalizeText(template, text) {
     return template.wrappedTextTarget ? text.replace(/\r\n?/g, '\n') : text;
@@ -123,7 +109,6 @@
   function validName(text) { return [...text].length <= 20 && VALID_NAME.test(text); }
   function validCardNumber(text) { return VALID_CARD_NUMBER.test(text) && [...text].filter((char) => /\d/.test(char)).length <= 19; }
 
-  // --- Ranglar ---
   function applyPalette(animation, palette) {
     const replacements = new Map(Object.entries(PALETTE_SOURCE).map(([name, color]) => [color.join(','), palette[name]]));
     const visit = (value) => {
@@ -140,14 +125,11 @@
     visit(animation);
   }
 
-
-  // --- Erkin ranglar (customColors: true shablonlar — Studio'da har bir rangni alohida almashtirish) ---
   const HEX = /^#[0-9a-f]{6}$/;
   function toHex(r, g, b) {
     return '#' + [r, g, b].map((v) => Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 255).toString(16).padStart(2, '0')).join('');
   }
   function fromHex(hex) { return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255); }
-  /** Animatsiyadagi har bir rang uchun fn(massiv, boshlanish) — massiv[boshlanish..+2] = r, g, b (fill, stroke, gradient to'xtashlari). */
   function eachColor(animation, fn) {
     const frames = (prop, each) => {
       if (!prop) return;
@@ -163,7 +145,6 @@
     layers(animation.layers);
     (animation.assets || []).forEach((asset) => layers(asset.layers));
   }
-  /** Shablondagi barcha alohida ranglar (#rrggbb): avval yozuv rangi, keyin ko'p ishlatilganlari. */
   function colorKeys(animation, template) {
     const counts = new Map();
     eachColor(animation, (arr, o) => { const hex = toHex(arr[o], arr[o + 1], arr[o + 2]); counts.set(hex, (counts.get(hex) || 0) + 1); });
@@ -178,7 +159,6 @@
     const fill = group?.it?.find((item) => item.ty === 'fl');
     return fill && Array.isArray(fill.c?.k) ? toHex(...fill.c.k) : null;
   }
-  /** colors — { '#asl': '#yangi' }: mos keladigan har bir rang almashtiriladi (shaffoflik o'zgarmaydi). */
   function recolor(animation, colors) {
     if (!validColors(colors)) return animation;
     const map = new Map(Object.entries(colors).map(([from, to]) => [from.toLowerCase(), fromHex(to.toLowerCase())]));
@@ -188,7 +168,6 @@
     });
     return animation;
   }
-  /** Rang qayerdaligini ko'rsatish: tanlangan rang — yorqin pushti, qolganlari — och kulrang. */
   const HIGHLIGHT = [1, 0.12, 0.75];
   function highlightColor(animation, keys) {
     const targets = new Set([].concat(keys).map((key) => String(key).toLowerCase()));
@@ -213,11 +192,6 @@
     return toHex(f(0), f(8), f(4));
   }
   const clamp01 = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
-  /**
-   * 3 ta tanlangan rang (chosen: { main, second, text }) → barcha ranglar xaritasi ({ '#asl': '#yangi' }, recolor uchun).
-   * Guruhdagi har bir soya tanlangan rangga ko'chiriladi: ton farqi, to'yinganlik nisbati va yorug'lik farqi saqlanadi —
-   * shuning uchun yaltirash va soyalar joyida qoladi.
-   */
   function groupColorMap(template, chosen) {
     const map = {};
     for (const group of template?.colorGroups || []) {
@@ -241,7 +215,6 @@
       entries.every(([from, to]) => HEX.test(String(from).toLowerCase()) && typeof to === 'string' && HEX.test(to.toLowerCase()));
   }
 
-  // --- Glif va matn yo'llari ---
   function round(value) { return Math.round(value * 1000) / 1000; }
   function glyphContour(points) {
     return points.map(([x, y]) => ({ v: [x, y], i: [0, 0], o: [0, 0] }));
@@ -394,7 +367,6 @@
     return lines.join('\n');
   }
 
-  // --- Shablon ichidagi yozuvni almashtirish ---
   function replaceVectorText(animation, target, text, thickness) {
     const layer = animation.layers?.[target.layerIndex];
     const group = layer?.shapes?.find((shape) => shape.ty === 'gr' && shape.nm === target.groupName);
@@ -427,7 +399,6 @@
           ...buildTextPaths(text, sizedLayout(target.layout, target.maxLayout, size), thickness),
           ...group.it.filter((item) => !['sh', 'mm'].includes(item.ty))
         ];
-        // Shablondagi ortiqcha bezaklar (masalan, logo) olib tashlanadi — markazda faqat foydalanuvchi yozuvi qoladi.
         if (target.removeGroups) layer.shapes = layer.shapes.filter((shape) => !target.removeGroups.includes(shape.nm));
         continue;
       }
@@ -445,13 +416,11 @@
       layer.shapes.splice(insertAt, 0, replacement);
     }
   }
-  /** Yo'llar to'plamining chegaralari. */
   function pathsBox(paths) {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const p of paths) for (const [x, y] of p.ks.k.v) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
     return { width: maxX - minX, height: maxY - minY };
   }
-  /** Matnni qutiga iloji boricha katta joylaydi: bitta qator yoki bo'shliqdan bo'lingan 2 qator — kattarog'i. */
   function fitBiggestText(text, box, thickness, lineSpacing = 1) {
     const clean = text.replace(/\s+/g, ' ').trim();
     const words = clean.split(' ');
@@ -460,7 +429,6 @@
     const PROBE = 1000;
     let best = null;
     for (const candidate of candidates) {
-      // Harf balandligi bir xil (PROBE) bo'lganda o'lchanadi — shunda nomzodlarni to'g'ri solishtirish mumkin.
       const probe = pathsBox(buildTextPaths(candidate, { width: 1e7, height: PROBE, centerX: 0, centerY: 0 }, thickness, lineSpacing));
       const k = Math.min(box.width / probe.width, box.height / probe.height);
       if (!best || k > best.k) best = { candidate, k };
@@ -521,10 +489,6 @@
     }
   }
 
-  /**
-   * Watermark: emoji pastiga kichik yozuv (masalan, "@emojieee_bot") — bepul foydalanuvchilar uchun.
-   * Oq harflar, to'q chegara — har qanday fonda o'qiladi. Eng ustki qatlam sifatida qo'shiladi.
-   */
   function addWatermark(animation, text, thickness = MAX_THICKNESS) {
     const mark = String(text || '').trim();
     if (!mark) return animation;
@@ -548,7 +512,6 @@
     return animation;
   }
 
-  /** { base, highlight, light } — har biri [r, g, b, a], 0..1 oralig'ida. */
   function validPalette(palette) {
     return Boolean(palette) && typeof palette === 'object' &&
       Object.keys(PALETTE_SOURCE).every((name) => Array.isArray(palette[name]) && palette[name].length === 4 &&

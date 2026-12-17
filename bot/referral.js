@@ -1,17 +1,12 @@
-// Referal: "Do'stingizni taklif qiling" — har refNeed ta do'st uchun refDays kun Premium (admin panel → 💎 Premium).
-//
-// Havola: https://t.me/<bot>?start=ref_<userId>
-// Do'st faqat YANGI foydalanuvchi bo'lsa va BIRINCHI emojisini yaratganda hisoblanadi (soxta akkauntlardan himoya).
 const { Composer, InlineKeyboard } = require('grammy');
 const { escapeHtml } = require('./ui');
 
 const html = { parse_mode: 'HTML' };
-const NEW_USER_MS = 2 * 60 * 1000; // shu vaqt ichida yaratilgan foydalanuvchi — "yangi"
+const NEW_USER_MS = 2 * 60 * 1000;
 
 function createReferral({ store, premium }) {
   const link = (botUsername, userId) => `https://t.me/${botUsername}?start=ref_${userId}`;
 
-  /** /start ref_123 — taklif qilgan odamni yozib qo'yadi (majburiy obunadan OLDIN ishlashi kerak). */
   async function capture(ctx, next) {
     const text = ctx.message?.text || '';
     const match = /^\/start(?:@\w+)?\s+ref_(\d{1,15})$/.exec(text.trim());
@@ -28,7 +23,6 @@ function createReferral({ store, premium }) {
     return next();
   }
 
-  /** Har emojidan keyin chaqiriladi: birinchi emoji bo'lsa — taklif qilganga +1 (va kerak bo'lsa — premium). */
   async function onEmoji(api, userId) {
     const s = await premium.settings();
     if (!s.refEnabled) return;
@@ -40,7 +34,7 @@ function createReferral({ store, premium }) {
     const count = ref.refCount || 0;
     const name = escapeHtml([user.firstName, user.lastName].filter(Boolean).join(' ') || 'Do‘stingiz');
     if (count % need === 0) {
-      await premium.grant(ref._id, s.refDays); // o'zi "Premium berildi" xabarini yuboradi
+      await premium.grant(ref._id, s.refDays);
       await api.sendMessage(ref._id, `🎁 <b>${name}</b> ham qo‘shildi — siz <b>${s.refDays} kun</b> Premium yutdingiz! Rahmat 💜`, html).catch(() => {});
     } else {
       await api.sendMessage(ref._id,
