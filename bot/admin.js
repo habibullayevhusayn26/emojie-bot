@@ -184,7 +184,7 @@ function emojiChannelView(chat) {
   return {
     text: '📣 <b>Emoji kanal</b>\n\n' +
       `Kanal: ${current}\n\n` +
-      'Shablondan yaratilgan har bir yangi emoji va stiker shu kanalga avtomatik yuboriladi: o‘zi, nomi va havolasi — ' +
+      'Shablondan yaratilgan har bir yangi emoji va stiker haqida shu kanalga avtomatik xabar yuboriladi: shablon nomi, yozuvi va to‘plam havolasi — ' +
       '«To‘plamni ochish» va «Botni ochish» tugmalari bilan.\n\n' +
       '<i>Telefon raqamli stiker hamda rasm/videodan yasalganlar yuborilmaydi — ularda shaxsiy ma’lumot bo‘lishi mumkin.</i>',
     reply_markup: kb
@@ -685,7 +685,6 @@ async function announceEmoji(api, store, { pack, input, botUsername }) {
     { text: sticker ? '📦 Stiker to‘plamni ochish' : '📦 Emoji to‘plamni ochish', url: pack.link, style: 'success' },
     { text: '🤖 Botni ochish', url: `https://t.me/${botUsername}`, style: 'primary' }
   ]]);
-  if (sticker && pack.fileId) await api.sendSticker(chat.id, pack.fileId).catch((error) => console.error('Stikerni kanalga yuborib bo‘lmadi:', error.description || error.message));
   await api.sendMessage(chat.id, text, { ...html, reply_markup, link_preview_options: { is_disabled: true } });
 }
 
