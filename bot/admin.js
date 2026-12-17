@@ -678,6 +678,7 @@ async function announceEmoji(api, store, { pack, input, botUsername }) {
   const text =
     `${preview} <b>Yangi ${sticker ? 'stiker' : 'emoji'}!</b>\n\n` +
     `${templateEmoji(input.templateId)} Shablon: <b>${escapeHtml(templateName(input.templateId))}</b>\n` +
+    (input.title ? `📝 Matn: <b>${escapeHtml(input.title.replace(/\*/g, '').replace(/\n/g, ' '))}</b>\n` : '') +
     (caption ? `✍️ Yozuv: <b>${escapeHtml(caption)}</b>\n` : '') +
     `📦 To‘plam: <b>${escapeHtml(pack.title)}</b> (${pack.count} ta)\n` +
     `🔗 ${pack.link}`;

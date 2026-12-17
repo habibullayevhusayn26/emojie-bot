@@ -33,7 +33,8 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 
 ## 🛍 Savdo stikerlari
 
-«Stiker yasash» ichida — 16 ta tayyor stiker (`templates/st-*.json`). Foydalanuvchi faqat pastki yozuv va rangni o‘zgartiradi;
+«Stiker yasash» ichida — 16 ta tayyor stiker (`templates/st-*.json`). Foydalanuvchi asosiy matn, pastki yozuv va rangni o‘zgartiradi
+(asosiy matnda `*so‘z*` — oq ramkada; shrift — Montserrat, OFL litsenziyasi);
 natija emoji va oddiy stikerlardan alohida «Savdo stikerlari» paketiga tushadi.
 
 ## Admin panel

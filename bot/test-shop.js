@@ -25,6 +25,15 @@ function testTemplates() {
     check(`${template.id}: hajm, animatsiya, rang`, results.every((tgs) => tgs.length < 64 * 1024) &&
       motion(plain) === motion(original(template.id)) && colors.includes('#12a150') && !colors.includes('#f61d32'));
   }
+  for (const template of core.SHOP_TEMPLATES.filter((t) => t.title)) {
+    const make = (title) => open(core.generateSticker({ templateId: template.id, text: 'Shop', title, watermark: 'emoji_bot' }));
+    const custom = make('*VIP* paket sotuvda: 100% JFWX'), plain = make('');
+    const frames = (json) => json.layers.flatMap((l) => l.shapes || []).filter((g) => g.nm === 'frame').length;
+    const moves = (json) => JSON.stringify(json.layers.filter((l) => l.ks.p?.a).map((l) => l.ks.p));
+    check(`${template.id}: asosiy matn`, frames(custom) === 1 && frames(make('Oddiy matn')) === 0 && frames(plain) === 0 && moves(custom) === moves(plain) &&
+      custom.layers.filter((l) => l.shapes?.[0]?.nm === 'title').length === 2 && core.validTitle(template.title) && [template.title, 'A', '1\n2\n3\n4', 'Щ'.repeat(40)].every((t) => make(t)));
+  }
+  check('asosiy matn chegaralari', core.validTitle('Bo‘ldi!') && !core.validTitle('a'.repeat(41)) && !core.validTitle('1\n2\n3\n4\n5') && !core.validTitle('salom 😀') && !core.validTitle(' ** '));
   const { glyphs } = JSON.parse(require('fs').readFileSync(`${__dirname}/../templates/glyphs.json`, 'utf8')).weights['1.2'];
   check('ruscha harflar shrifti butun', [...'аеорсуВОРС'].every((ch, i) => glyphs[ch].contours.flat().length === glyphs['aeopcyBOPC'[i]].contours.flat().length));
   check('telefon formatlari', core.phoneLines('901234567') === '+998 90\n123 45 67' && core.phoneLines('+7 999 123-45-67') === '+799912\n34567' && core.phoneLines('salom') === null);
@@ -71,6 +80,12 @@ async function testFlow() {
   check('emoji rejimida stiker shablonlari yo‘q', !buttons().includes('mode:shop') && buttons().includes('adaptive') && !buttons().some((d) => d?.startsWith('tpl:st-')) && buttons().filter((d) => d?.startsWith('tpl:')).length === 17);
 
   await tap(20, 'tpl:st-salom');
+  check('avval asosiy matn so‘raladi', last().includes('asosiy matnini') && last().includes('Assalomu alaykum'));
+  await say(20, 'salom 😀');
+  check('noto‘g‘ri asosiy matn rad etiladi', last().includes('40'));
+  await say(20, '*Aksiya* boshlandi!');
+  check('keyin pastki yozuv so‘raladi', last().includes('pastidagi yozuvni'));
+  await tap(20, 'keep');
   await say(20, 'Mening Shop');
   check('rang so‘raladi', last().includes('Rangni tanlang'));
   await say(20, 'yashil');
@@ -98,15 +113,17 @@ async function testFlow() {
   const shown = () => calls.filter(([m]) => m === 'editMessageText').at(-1)[1].text;
   failCreate = [limited(0)];
   await tap(34, 'tpl:st-salom');
+  await tap(34, 'keep');
   await say(34, 'Shop');
   await tap(34, 'col:1');
   check('bitta stiker ham 429 dan keyin qo‘shiladi', last().includes('yaratildi'));
   failCreate = [limited(224)];
   await tap(35, 'tpl:st-salom');
+  await tap(35, 'keep');
   await say(35, 'Shop');
   await tap(35, 'col:1');
   check('uzoq cheklovda aniq vaqt aytiladi', shown().includes('4 daqiqa'));
-  const makeOne = async (id) => { await tap(id, 'tpl:st-salom'); await say(id, 'Shop'); await tap(id, 'col:1'); };
+  const makeOne = async (id) => { await tap(id, 'tpl:st-salom'); await say(id, 'Yangi *matn*'); await say(id, 'Shop'); await tap(id, 'col:1'); };
   failCreate = [refused];
   await makeOne(33);
   check('xato sababi oddiy userga ko‘rinmaydi', shown().includes('qo‘shib bo‘lmadi') && !shown().includes('bad'));
@@ -121,7 +138,7 @@ async function testFlow() {
   await makeOne(1);
   await settle(1);
   const [info] = channel();
-  check('savdo stikeri haqida kanalga faqat xabar boradi', channel().length === 1 && info[0] === 'sendMessage' && info[1].text.includes('Yangi stiker') && info[1].text.includes('Assalomu alaykum') && info[1].text.includes('/addstickers/'));
+  check('savdo stikeri haqida kanalga faqat xabar boradi', channel().length === 1 && info[0] === 'sendMessage' && info[1].text.includes('Yangi stiker') && info[1].text.includes('Assalomu alaykum') && info[1].text.includes('YANGI MATN') && info[1].text.includes('/addstickers/'));
   await say(1, '/stiker');
   await tap(1, 'tpl:purple-label');
   await say(1, 'Salom');
@@ -149,6 +166,9 @@ async function testFlow() {
 
   const app = await bot.createEmojiFromApp(from(1), { templateId: 'st-phone', text: 'Shop', phone: PHONE, thickness: 1.2 });
   const bad = await bot.createEmojiFromApp(from(1), { templateId: 'st-phone', text: 'Shop', thickness: 1.2 });
+  const titled = await bot.createEmojiFromApp(from(1), { templateId: 'st-uc', text: 'Shop', title: 'Yangi *UC*', thickness: 1.2 });
+  const badTitle = await bot.createEmojiFromApp(from(1), { templateId: 'st-uc', text: 'Shop', title: '😀', thickness: 1.2 });
+  check('Mini App’dan asosiy matn', titled.status === 200 && badTitle.status === 400);
   check('Mini App’dan stiker', app.status === 200 && app.body.link.includes('/addstickers/') && bad.status === 400);
 }
 

@@ -17,10 +17,11 @@
   const SHOP_BRAND = { left: -419.747, maxWidth: 1052, height: 178.8, padding: 109.748 };
   const SHOP_WATERMARK = { height: 0.04, centerY: 0.975 };
   const SHOP_PHONE = { width: 536, height: 191.2, centerX: 2.3, centerY: 13.25 };
-  function shopTemplate(id, name, { solo = false, phone = false } = {}) {
+  const SHOP_TITLE = { maxLength: 40, maxCap: 130, maxLines: 4, width: 484, capHeight: 700, lineHeight: 936, space: 330, pad: 95, radius: 90 };
+  function shopTemplate(id, name, { solo = false, phone = false, title = '' } = {}) {
     const white = { id: 'second', name: 'Oq qism', hint: 'Pastki yorliq va ramkalar', ref: '#ffffff', colors: ['#ffffff'] };
     return {
-      id, name, file: `${id}.json`, shop: true, phone, maxTextLength: SHOP_TEXT_LENGTH, customColors: true,
+      id, name, file: `${id}.json`, shop: true, phone, title, maxTextLength: SHOP_TEXT_LENGTH, customColors: true,
       colorGroups: solo
         ? [{ ...white, id: 'main', name: 'Asosiy rang', hint: 'Yorliq' }]
         : [{ id: 'main', name: 'Asosiy rang', hint: 'Yozuv va belgi', ref: '#f61d32', colors: ['#f61d32'] }, white]
@@ -89,20 +90,20 @@
     { id: 'adaptive-text', name: 'Adaptiv matn', file: 'adaptive-text.json', adaptive: true, maxTextLength: 16, textTarget: {},
       adaptiveText: { layerIndex: 0, groupName: 'text', width: 492, height: 410, centerX: 256, centerY: 256, lineSpacing: 0.92 },
       textLayout: { width: 492, height: 410, centerX: 256, centerY: 256 } },
-    shopTemplate('st-salom', 'Assalomu alaykum'),
-    shopTemplate('st-qancha', 'Qancha UC kerak?'),
-    shopTemplate('st-id', 'ID va nick name yuboring'),
-    shopTemplate('st-check', 'To‘lov chekini yuboring'),
-    shopTemplate('st-pul', 'Pulingiz tushdi!'),
-    shopTemplate('st-uc', 'UC tushdi!'),
-    shopTemplate('st-premium', 'Telegram Premium'),
+    shopTemplate('st-salom', 'Assalomu alaykum', { title: "Assalomu alaykum" }),
+    shopTemplate('st-qancha', 'Qancha UC kerak?', { title: "Qancha *UC* kerak?" }),
+    shopTemplate('st-id', 'ID va nick name yuboring', { title: "*ID* va nick *name* yuboring!" }),
+    shopTemplate('st-check', 'To‘lov chekini yuboring', { title: "To'lov chekini yuboring" }),
+    shopTemplate('st-pul', 'Pulingiz tushdi!', { title: "Pulingiz tushdi!" }),
+    shopTemplate('st-uc', 'UC tushdi!', { title: "*UC* tushdi!" }),
+    shopTemplate('st-premium', 'Telegram Premium', { title: "Telegramm premiumlik bo'ldiz" }),
     shopTemplate('st-phone', 'Telefon raqam', { phone: true }),
-    shopTemplate('st-buy-ru', 'Купить UC'),
-    shopTemplate('st-id-ru', 'Отправьте ID и nick name'),
-    shopTemplate('st-check-ru', 'Отправьте чек'),
-    shopTemplate('st-wait-ru', 'Жду перевода!'),
-    shopTemplate('st-money-ru', 'Деньги пришли!'),
-    shopTemplate('st-account-ru', 'UC на аккаунте!'),
+    shopTemplate('st-buy-ru', 'Купить UC', { title: "Купить *UC*" }),
+    shopTemplate('st-id-ru', 'Отправьте ID и nick name', { title: "Отправьте *ID* и nick *name*!" }),
+    shopTemplate('st-check-ru', 'Отправьте чек', { title: "Отправьте чек об оплате!" }),
+    shopTemplate('st-wait-ru', 'Жду перевода!', { title: "Жду перевода!" }),
+    shopTemplate('st-money-ru', 'Деньги пришли!', { title: "Деньги пришли!" }),
+    shopTemplate('st-account-ru', 'UC на аккаунте!', { title: "*UC* на аккаунте!" }),
     shopTemplate('st-logo', 'Yorliq', { solo: true }),
     shopTemplate('st-logo-2', 'Yorliq (harakatli)', { solo: true })
   ];
@@ -146,6 +147,14 @@
       (template.wrappedTextTarget
         ? value.split('\n').length <= 2 && value.split('\n').every((line) => VALID_TEXT.test(line))
         : VALID_TEXT.test(value));
+  }
+  function normalizeTitle(text) {
+    return String(text ?? '').replace(/\r\n?/g, '\n').replace(/[‘’ʻʼ`]/g, "'").split('\n').map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n').toUpperCase();
+  }
+  function validTitle(text) {
+    const value = normalizeTitle(text).replace(/\*/g, '');
+    const lines = value.split('\n');
+    return Boolean(value.trim()) && [...value].length <= SHOP_TITLE.maxLength && lines.length <= SHOP_TITLE.maxLines && lines.every((line) => VALID_TEXT.test(line));
   }
   function validLetter(letter) { return letter === '' || VALID_LETTER.test(letter); }
   function validName(text) { return [...text].length <= 20 && VALID_NAME.test(text); }
@@ -480,7 +489,111 @@
   function namedLayers(animation, name) {
     return [animation, ...(animation.assets || [])].flatMap((comp) => (comp.layers || []).filter((layer) => layer.nm === name && layer.shapes));
   }
-  function replaceShopText(animation, template, text, phone, thickness) {
+  function titleWords(text) {
+    let marked = false;
+    return normalizeTitle(text).split('\n').map((line) => line.split(' ').map((word) => {
+      const chars = [];
+      for (const char of word) {
+        if (char === '*') marked = !marked;
+        else chars.push({ char, marked });
+      }
+      return chars;
+    }).filter((word) => word.length)).filter((line) => line.length);
+  }
+  function titleSplits(words, maxLines) {
+    const result = [];
+    const visit = (start, lines) => {
+      if (start === words.length) { result.push(lines); return; }
+      if (lines.length === maxLines) return;
+      for (let end = start + 1; end <= words.length; end++) visit(end, [...lines, words.slice(start, end)]);
+    };
+    visit(0, []);
+    return result;
+  }
+  function titleLine(words, font) {
+    const { space, pad } = SHOP_TITLE;
+    const glyphs = [], boxes = [];
+    let x = 0, box = null, minX = Infinity, maxX = -Infinity;
+    words.forEach((word, index) => {
+      if (index) x += space;
+      for (const { char, marked } of word) {
+        const glyph = getGlyph(font, char, MAX_THICKNESS);
+        if (!glyph) throw new Error(`"${char}" belgisi qo‘llab-quvvatlanmaydi.`);
+        const xs = glyph.contours.flat().map((point) => point.v[0] + x);
+        const left = Math.min(...xs), right = Math.max(...xs);
+        if (!marked) box = null;
+        else if (box) box.right = right + pad;
+        else boxes.push(box = { left: left - pad, right: right + pad });
+        glyphs.push({ glyph, x });
+        minX = Math.min(minX, left - (marked ? pad : 0));
+        maxX = Math.max(maxX, right + (marked ? pad : 0));
+        x += glyph.advance;
+      }
+    });
+    return { glyphs, boxes, minX, width: maxX - minX };
+  }
+  function buildTitle(text, area) {
+    const font = GLYPHS?.weights.shop;
+    if (!font) throw new Error('Shrift ma’lumoti yuklanmagan (useGlyphs).');
+    const { capHeight, lineHeight, pad, radius, maxLines } = SHOP_TITLE;
+    const given = titleWords(text);
+    if (!given.length) throw new Error('Kamida bitta harf yoki raqam kiriting.');
+    let best = null;
+    for (const split of given.length > 1 ? [given] : titleSplits(given[0], maxLines)) {
+      const lines = split.map((words) => titleLine(words, font));
+      const height = capHeight + (lines.length - 1) * lineHeight;
+      const scale = Math.min(area.width / Math.max(...lines.map((line) => line.width)), area.height / height, SHOP_TITLE.maxCap / capHeight);
+      if (!best || scale > best.scale) best = { lines, height, scale };
+    }
+    const { lines, height, scale } = best;
+    const paths = [], boxes = [];
+    lines.forEach((line, index) => {
+      const left = area.centerX - line.width * scale / 2 - line.minX * scale;
+      const baseline = area.centerY - height * scale / 2 + (capHeight + index * lineHeight) * scale;
+      for (const { glyph, x } of line.glyphs) for (const contour of glyph.contours) {
+        paths.push({ ty: 'sh', nm: 'p', hd: false, ks: { a: 0, k: {
+          c: true,
+          v: contour.map(({ v }) => [round(left + (x + v[0]) * scale), round(baseline - v[1] * scale)]),
+          i: contour.map(({ i }) => [round(i[0] * scale), round(-i[1] * scale)]),
+          o: contour.map(({ o }) => [round(o[0] * scale), round(-o[1] * scale)])
+        } } });
+      }
+      for (const box of line.boxes) boxes.push({
+        ty: 'rc', d: 1, nm: 'r', hd: false,
+        s: { a: 0, k: [round((box.right - box.left) * scale), round((capHeight + 2 * pad) * scale)] },
+        p: { a: 0, k: [round(left + (box.left + box.right) / 2 * scale), round(baseline - capHeight / 2 * scale)] },
+        r: { a: 0, k: round(radius * scale) }
+      });
+    });
+    return { paths, boxes };
+  }
+  function replaceShopTitle(animation, title) {
+    const glyphCount = (layer) => (layer.shapes || []).filter((shape) => shape.ty === 'gr' && shape.it.some((item) => item.ty === 'sh')).length;
+    const targets = animation.layers.filter((layer) => layer.ty === 4 && glyphCount(layer) > 5);
+    const main = targets.find((layer) => !layer.td);
+    if (!main || targets.length !== 2) throw new Error('Stiker shablonida asosiy matn topilmadi.');
+    const box = { minY: Infinity, maxY: -Infinity };
+    for (const shape of main.shapes) for (const item of shape.it) if (item.ty === 'sh') for (const [, y] of item.ks.k.v) {
+      box.minY = Math.min(box.minY, y); box.maxY = Math.max(box.maxY, y);
+    }
+    let scale = 1;
+    for (let layer = main; layer; layer = animation.layers.find((other) => other.ind === layer.parent)) scale *= (layer.ks.s?.k[0] ?? 100) / 100;
+    const { paths, boxes } = buildTitle(title, {
+      width: SHOP_TITLE.width / scale, height: box.maxY - box.minY, centerX: main.ks.a.k[0], centerY: (box.minY + box.maxY) / 2
+    });
+    animation.layers = animation.layers.filter((layer) => layer.parent !== main.ind);
+    for (const layer of targets) {
+      const style = layer.shapes[0].it.filter((item) => !['sh', 'mm'].includes(item.ty));
+      style.find((item) => item.ty === 'tr').p = { a: 0, k: [0, 0] };
+      layer.shapes = [{ ty: 'gr', nm: 'title', bm: 0, hd: false, it: [...clone(paths), ...style] }];
+    }
+    if (boxes.length) {
+      const transform = clone(main.shapes[0].it.at(-1));
+      main.shapes.push({ ty: 'gr', nm: 'frame', bm: 0, hd: false, it: [...boxes, { ty: 'fl', c: { a: 0, k: [1, 1, 1, 1] }, o: { a: 0, k: 100 }, r: 1, bm: 0, nm: 'f', hd: false }, transform] });
+    }
+  }
+  function replaceShopText(animation, template, text, phone, thickness, title) {
+    if (title && template.title) replaceShopTitle(animation, title);
     const [layer] = namedLayers(animation, 'brand');
     const group = layer?.shapes.find((shape) => shape.nm === 'brand');
     if (!group) throw new Error('Stiker shablonida yorliq topilmadi.');
@@ -501,7 +614,7 @@
   }
   function replaceText(animation, template, input) {
     const { text, letter, firstName, lastName, number, thickness, textSize } = input;
-    if (template.shop) return replaceShopText(animation, template, text, input.phone, thickness);
+    if (template.shop) return replaceShopText(animation, template, text, input.phone, thickness, input.title);
     if (template.adaptiveText) {
       const target = template.adaptiveText;
       const group = animation.layers?.[target.layerIndex]?.shapes?.find((shape) => shape.ty === 'gr' && shape.nm === target.groupName);
@@ -584,7 +697,7 @@
   }
 
   return {
-    TEMPLATES, SHOP_TEMPLATES, SHOP_TEXT_LENGTH, SHOP_WATERMARK, phoneLines, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
+    TEMPLATES, SHOP_TEMPLATES, SHOP_TEXT_LENGTH, SHOP_TITLE, SHOP_WATERMARK, normalizeTitle, validTitle, phoneLines, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
     useGlyphs, getTemplate, colorKeys, recolor, highlightColor, groupColorMap, validColors, textLengthLimit, normalizeText, validText, validLetter, validName, validCardNumber, validPalette,
     applyPalette, replaceText, addWatermark
   };

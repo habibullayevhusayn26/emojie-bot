@@ -219,7 +219,7 @@
     return {
       text: storage.get(`es-text:${template.id}`) || (nameOk ? name : 'Emoji'),
       letter: first && E.validLetter(first) ? first : 'A',
-      firstName, lastName: '', number: '0000 0000 0000 0000', phone: storage.get('es-phone') || '+998 90 000 00 00'
+      title: '', firstName, lastName: '', number: '0000 0000 0000 0000', phone: storage.get('es-phone') || '+998 90 000 00 00'
     };
   }
   /** Premium shablon — avval bot Premium obunasi tekshiriladi. */
@@ -384,7 +384,10 @@
         const row = document.createElement('div'); row.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end';
         row.append(textField, field({ id: 'fLetter', label: 'Harf', value: v.letter, extraClass: 'input-letter' }));
         box.append(row);
-      } else box.append(textField);
+      } else {
+        if (t.title) box.append(field({ id: 'fTitle', label: 'Asosiy matn (*so‘z* — ramkada, bo‘sh — asl matn)', value: v.title, max: E.SHOP_TITLE.maxLength, kind: 'area', placeholder: t.title }));
+        box.append(textField);
+      }
       if (t.phone) box.append(field({ id: 'fPhone', label: 'Telefon raqam', value: v.phone, placeholder: '+998 90 123 45 67' }));
       if (!t.wrappedTextTarget) {
         const sugg = document.createElement('div'); sugg.className = 'sugg';
@@ -399,18 +402,19 @@
         box.append(sugg);
       }
     }
-    for (const id of ['fText', 'fLetter', 'fFirst', 'fLast', 'fNumber', 'fPhone']) {
+    for (const id of ['fTitle', 'fText', 'fLetter', 'fFirst', 'fLast', 'fNumber', 'fPhone']) {
       const el = $(id);
       if (!el) continue;
       el.addEventListener('input', onInput);
       el.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !(id === 'fText' && state.template.wrappedTextTarget)) { e.preventDefault(); el.blur(); }
+        if (e.key === 'Enter' && id !== 'fTitle' && !(id === 'fText' && state.template.wrappedTextTarget)) { e.preventDefault(); el.blur(); }
       });
     }
     updateCounters();
   }
   function readValues() {
     const v = state.values, get = (id) => $(id)?.value;
+    if ($('fTitle')) v.title = get('fTitle');
     if ($('fText')) v.text = get('fText');
     if ($('fLetter')) v.letter = get('fLetter').trim().slice(-1);
     if ($('fFirst')) v.firstName = get('fFirst');
@@ -426,6 +430,7 @@
   function updateCounters() {
     const E = engine(), t = state.template;
     const set = (id, len, max) => { const el = $(id); if (el) { el.textContent = `${len}/${max}`; el.classList.toggle('is-full', len > max); } };
+    if ($('fTitle')) set('fTitleCount', [...E.normalizeTitle($('fTitle').value).replace(/\*/g, '')].length, E.SHOP_TITLE.maxLength);
     if ($('fText')) set('fTextCount', [...$('fText').value].length, E.textLengthLimit(t));
     if ($('fFirst')) set('fFirstCount', [...$('fFirst').value].length, 20);
     if ($('fLast')) set('fLastCount', [...$('fLast').value].length, 20);
@@ -434,6 +439,7 @@
   function validate() {
     const E = engine(), t = state.template, v = state.values;
     if (!t || !E) return 'Yuklanmoqda…';
+    if (t.title && v.title.trim() && !E.validTitle(v.title)) return `Asosiy matn ${E.SHOP_TITLE.maxLength} belgigacha, ko‘pi bilan ${E.SHOP_TITLE.maxLines} qator bo‘lsin (lotin/rus harflari, raqamlar, tinish belgilari).`;
     if (t.phone && !E.phoneLines(v.phone)) return 'Telefon raqamni to‘g‘ri yozing. Masalan: +998 90 123 45 67';
     if (t.bankCardTarget) {
       if (!v.firstName.trim()) return 'Ismni kiriting.';
@@ -525,7 +531,7 @@
       const v = state.values;
       E.replaceText(animation, t, {
         text: t.wrappedTextTarget ? E.normalizeText(t, v.text) : v.text.trim(),
-        letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, phone: v.phone, thickness: state.thickness, textSize: state.textSize
+        title: t.title ? E.normalizeTitle(v.title) : '', letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, phone: v.phone, thickness: state.thickness, textSize: state.textSize
       });
       // Ranglar: 3 ta tanlangan rangdan barcha soyalar hisoblanadi (server ham xuddi shu xaritani qo'llaydi).
       if (t.customColors) {
@@ -559,7 +565,7 @@
     return {
       templateId: t.id,
       text: t.wrappedTextTarget ? E.normalizeText(t, v.text) : v.text.trim(),
-      letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, phone: v.phone,
+      title: t.title ? E.normalizeTitle(v.title) : '', letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, phone: v.phone,
       thickness: state.thickness, textSize: state.textSize, colors: t.customColors && Object.keys(effectiveColors()).length ? effectiveColors() : undefined, palette: t.colorPalette ? state.palette && { base: state.palette.base, highlight: state.palette.highlight, light: state.palette.light } : undefined
     };
   }

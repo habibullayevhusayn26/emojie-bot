@@ -21,6 +21,7 @@ function generateSticker(input) {
     lastName: input.lastName ?? '',
     number: input.number ?? '',
     phone: input.phone ?? '',
+    title: input.title ?? '',
     thickness: input.thickness ?? engine.MAX_THICKNESS,
     textSize: engine.TEXT_SIZES.includes(Number(input.textSize)) ? Number(input.textSize) : 1
   };

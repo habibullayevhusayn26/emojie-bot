@@ -234,6 +234,15 @@ function resultKeyboard(pack) {
 const cancelKeyboard = () => InlineKeyboard.from([[ui.button('Bekor qilish', 'cancel', { style: 'danger', icon: { emoji: '✖️', id: '' } })]]);
 const ask = (ctx, text) => say(ctx, text, { reply_markup: cancelKeyboard() });
 
+const TITLE_ERROR = `Matn <b>${core.SHOP_TITLE.maxLength}</b> belgigacha va ko‘pi bilan <b>${core.SHOP_TITLE.maxLines}</b> qator bo‘lsin: lotin/rus harflari, raqamlar va tinish belgilari. Qayta yuboring.`;
+const askTitle = (ctx, template) => say(ctx, `${e('write')} Stikerning <b>asosiy matnini</b> yuboring (<b>${core.SHOP_TITLE.maxLength}</b> belgigacha). Hozirgisi:\n<code>${escapeHtml(template.title)}</code>\n\n` +
+  '🔲 So‘zni oq ramkaga olish uchun yulduzcha ichiga yozing: <code>*UC* bor</code>\n↩️ Yangi qatorni o‘zingiz ham ajratishingiz mumkin.', {
+  reply_markup: InlineKeyboard.from([
+    [{ text: '✅ Asl matn qolsin', callback_data: 'keep', style: 'success' }],
+    [{ text: '✖️ Bekor qilish', callback_data: 'cancel', style: 'danger' }]
+  ])
+});
+
 function textPrompt(template) {
   if (template.shop) return `${e('write')} Stikerning pastidagi yozuvni yuboring (<b>${core.textLengthLimit(template)}</b> belgigacha). Masalan, do‘koningiz nomi.`;
   if (template.wrappedTextTarget) {
@@ -262,13 +271,13 @@ async function showAdaptive(ctx) {
 function resetSteps(s) {
   const template = core.getTemplate(s.templateId);
   s.draft = {};
-  s.step = template.bankCardTarget ? 'firstName' : 'text';
+  s.step = template.bankCardTarget ? 'firstName' : template.title ? 'title' : 'text';
   return template;
 }
 async function askFirstStep(ctx, s) {
   const template = resetSteps(s);
   if (template.bankCardTarget) return ask(ctx, `${e('card')} Karta egasining ismini yuboring (<b>20</b> belgigacha).`);
-  return ask(ctx, textPrompt(template));
+  return template.title ? askTitle(ctx, template) : ask(ctx, textPrompt(template));
 }
 const warn = (text) => `${e('warn')} ${text}`;
 
@@ -293,7 +302,7 @@ function colorKeyboard() {
 const askColor = (ctx) => say(ctx, `${e('palette')} <b>Rangni tanlang</b>\n\nYoki o‘z rangingiz kodini yuboring, masalan: <code>#FF8800</code>`, { reply_markup: colorKeyboard() });
 function shopInput(template, draft, hex) {
   const colors = hex ? core.groupColorMap(template, { main: hex }) : {};
-  return { templateId: template.id, text: draft.text, phone: draft.phone, colors: Object.keys(colors).length ? colors : undefined };
+  return { templateId: template.id, title: draft.title, text: draft.text, phone: draft.phone, colors: Object.keys(colors).length ? colors : undefined };
 }
 const finishShop = (ctx, s, hex) => sendSticker(ctx, s, shopInput(core.getTemplate(s.templateId), s.draft, hex));
 const adminDetail = (userId, error) => error && isAdmin(userId) ? `\n\n🛠 Sabab (faqat adminga ko‘rinadi): <code>${escapeHtml(error.description || error.message)}</code>` : '';
@@ -428,6 +437,8 @@ function parseAppInput(body) {
   }
   const text = template.wrappedTextTarget ? core.normalizeText(template, str(body.text)) : str(body.text).trim();
   const phone = str(body.phone).trim();
+  const title = template.title ? core.normalizeTitle(str(body.title)) : '';
+  if (title && !core.validTitle(title)) return { error: `Asosiy matn ${core.SHOP_TITLE.maxLength} belgigacha, ko‘pi bilan ${core.SHOP_TITLE.maxLines} qator bo‘lsin: lotin/rus harflari, raqamlar va tinish belgilari.` };
   if (template.phone && !core.phoneLines(phone)) return { error: 'Telefon raqamni to‘g‘ri yozing. Masalan: +998 90 123 45 67' };
   if (!text.trim() || !core.validText(template, text)) return { error: `Matnda ruxsat etilmagan belgi bor yoki ${core.textLengthLimit(template)} belgidan uzun.` };
   if (template.vectorTextTarget) {
@@ -435,7 +446,7 @@ function parseAppInput(body) {
     if (!letter || !core.validLetter(letter)) return { error: 'Kvadrat uchun bitta harf kiriting.' };
     return { input: { ...base, text, letter } };
   }
-  return { input: { ...base, text, ...(template.phone ? { phone } : {}) } };
+  return { input: { ...base, text, ...(template.phone ? { phone } : {}), ...(title ? { title } : {}) } };
 }
 async function loadSession(chatId) {
   if (!sessions.has(chatId)) {
@@ -567,7 +578,7 @@ bot.command('hammasi', askBulk);
 const MODE_TEXTS = {
   emoji: '✨ <b>Emoji rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>emoji</b> bo‘lib, emoji paketingizga qo‘shiladi.',
   sticker: '🖼 <b>Stiker rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>stiker</b> bo‘lib, stiker paketingizga qo‘shiladi.\n🛍 Tayyor <b>savdo stikerlari</b> ham shu yerda.',
-  shop: '🛍 <b>Savdo stikerlari</b>\nStikerni tanlang, pastki yozuv va rangni o‘zingizniki qiling.'
+  shop: '🛍 <b>Savdo stikerlari</b>\nStikerni tanlang, asosiy matn, pastki yozuv va rangni o‘zingizniki qiling.'
 };
 async function setMode(ctx, kind) {
   const s = session(ctx.chat.id);
@@ -582,6 +593,14 @@ bot.callbackQuery(/^mode:(emoji|sticker|shop)$/, async (ctx) => {
   await setMode(ctx, ctx.match[1]);
 });
 bot.command('rasm', photoHelp);
+bot.callbackQuery('keep', async (ctx) => {
+  const s = session(ctx.chat.id);
+  const template = s.templateId && core.getTemplate(s.templateId);
+  if (!template || s.step !== 'title') return ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Shablonni qayta tanlang.' });
+  await ctx.answerCallbackQuery({ text: 'Asl matn qoladi' });
+  s.step = 'text';
+  return ask(ctx, textPrompt(template));
+});
 bot.callbackQuery('set', (ctx) => ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Stikerlarni bittalab yarating.' }));
 bot.callbackQuery(/^col:(\d)$/, async (ctx) => {
   const s = session(ctx.chat.id);
@@ -643,7 +662,7 @@ bot.command('help', (ctx) => say(ctx,
   '🎁 /hammasi — bitta matndan hamma shablonlarda emoji (Premium).\n' +
   '📸 Rasm, GIF yoki video yuboring — emojiga aylantiraman (bepul).\n' +
   '🖼 /stiker — stiker rejimi: hammasi oddiy <b>stiker</b> bo‘lib, stiker paketingizga tushadi (/emoji — qaytish).\n' +
-  '🛍 Stiker rejimi ichida <b>Savdo stikerlari</b> ham bor: pastki yozuv va rang sizniki bo‘ladi (alohida paket).\n' +
+  '🛍 Stiker rejimi ichida <b>Savdo stikerlari</b> ham bor: asosiy matn, pastki yozuv va rang sizniki bo‘ladi (alohida paket).\n' +
   '🌗 Emoji rejimi ichida <b>Adaptiv emojilar</b> ham bor: rangsiz emoji, Telegram uni matn rangiga bo‘yaydi (alohida paket).\n' +
   '👥 /referal — do‘stlarni taklif qiling va Premium’ni bepul oling.\n' +
   '⚡ Istalgan chatda <code>@' + (bot.botInfo?.username || 'bot') + ' matn</code> yozing — emoji tayyor.\n\n' +
@@ -720,6 +739,12 @@ bot.on('message:text', async (ctx) => {
   if (!s.step) resetSteps(s);
 
   switch (s.step) {
+    case 'title': {
+      if (!core.validTitle(raw)) return say(ctx, warn(TITLE_ERROR));
+      s.draft.title = core.normalizeTitle(raw);
+      s.step = 'text';
+      return ask(ctx, textPrompt(template));
+    }
     case 'size':
     case 'text': {
       const text = core.normalizeText(template, template.wrappedTextTarget ? raw : raw.trim());
