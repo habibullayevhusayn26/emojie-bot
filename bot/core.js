@@ -20,6 +20,7 @@ function generateSticker(input) {
     firstName: input.firstName ?? '',
     lastName: input.lastName ?? '',
     number: input.number ?? '',
+    phone: input.phone ?? '',
     thickness: input.thickness ?? engine.MAX_THICKNESS,
     textSize: engine.TEXT_SIZES.includes(Number(input.textSize)) ? Number(input.textSize) : 1
   };
@@ -28,7 +29,7 @@ function generateSticker(input) {
   if (template.colorPalette) engine.applyPalette(animation, engine.validPalette(input.palette) ? input.palette : template.colorPalette);
   engine.replaceText(animation, template, options);
   if (template.customColors && engine.validColors(input.colors)) engine.recolor(animation, input.colors);
-  if (input.watermark && !template.adaptive) engine.addWatermark(animation, input.watermark);
+  if (input.watermark && !template.adaptive) engine.addWatermark(animation, input.watermark, template.shop ? engine.SHOP_WATERMARK : undefined);
   const data = zlib.gzipSync(JSON.stringify(animation), { level: 9 });
   if (data.byteLength > engine.MAX_BYTES) throw new Error(`Stiker hajmi ${(data.byteLength / 1024).toFixed(1)} KB — Telegram limiti 64 KB. Qisqaroq matn yozing.`);
   return data;

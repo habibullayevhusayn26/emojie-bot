@@ -34,6 +34,18 @@ const TEMPLATE_BUTTONS = {
   'key':                 { style: null, icon: { emoji: '⌨️', id: '' } }
 };
 
+const SHOP_COLORS = [
+  { text: '🔴 Asl rang', hex: null, style: 'danger' },
+  { text: '🔵 Ko‘k', hex: '#1d6cf6', style: 'primary' },
+  { text: '🟢 Yashil', hex: '#12a150', style: 'success' },
+  { text: '🟣 Binafsha', hex: '#7c3aed' },
+  { text: '🟠 To‘q sariq', hex: '#f97316' },
+  { text: '🩷 Pushti', hex: '#ec4899' },
+  { text: '⚫ Qora', hex: '#111827' },
+  { text: '🟡 Oltin', hex: '#d99a06' },
+  { text: '🩵 Moviy', hex: '#0891b2' }
+];
+
 const RESULT_BUTTONS = {
   open:  { style: 'success', icon: { emoji: '📦', id: '' } },
   again: { style: 'primary', icon: EMOJI.again },
@@ -107,4 +119,4 @@ function customEmojisIn(message) {
     .map((entity) => ({ id: entity.custom_emoji_id, emoji: text.slice(entity.offset, entity.offset + entity.length) }));
 }
 
-module.exports = { EMOJI, TEMPLATE_BUTTONS, RESULT_BUTTONS, escapeHtml, e, button, urlButton, premiumFallback, customEmojisIn };
+module.exports = { EMOJI, TEMPLATE_BUTTONS, SHOP_COLORS, RESULT_BUTTONS, escapeHtml, e, button, urlButton, premiumFallback, customEmojisIn };

@@ -13,6 +13,19 @@
     light: [0.917, 0.725, 1, 1]
   };
   const DEFAULT_TEXT = 'Emoji';
+  const SHOP_TEXT_LENGTH = 16;
+  const SHOP_BRAND = { left: -419.747, maxWidth: 1052, height: 178.8, padding: 109.748 };
+  const SHOP_WATERMARK = { height: 0.04, centerY: 0.975 };
+  const SHOP_PHONE = { width: 536, height: 191.2, centerX: 2.3, centerY: 13.25 };
+  function shopTemplate(id, name, { solo = false, phone = false } = {}) {
+    const white = { id: 'second', name: 'Oq qism', hint: 'Pastki yorliq va ramkalar', ref: '#ffffff', colors: ['#ffffff'] };
+    return {
+      id, name, file: `${id}.json`, shop: true, phone, maxTextLength: SHOP_TEXT_LENGTH, customColors: true,
+      colorGroups: solo
+        ? [{ ...white, id: 'main', name: 'Asosiy rang', hint: 'Yorliq' }]
+        : [{ id: 'main', name: 'Asosiy rang', hint: 'Yozuv va belgi', ref: '#f61d32', colors: ['#f61d32'] }, white]
+    };
+  }
   const TEMPLATES = [
     { id: 'husayn-original', name: 'Original', file: 'husayn-template.json', textTarget: { assetId: 'comp_2', groupName: 't0', groupCount: 2 }, textLayout: { width: 182, height: 56, centerX: 0, centerY: -33 } },
     { id: 'purple-label', name: 'Binafsha', file: 'custom-emoji-template.json', colorPalette: { base: [0.42, 0, 0.85, 1], highlight: [0.85, 0.5, 1, 1], light: [0.917, 0.725, 1, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
@@ -75,8 +88,25 @@
     ] }, textLayout: { width: 136, height: 62, centerX: 251, centerY: 189 } },
     { id: 'adaptive-text', name: 'Adaptiv matn', file: 'adaptive-text.json', adaptive: true, maxTextLength: 16, textTarget: {},
       adaptiveText: { layerIndex: 0, groupName: 'text', width: 492, height: 410, centerX: 256, centerY: 256, lineSpacing: 0.92 },
-      textLayout: { width: 492, height: 410, centerX: 256, centerY: 256 } }
+      textLayout: { width: 492, height: 410, centerX: 256, centerY: 256 } },
+    shopTemplate('st-salom', 'Assalomu alaykum'),
+    shopTemplate('st-qancha', 'Qancha UC kerak?'),
+    shopTemplate('st-id', 'ID va nick name yuboring'),
+    shopTemplate('st-check', 'To‘lov chekini yuboring'),
+    shopTemplate('st-pul', 'Pulingiz tushdi!'),
+    shopTemplate('st-uc', 'UC tushdi!'),
+    shopTemplate('st-premium', 'Telegram Premium'),
+    shopTemplate('st-phone', 'Telefon raqam', { phone: true }),
+    shopTemplate('st-buy-ru', 'Купить UC'),
+    shopTemplate('st-id-ru', 'Отправьте ID и nick name'),
+    shopTemplate('st-check-ru', 'Отправьте чек'),
+    shopTemplate('st-wait-ru', 'Жду перевода!'),
+    shopTemplate('st-money-ru', 'Деньги пришли!'),
+    shopTemplate('st-account-ru', 'UC на аккаунте!'),
+    shopTemplate('st-logo', 'Yorliq', { solo: true }),
+    shopTemplate('st-logo-2', 'Yorliq (harakatli)', { solo: true })
   ];
+  const SHOP_TEMPLATES = TEMPLATES.filter((template) => template.shop);
   const MAX_BYTES = 64 * 1024;
   const MAX_LENGTH = 12;
   const TEXT_SIZES = [1, 1.2, 1.4, 1.6];
@@ -92,6 +122,18 @@
   const VALID_NAME = /^[A-Za-zЁёА-Яа-я '’ʼʻ!?";&^%$#@()*.,:+_\-]{0,20}$/;
   const VALID_CARD_NUMBER = /^[0-9 ]{0,23}$/;
 
+  function phoneLines(text) {
+    const value = String(text || '').trim();
+    if (!/^\+?[0-9 ()-]+$/.test(value)) return null;
+    const digits = value.replace(/\D/g, '');
+    if (digits.length < 5 || digits.length > 15) return null;
+    if (digits.length === 12 && digits.startsWith('998')) {
+      return `+998 ${digits.slice(3, 5)}\n${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10)}`;
+    }
+    if (digits.length === 9 && !value.startsWith('+')) return phoneLines(`998${digits}`);
+    const half = Math.ceil(digits.length / 2);
+    return `${value.startsWith('+') ? '+' : ''}${digits.slice(0, half)}\n${digits.slice(half)}`;
+  }
   function getTemplate(id) { return TEMPLATES.find((template) => template.id === id); }
 
   function textLengthLimit(template) { return template.maxTextLength || MAX_LENGTH; }
@@ -435,8 +477,31 @@
     }
     return buildTextPaths(best.candidate, { width: 1e7, height: PROBE * best.k, centerX: box.centerX, centerY: box.centerY }, thickness, lineSpacing);
   }
+  function namedLayers(animation, name) {
+    return [animation, ...(animation.assets || [])].flatMap((comp) => (comp.layers || []).filter((layer) => layer.nm === name && layer.shapes));
+  }
+  function replaceShopText(animation, template, text, phone, thickness) {
+    const [layer] = namedLayers(animation, 'brand');
+    const group = layer?.shapes.find((shape) => shape.nm === 'brand');
+    if (!group) throw new Error('Stiker shablonida yorliq topilmadi.');
+    const paths = buildTextPaths(text, { width: SHOP_BRAND.maxWidth, height: SHOP_BRAND.height, centerX: 0, centerY: 0 }, thickness);
+    const width = pathsBox(paths).width;
+    const shift = SHOP_BRAND.left + width / 2;
+    for (const path of paths) path.ks.k.v = path.ks.k.v.map(([x, y]) => [round(x + shift), y]);
+    const pill = group.it[0].ks.k;
+    const right = Math.max(...pill.v.map(([x]) => x));
+    const delta = SHOP_BRAND.left + width + SHOP_BRAND.padding - right;
+    pill.v = pill.v.map(([x, y]) => [x > 0 ? round(x + delta) : x, y]);
+    layer.ks.a.k = [round(layer.ks.a.k[0] + delta / 2), ...layer.ks.a.k.slice(1)];
+    group.it.splice(2, 0, ...paths);
+    if (!template.phone) return;
+    const lines = phoneLines(phone);
+    if (!lines) throw new Error('Telefon raqamni to‘g‘ri yozing.');
+    for (const target of namedLayers(animation, 'phone')) target.shapes[0].it.unshift(...buildTextPaths(lines, SHOP_PHONE, thickness, 0.95));
+  }
   function replaceText(animation, template, input) {
     const { text, letter, firstName, lastName, number, thickness, textSize } = input;
+    if (template.shop) return replaceShopText(animation, template, text, input.phone, thickness);
     if (template.adaptiveText) {
       const target = template.adaptiveText;
       const group = animation.layers?.[target.layerIndex]?.shapes?.find((shape) => shape.ty === 'gr' && shape.nm === target.groupName);
@@ -489,11 +554,11 @@
     }
   }
 
-  function addWatermark(animation, text, thickness = MAX_THICKNESS) {
+  function addWatermark(animation, text, { thickness = MAX_THICKNESS, height = 0.055, centerY = 0.94 } = {}) {
     const mark = String(text || '').trim();
     if (!mark) return animation;
     const w = animation.w || 512, h = animation.h || 512;
-    const paths = buildTextPaths(mark, { width: w * 0.5, height: h * 0.055, centerX: w / 2, centerY: h * 0.94 }, thickness);
+    const paths = buildTextPaths(mark, { width: w * 0.5, height: h * height, centerX: w / 2, centerY: h * centerY }, thickness);
     const ind = Math.max(0, ...animation.layers.map((layer) => layer.ind || 0)) + 1;
     const prop = (k) => ({ a: 0, k });
     animation.layers.unshift({
@@ -519,7 +584,7 @@
   }
 
   return {
-    TEMPLATES, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
+    TEMPLATES, SHOP_TEMPLATES, SHOP_TEXT_LENGTH, SHOP_WATERMARK, phoneLines, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
     useGlyphs, getTemplate, colorKeys, recolor, highlightColor, groupColorMap, validColors, textLengthLimit, normalizeText, validText, validLetter, validName, validCardNumber, validPalette,
     applyPalette, replaceText, addWatermark
   };

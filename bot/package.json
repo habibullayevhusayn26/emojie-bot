@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env index.js",
-    "test": "node test.js && node test-userbot.js",
+    "test": "node test.js && node test-userbot.js && node test-shop.js",
     "avatar": "node --env-file-if-exists=.env set-avatar.js",
     "userbot": "node --env-file-if-exists=.env userbot-login.js",
     "postinstall": "node scripts/ensure-ffmpeg.js"

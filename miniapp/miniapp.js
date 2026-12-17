@@ -31,7 +31,9 @@
     'key':                 { title: 'Tugma', sub: '3D tugma', cat: 'label', glow: '#93c5fd' },
     'adaptive-text':       { title: 'Adaptiv matn', sub: 'Matn rangiga moslashadi', cat: 'adaptive', glow: '#a78bfa' }
   };
-  const CATS = [['all', '✨ Hammasi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn'], ['adaptive', '🌗 Adaptiv']];
+  const metaOf = (template) => META[template.id] || { title: template.name, sub: template.shop ? 'Savdo stikeri' : '', cat: template.shop ? 'shop' : 'label', glow: template.shop ? '#f61d32' : BRAND };
+  const numberOf = (template) => engine().TEMPLATES.filter((t) => Boolean(t.shop) === Boolean(template.shop)).indexOf(template) + 1;
+  const CATS = [['all', '✨ Hammasi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn'], ['adaptive', '🌗 Adaptiv'], ['shop', '🛍 Stikerlar']];
   const c = (r, g, b) => [r, g, b, 1];
   // Rangli belgilar uchun tayyor palitralar (base — asosiy, highlight — yaltirash, light — och).
   const PALETTES = [
@@ -192,14 +194,14 @@
     const grid = $('grid');
     grid.textContent = '';
     engine().TEMPLATES.forEach((template, index) => {
-      const meta = META[template.id] || { title: template.name, sub: '', cat: 'label', glow: BRAND };
+      const meta = metaOf(template);
       if (state.filter !== 'all' && meta.cat !== state.filter) return;
       const card = document.createElement('button');
       card.type = 'button'; card.className = 'tpl'; card.setAttribute('role', 'listitem');
       card.style.setProperty('--glow', meta.glow);
       card.style.setProperty('--i', String(grid.children.length));
       card.innerHTML =
-        `<span class="tpl-art"><img src="thumbs/${template.id}.webp" alt="" loading="lazy" decoding="async" width="160" height="160"><b class="tpl-no">${template.adaptive ? '🌗' : index + 1}</b>${template.premium ? '<b class="tpl-prem">💎 Premium</b>' : ''}</span>` +
+        `<span class="tpl-art"><img src="thumbs/${template.id}.webp" alt="" loading="lazy" decoding="async" width="160" height="160"><b class="tpl-no">${template.adaptive ? '🌗' : numberOf(template)}</b>${template.premium ? '<b class="tpl-prem">💎 Premium</b>' : ''}</span>` +
         `<span class="tpl-name">${esc(meta.title)}</span><span class="tpl-sub">${esc(meta.sub)}</span>`;
       card.addEventListener('click', () => { haptic('tap'); openTemplate(template, index); });
       grid.append(card);
@@ -217,7 +219,7 @@
     return {
       text: storage.get(`es-text:${template.id}`) || (nameOk ? name : 'Emoji'),
       letter: first && E.validLetter(first) ? first : 'A',
-      firstName, lastName: '', number: '0000 0000 0000 0000'
+      firstName, lastName: '', number: '0000 0000 0000 0000', phone: storage.get('es-phone') || '+998 90 000 00 00'
     };
   }
   /** Premium shablon — avval bot Premium obunasi tekshiriladi. */
@@ -321,7 +323,7 @@
     });
   }
   async function openEditor(template, index) {
-    const meta = META[template.id] || {};
+    const meta = metaOf(template);
     state.template = template;
     state.values = defaultValues(template);
     state.thickness = Number(storage.get('es-thick')) || 1.2;
@@ -329,7 +331,7 @@
     const paletteId = PALETTE_OF_TEMPLATE[template.id];
     state.paletteId = template.colorPalette ? paletteId : null;
     state.palette = template.colorPalette ? clone(PALETTES.find((p) => p.id === paletteId)) : null;
-    $('edNo').textContent = template.adaptive ? '🌗' : String(index + 1);
+    $('edNo').textContent = template.adaptive ? '🌗' : String(numberOf(template));
     $('edName').textContent = meta.title || template.name;
     $('edSub').textContent = meta.sub || '';
     $('thick').value = String(state.thickness); $('thickOut').textContent = state.thickness.toFixed(1);
@@ -376,13 +378,14 @@
                  field({ id: 'fLast', label: 'Familiya', value: v.lastName, max: 20, placeholder: 'ixtiyoriy' }));
       box.append(row, field({ id: 'fNumber', label: 'Karta raqami (bezak uchun)', value: v.number, kind: 'num', placeholder: '0000 0000 0000 0000' }));
     } else {
-      const textField = field({ id: 'fText', label: t.wrappedTextTarget ? 'Matn (Enter — yangi qator)' : 'Emoji ichidagi yozuv', value: v.text, max: limit,
+      const textField = field({ id: 'fText', label: t.wrappedTextTarget ? 'Matn (Enter — yangi qator)' : t.shop ? 'Pastdagi yozuv' : 'Emoji ichidagi yozuv', value: v.text, max: limit,
         kind: t.wrappedTextTarget ? 'area' : 'text', placeholder: 'Emoji' });
       if (t.vectorTextTarget) {
         const row = document.createElement('div'); row.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end';
         row.append(textField, field({ id: 'fLetter', label: 'Harf', value: v.letter, extraClass: 'input-letter' }));
         box.append(row);
       } else box.append(textField);
+      if (t.phone) box.append(field({ id: 'fPhone', label: 'Telefon raqam', value: v.phone, placeholder: '+998 90 123 45 67' }));
       if (!t.wrappedTextTarget) {
         const sugg = document.createElement('div'); sugg.className = 'sugg';
         const name = (state.profile?.name || '').trim();
@@ -396,7 +399,7 @@
         box.append(sugg);
       }
     }
-    for (const id of ['fText', 'fLetter', 'fFirst', 'fLast', 'fNumber']) {
+    for (const id of ['fText', 'fLetter', 'fFirst', 'fLast', 'fNumber', 'fPhone']) {
       const el = $(id);
       if (!el) continue;
       el.addEventListener('input', onInput);
@@ -412,6 +415,7 @@
     if ($('fLetter')) v.letter = get('fLetter').trim().slice(-1);
     if ($('fFirst')) v.firstName = get('fFirst');
     if ($('fLast')) v.lastName = get('fLast');
+    if ($('fPhone')) { v.phone = get('fPhone').trim(); storage.set('es-phone', v.phone); }
     if ($('fNumber')) {
       // Raqam avtomatik 4 tadan bo'linadi: 8600 1234 5678 9012
       const digits = get('fNumber').replace(/\D/g, '').slice(0, 19);
@@ -430,6 +434,7 @@
   function validate() {
     const E = engine(), t = state.template, v = state.values;
     if (!t || !E) return 'Yuklanmoqda…';
+    if (t.phone && !E.phoneLines(v.phone)) return 'Telefon raqamni to‘g‘ri yozing. Masalan: +998 90 123 45 67';
     if (t.bankCardTarget) {
       if (!v.firstName.trim()) return 'Ismni kiriting.';
       if (!E.validName(v.firstName.trim()) || !E.validName(v.lastName.trim())) return 'Ism va familiyada faqat harf va tinish belgilari (20 tagacha).';
@@ -520,7 +525,7 @@
       const v = state.values;
       E.replaceText(animation, t, {
         text: t.wrappedTextTarget ? E.normalizeText(t, v.text) : v.text.trim(),
-        letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, thickness: state.thickness, textSize: state.textSize
+        letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, phone: v.phone, thickness: state.thickness, textSize: state.textSize
       });
       // Ranglar: 3 ta tanlangan rangdan barcha soyalar hisoblanadi (server ham xuddi shu xaritani qo'llaydi).
       if (t.customColors) {
@@ -530,7 +535,7 @@
         else if (Object.keys(colors).length) E.recolor(animation, colors);
       }
       // Bepul foydalanuvchi: emojida bot nomi (suv belgisi) bo'ladi — oldindan ko'rsatamiz.
-      if (state.profile?.watermark && E.addWatermark && !t.adaptive) E.addWatermark(animation, state.profile.watermark);
+      if (state.profile?.watermark && E.addWatermark && !t.adaptive) E.addWatermark(animation, state.profile.watermark, t.shop ? E.SHOP_WATERMARK : undefined);
       // Adaptiv emoji oq (Telegram matn rangiga bo'yaydi) — oq fonda ko'rinishi uchun ko'rinishda to'q rang.
       if (t.adaptive && state.bg === 'light') E.recolor(animation, { '#ffffff': '#16161d' });
     } catch (error) {
@@ -554,7 +559,7 @@
     return {
       templateId: t.id,
       text: t.wrappedTextTarget ? E.normalizeText(t, v.text) : v.text.trim(),
-      letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number,
+      letter: v.letter, firstName: v.firstName.trim(), lastName: v.lastName.trim(), number: v.number, phone: v.phone,
       thickness: state.thickness, textSize: state.textSize, colors: t.customColors && Object.keys(effectiveColors()).length ? effectiveColors() : undefined, palette: t.colorPalette ? state.palette && { base: state.palette.base, highlight: state.palette.highlight, light: state.palette.light } : undefined
     };
   }
@@ -565,7 +570,7 @@
     if (error) { haptic('error'); setMsg(error, true); return; }
     state.busy = true; syncTelegramButtons();
     $('ctaBtn').disabled = true;
-    setMsg('Emoji to‘plamga qo‘shilmoqda…');
+    setMsg(`${state.template.shop ? 'Stiker' : 'Emoji'} to‘plamga qo‘shilmoqda…`);
     try {
       const result = await api('emoji', bodyForApi());
       if (!result.ok) {
@@ -575,7 +580,7 @@
         throw new Error(result.error || 'Xatolik yuz berdi.');
       }
       state.result = result;
-      if (state.profile) state.profile.pack = { link: result.link, title: result.title, count: result.count, max: result.max };
+      if (state.profile && !state.template.shop) state.profile.pack = { link: result.link, title: result.title, count: result.count, max: result.max };
       setMsg('');
       showDone(result);
     } catch (err) {

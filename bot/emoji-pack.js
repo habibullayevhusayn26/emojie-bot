@@ -13,8 +13,10 @@ function userHash(userId) {
 const KINDS = {
   emoji: { prefix: 'e', tag: '', type: 'custom_emoji', link: 'addemoji', max: 200 },
   adaptive: { prefix: 'a', tag: ' Adaptiv', type: 'custom_emoji', link: 'addemoji', max: 200, repaint: true },
-  sticker: { prefix: 's', tag: ' Stikerlar', type: 'regular', link: 'addstickers', max: 120 }
+  sticker: { prefix: 's', tag: ' Stikerlar', type: 'regular', link: 'addstickers', max: 120 },
+  shop: { prefix: 'u', tag: ' Savdo stikerlari', type: 'regular', link: 'addstickers', max: 120 }
 };
+const isSticker = (kind) => KINDS[kind]?.type === 'regular';
 const kindOf = ({ kind, adaptive }) => KINDS[kind] ? kind : adaptive ? 'adaptive' : 'emoji';
 function packName(userId, botUsername, index, kind = 'emoji') {
   return `${KINDS[kind].prefix}${userHash(userId).slice(0, 12)}${index > 1 ? `_${index}` : ''}_by_${botUsername}`;
@@ -84,6 +86,38 @@ function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format =
   });
 }
 
+function addStickers(api, { from, botUsername, files, kind = 'shop', emoji = DEFAULT_EMOJI, onProgress = () => {} }) {
+  const userId = from.id;
+  const cfg = KINDS[kind];
+  return queued(userId, async () => {
+    const input = (data) => ({ sticker: new InputFile(data, 'sticker.tgs'), format: 'animated', emoji_list: [emoji] });
+    for (let index = 1; index <= MAX_PACKS; index++) {
+      const name = packName(userId, botUsername, index, kind);
+      const title = packTitle(displayName(from), index, kind, botUsername);
+      const existing = await getSet(api, name);
+      if (existing && existing.stickers.length + files.length > cfg.max) continue;
+      if (!existing) await api.createNewStickerSet(userId, name, title, files.map(input), { sticker_type: cfg.type });
+      else {
+        for (const [i, data] of files.entries()) {
+          try {
+            await api.addStickerToSet(userId, name, input(data));
+          } catch (error) {
+            if (!i) throw error;
+            console.error('To‘plam to‘liq qo‘shilmadi:', error instanceof GrammyError ? error.description : error.message);
+            break;
+          }
+          onProgress(i + 1);
+        }
+        if (existing.title !== title) await api.setStickerSetTitle(name, title).catch((error) => console.warn('Pack nomini yangilab bo‘lmadi:', error.message));
+      }
+      const set = await api.getStickerSet(name);
+      const added = Math.min(files.length, Math.max(0, set.stickers.length - (existing?.stickers.length || 0)));
+      return { name, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: cfg.max, fileId: set.stickers.at(-added || -1)?.file_id, created: !existing, kind, added };
+    }
+    throw new Error(`Paketlar to‘lib qoldi (${MAX_PACKS} × ${cfg.max}).`);
+  });
+}
+
 async function findPack(api, { userId, botUsername, adaptive = false, kind: kindName, from = null }) {
   const kind = kindOf({ kind: kindName, adaptive });
   const name = packName(userId, botUsername, 1, kind);
@@ -97,4 +131,4 @@ async function findPack(api, { userId, botUsername, adaptive = false, kind: kind
   return set ? { name, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: KINDS[kind].max, kind } : null;
 }
 
-module.exports = { addEmoji, findPack, packTitle, MAX_PER_PACK, KINDS };
+module.exports = { addEmoji, addStickers, isSticker, findPack, packTitle, MAX_PER_PACK, KINDS };

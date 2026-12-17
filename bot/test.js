@@ -10,7 +10,7 @@ const cases = core.TEMPLATES.map((template) => ({
   templateId: template.id,
   text: template.wrappedTextTarget ? 'Salom dunyo\nQalaysan?' : 'Salom!',
   letter: 'S',
-  firstName: 'Ali', lastName: 'Valiyev', number: '8600 1234 5678 9012'
+  firstName: 'Ali', lastName: 'Valiyev', number: '8600 1234 5678 9012', phone: '+998 90 123 45 67'
 }));
 
 let failed = 0;
