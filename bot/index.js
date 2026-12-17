@@ -346,14 +346,15 @@ async function createSticker(ctx, s, input) {
     if (!errorShown) await removeProgress();
   }
   await logEmoji(ctx.from.id, input, pack);
-  if (!isSticker(pack.kind)) shareToChannel(input, pack);
+  shareToChannel(input, pack);
   s.step = null;
   await deliverResult(ctx, s, pack);
 }
 
 function shareToChannel(input, pack) {
+  if (core.getTemplate(input.templateId)?.phone) return;
   announceEmoji(bot.api, store, { pack, input, botUsername: bot.botInfo.username })
-    .catch((error) => console.error('Emoji kanalga yuborib bo‘lmadi:', error.description || error.message));
+    .catch((error) => console.error('Kanalga yuborib bo‘lmadi:', error.description || error.message));
 }
 async function logEmoji(userId, input, pack) {
   await store.logEmoji({
@@ -473,7 +474,7 @@ async function createEmojiFromApp(user, body) {
     busyUsers.delete(user.id);
   }
   await logEmoji(user.id, input, pack);
-  if (!isSticker(pack.kind)) shareToChannel(input, pack);
+  shareToChannel(input, pack);
 
   const s = await loadSession(user.id);
   const ctx = { api: bot.api, chat: { id: user.id }, reply: (text, options) => bot.api.sendMessage(user.id, text, options) };
@@ -953,3 +954,4 @@ module.exports.getProfileFromApp = getProfileFromApp;
 
 module.exports.studioApi = studioApi;
 module.exports.premium = premium;
+module.exports.store = store;
