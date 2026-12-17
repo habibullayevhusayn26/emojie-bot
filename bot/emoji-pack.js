@@ -42,17 +42,20 @@ async function getSet(api, name) {
 }
 
 const TASK_TIMEOUT_MS = 2 * 60 * 1000;
+const SET_TIMEOUT_MS = 6 * 60 * 1000;
+const MAX_RETRY_WAIT_S = 60;
+const MAX_CREATE_ATTEMPTS = 3;
 const queues = new Map();
-function withTimeout(promise) {
+function withTimeout(promise, ms) {
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Telegram javob bermadi (vaqt tugadi). Birozdan keyin qayta urinib ko‘ring.')), TASK_TIMEOUT_MS);
+    timer = setTimeout(() => reject(new Error('Telegram javob bermadi (vaqt tugadi). Birozdan keyin qayta urinib ko‘ring.')), ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
-function queued(userId, task) {
+function queued(userId, task, ms = TASK_TIMEOUT_MS) {
   const previous = queues.get(userId) || Promise.resolve();
-  const next = previous.catch(() => {}).then(() => withTimeout(task()));
+  const next = previous.catch(() => {}).then(() => withTimeout(task(), ms));
   queues.set(userId, next);
   next.finally(() => { if (queues.get(userId) === next) queues.delete(userId); }).catch(() => {});
   return next;
@@ -86,6 +89,18 @@ function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format =
   });
 }
 
+const reasonOf = (error) => error instanceof GrammyError ? error.description : error.message;
+async function patient(request) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await request(); }
+    catch (error) {
+      const wait = error instanceof GrammyError && error.error_code === 429 ? error.parameters?.retry_after ?? 5 : null;
+      if (wait === null || wait > MAX_RETRY_WAIT_S || attempt >= 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+    }
+  }
+}
+
 function addStickers(api, { from, botUsername, files, kind = 'shop', emoji = DEFAULT_EMOJI, onProgress = () => {} }) {
   const userId = from.id;
   const cfg = KINDS[kind];
@@ -96,26 +111,30 @@ function addStickers(api, { from, botUsername, files, kind = 'shop', emoji = DEF
       const title = packTitle(displayName(from), index, kind, botUsername);
       const existing = await getSet(api, name);
       if (existing && existing.stickers.length + files.length > cfg.max) continue;
-      if (!existing) await api.createNewStickerSet(userId, name, title, files.map(input), { sticker_type: cfg.type });
-      else {
-        for (const [i, data] of files.entries()) {
-          try {
-            await api.addStickerToSet(userId, name, input(data));
-          } catch (error) {
-            if (!i) throw error;
-            console.error('To‘plam to‘liq qo‘shilmadi:', error instanceof GrammyError ? error.description : error.message);
-            break;
-          }
-          onProgress(i + 1);
+      let ready = Boolean(existing);
+      let failure = null;
+      const added = [];
+      for (const [i, data] of files.entries()) {
+        try {
+          await patient(() => ready
+            ? api.addStickerToSet(userId, name, input(data))
+            : api.createNewStickerSet(userId, name, title, [input(data)], { sticker_type: cfg.type }));
+          ready = true;
+          added.push(i);
+        } catch (error) {
+          failure = failure || error;
+          console.error(`To‘plam: ${i + 1}-stiker qo‘shilmadi:`, reasonOf(error));
+          if (!(error instanceof GrammyError) || error.error_code !== 400 || (!ready && i + 1 >= MAX_CREATE_ATTEMPTS)) break;
         }
-        if (existing.title !== title) await api.setStickerSetTitle(name, title).catch((error) => console.warn('Pack nomini yangilab bo‘lmadi:', error.message));
+        onProgress(i + 1);
       }
+      if (!added.length) throw failure;
+      if (existing && existing.title !== title) await api.setStickerSetTitle(name, title).catch((error) => console.warn('Pack nomini yangilab bo‘lmadi:', error.message));
       const set = await api.getStickerSet(name);
-      const added = Math.min(files.length, Math.max(0, set.stickers.length - (existing?.stickers.length || 0)));
-      return { name, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: cfg.max, fileId: set.stickers.at(-added || -1)?.file_id, created: !existing, kind, added };
+      return { name, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: cfg.max, fileId: (set.stickers.at(-added.length) || set.stickers.at(-1))?.file_id, created: !existing, kind, added, reason: failure && reasonOf(failure) };
     }
     throw new Error(`Paketlar to‘lib qoldi (${MAX_PACKS} × ${cfg.max}).`);
-  });
+  }, SET_TIMEOUT_MS);
 }
 
 async function findPack(api, { userId, botUsername, adaptive = false, kind: kindName, from = null }) {

@@ -32,7 +32,7 @@ function testTemplates() {
 
 async function testFlow() {
   const sets = new Map(), calls = [];
-  let messageId = 10, updateId = 1, failAfter = Infinity;
+  let messageId = 10, updateId = 1, failAfter = Infinity, failCreate = [];
   bot.botInfo = { id: 1, is_bot: true, first_name: 'Bot', username: 'test_bot' };
   const add = (name, count, title) => {
     const set = sets.get(name) || { name, title, stickers: [] };
@@ -44,6 +44,7 @@ async function testFlow() {
     const ok = (result) => ({ ok: true, result });
     const chat = { id: payload.chat_id, type: 'private', first_name: 'A' };
     if (method === 'getStickerSet') return sets.has(payload.name) ? ok(structuredClone(sets.get(payload.name))) : { ok: false, error_code: 400, description: 'Bad Request: STICKERSET_INVALID' };
+    if (method === 'createNewStickerSet' && failCreate.length) return failCreate.shift();
     if (method === 'createNewStickerSet') { add(payload.name, payload.stickers.length, payload.title); return ok(true); }
     if (method === 'addStickerToSet') {
       if (failAfter-- <= 0) return { ok: false, error_code: 400, description: 'Bad Request: test' };
@@ -96,7 +97,24 @@ async function testFlow() {
   await say(1, 'Shop');
   await tap(1, 'col:1');
   const created = calls.filter(([m]) => m === 'createNewStickerSet').at(-1)[1];
-  check('telefonsiz to‘plam — 15 ta, bitta so‘rovda', created.user_id === 1 && created.stickers.length === 15);
+  check('telefonsiz to‘plam — 15 ta, bittalab', created.user_id === 1 && created.stickers.length === 1 && sets.get(created.name).stickers.length === 15);
+  const refused = { ok: false, error_code: 400, description: 'Bad Request: <bad>' };
+  const makeSet = async (id) => { await tap(id, 'set'); await say(id, 'Shop'); await tap(id, 'col:1'); };
+  failCreate = [refused];
+  await makeSet(31);
+  check('birinchi stiker o‘tmasa ham qolgani qo‘shiladi', texts().some((t) => t.includes('15 tadan <b>14 ta')));
+  failCreate = [{ ok: false, error_code: 429, description: 'Too Many Requests', parameters: { retry_after: 0 } }];
+  await makeSet(32);
+  check('429 bo‘lsa kutib qayta uriniladi', texts().at(-2).includes('15 ta stiker') || last().includes('15 ta stiker'));
+  failCreate = [refused, refused, refused];
+  await makeSet(33);
+  check('to‘plam yaralmasa — sabab oddiy userga ko‘rinmaydi', last().includes('To‘plamni yaratib bo‘lmadi') && !last().includes('bad') && !failCreate.length);
+  failCreate = [refused, refused, refused];
+  const ownName = created.name, ownSet = sets.get(ownName);
+  sets.delete(ownName);
+  await makeSet(1);
+  sets.set(ownName, ownSet);
+  check('admin haqiqiy sababni ko‘radi', last().includes('&lt;bad&gt;'));
   failAfter = 3;
   await tap(1, 'again');
   await say(1, 'Shop');

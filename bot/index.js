@@ -310,7 +310,7 @@ async function runSet(ctx, s, hex) {
   if (busyUsers.has(userId)) return say(ctx, `${e('wait')} Oldingi stiker hali yaratilmoqda — biroz kuting.`);
   busyUsers.add(userId);
   s.step = null;
-  let pack = null, inputs;
+  let pack = null, inputs, reason = '';
   try {
     await clearFlow(ctx, s);
     const progress = await say(ctx, `${e('wait')} <i>${templates.length} ta stiker tayyorlanmoqda...</i>`).catch(() => null);
@@ -323,17 +323,20 @@ async function runSet(ctx, s, hex) {
       const files = inputs.map((input) => core.generateSticker({ ...input, thickness: core.MAX_THICKNESS, watermark }));
       pack = await emojiPack.addStickers(ctx.api, { from: ctx.from, botUsername: ctx.me.username, files, onProgress });
     } catch (error) {
+      reason = error instanceof GrammyError ? error.description : error.message;
       console.error('Stiker to‘plami xatosi:', error instanceof GrammyError ? error.description : error);
     }
     await clearFlow(ctx, s);
   } finally {
     busyUsers.delete(userId);
   }
-  if (!pack?.added) return say(ctx, warn('To‘plamni yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.'));
-  for (const input of inputs.slice(0, pack.added)) await logEmoji(userId, input, pack);
-  await say(ctx, pack.added === inputs.length
-    ? `🎁 <b>${pack.added} ta stiker</b> paketingizga qo‘shildi!`
-    : warn(`${inputs.length} tadan <b>${pack.added} ta</b> stiker qo‘shildi, qolganini Telegram qabul qilmadi. Birozdan keyin qayta urinib ko‘ring.`), { keep: true });
+  const detail = (text) => text && isAdmin(userId) ? `\n\n🛠 Sabab (faqat adminga ko‘rinadi): <code>${escapeHtml(text)}</code>` : '';
+  if (!pack) return say(ctx, warn('To‘plamni yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.') + detail(reason));
+  const added = pack.added.length;
+  for (const i of pack.added) await logEmoji(userId, inputs[i], pack);
+  await say(ctx, added === inputs.length
+    ? `🎁 <b>${added} ta stiker</b> paketingizga qo‘shildi!`
+    : warn(`${inputs.length} tadan <b>${added} ta</b> stiker qo‘shildi, qolganini Telegram qabul qilmadi. Birozdan keyin qayta urinib ko‘ring.`) + detail(pack.reason), { keep: true });
   await deliverResult(ctx, s, pack);
 }
 
