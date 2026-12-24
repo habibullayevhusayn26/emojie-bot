@@ -74,18 +74,24 @@ const referral = createReferral({ store, premium });
 bot.use(referral.capture);
 
 const MENU = [
-  [['🎨 Shablonlar', 'shablonlar', 'primary'], ['📦 Mening paketim', 'paket', 'success']],
-  [['🎁 Hammasi bitta matndan', 'hammasi', 'danger'], ['📸 Rasm/video → emoji', 'rasm', 'primary']],
-  [['💎 Premium', 'premium', 'success'], ['👥 Do‘stlar', 'referal', 'danger']],
-  [['🖼 Stiker yasash', 'stiker', 'success'], ['❓ Yordam', 'help', 'danger']]
+  [['✨ Emoji yasash', 'emoji', 'primary'], ['🖼 Stiker yasash', 'stiker', 'primary']],
+  [['📸 Rasm va video', 'rasm'], ['🎁 Matndan to‘plam', 'hammasi']],
+  [['📦 Mening paketlarim', 'paket', 'success']],
+  [['💎 Premium', 'premium'], ['👥 Do‘stlar', 'referal']],
+  [['❓ Yordam', 'help']]
 ];
+const ADMIN_BUTTON = '🛠 Admin panel';
 const MENU_COMMANDS = new Map(MENU.flat().map(([text, command]) => [text, command]));
 function mainKeyboard(userId) {
   const rows = MENU.map((row) => row.map(([text, , style]) => ({ text, style })));
-  if (isAdmin(userId)) rows.push([{ text: '🛠 Admin panel', style: 'primary' }]);
+  if (isAdmin(userId)) rows.at(-1).push({ text: ADMIN_BUTTON });
   return { keyboard: rows, resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Matn yozing yoki menyudan tanlang' };
 }
-MENU_COMMANDS.set('🛠 Admin panel', 'admin');
+MENU_COMMANDS.set(ADMIN_BUTTON, 'admin');
+MENU_COMMANDS.set('🎨 Shablonlar', 'shablonlar');
+MENU_COMMANDS.set('📦 Mening paketim', 'paket');
+MENU_COMMANDS.set('🎁 Hammasi bitta matndan', 'hammasi');
+MENU_COMMANDS.set('📸 Rasm/video → emoji', 'rasm');
 MENU_COMMANDS.set('📸 Rasmdan emoji', 'rasm');
 MENU_COMMANDS.set('🛍 Savdo stikerlari', 'savdo');
 MENU_COMMANDS.set('🌗 Adaptiv emoji', 'adaptiv');
@@ -623,7 +629,12 @@ async function showWelcome(ctx) {
   s.step = null;
   await Promise.all([dropMenu(ctx, s), startNewAction(ctx, s)]);
   await say(ctx,
-    `${e('wave')} <b>Salom!</b> Men matnli animatsion emojilar yasayman ${e('star')}\nHar bir emoji sizning shaxsiy emoji paketingizga qo‘shiladi.\n\nBoshlash uchun pastdagi menyudan tanlang ${e('down')}`,
+    `${e('wave')} <b>Salom!</b> Men animatsion emoji va stikerlar yasayman.\n\n` +
+    '✨ <b>Emoji</b> va 🖼 <b>Stiker</b> — shablon tanlang, matn yozing\n' +
+    '📸 <b>Rasm va video</b> — faylingizdan emoji yoki stiker\n' +
+    '🎁 <b>Matndan to‘plam</b> — bitta matn barcha shablonlarda\n' +
+    '📦 <b>Mening paketlarim</b> — tayyor ishlaringiz\n\n' +
+    `Boshlash uchun pastdagi menyudan tanlang ${e('down')}`,
     { keep: true, reply_markup: mainKeyboard(ctx.from.id) });
 }
 bot.command('start', showWelcome);
@@ -903,14 +914,14 @@ bot.catch((err) => {
 });
 
 bot.api.setMyCommands([
-  { command: 'shablonlar', description: 'Shablonni tanlash' },
-  { command: 'paket', description: 'Mening emoji paketim' },
-  { command: 'premium', description: 'Premium — TGS fayllar' },
-  { command: 'hammasi', description: 'Bitta matndan butun paket' },
+  { command: 'start', description: 'Asosiy menyu' },
+  { command: 'emoji', description: 'Emoji yasash' },
+  { command: 'stiker', description: 'Stiker yasash' },
+  { command: 'rasm', description: 'Rasm, GIF yoki videodan yasash' },
+  { command: 'hammasi', description: 'Bitta matndan to‘plam' },
+  { command: 'paket', description: 'Mening paketlarim' },
+  { command: 'premium', description: 'Premium imkoniyatlari' },
   { command: 'referal', description: 'Do‘stlar — bepul Premium' },
-  { command: 'rasm', description: 'Rasm/GIF/video → emoji' },
-  { command: 'stiker', description: 'Stiker rejimi (stiker paket)' },
-  { command: 'emoji', description: 'Emoji rejimi' },
   { command: 'help', description: 'Yordam' }
 ]).catch(() => {});
 
