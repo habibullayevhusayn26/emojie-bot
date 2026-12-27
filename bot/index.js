@@ -184,9 +184,9 @@ function templatesKeyboard(s = {}, sectionPack = null) {
   if (mode === 'sticker') for (const [kind, { icon, name, templates, style }] of Object.entries(SECTIONS)) rows.push([{ text: `${icon} ${name} (${templates.length} ta)`, callback_data: `mode:${kind}`, style }]);
   const list = section ? section.templates : core.TEMPLATES.filter((template) => !template.adaptive && !template.shop);
   list.forEach((template, index) => {
-    if (index % 4 === 0) rows.push([]);
+    if (index % 6 === 0) rows.push([]);
     const look = ui.TEMPLATE_BUTTONS[template.id] || {};
-    rows.at(-1).push(ui.button(`${index + 1}${template.premium ? ' 💎' : ''}`, `tpl:${template.id}`, look));
+    rows.at(-1).push(ui.button(String(index + 1), `tpl:${template.id}`, look));
   });
   if (section) {
     if (sectionPack) rows.push([ui.urlButton(`Paketimni ochish (${sectionPack.count})`, sectionPack.link, ui.RESULT_BUTTONS.open)]);
@@ -742,7 +742,7 @@ bot.on('message:text', async (ctx) => {
   const customEmojis = ui.customEmojisIn(ctx.message);
   if (customEmojis.length && isAdmin(ctx.from.id)) {
     const lines = customEmojis.map(({ id, emoji }) => `<tg-emoji emoji-id="${id}">${escapeHtml(emoji)}</tg-emoji>  <code>{ emoji: '${escapeHtml(emoji)}', id: '${id}' }</code>`);
-    return say(ctx, `${e('info')} <b>Premium emoji ID lari</b> — <code>bot/ui.js</code> ga qo‘ying:\n\n${lines.join('\n')}`, { keep: true });
+    return say(ctx, `${e('info')} <b>Premium emoji ID lari:</b>\n\n${lines.join('\n')}`, { keep: true });
   }
 
   const s = session(ctx.chat.id);
