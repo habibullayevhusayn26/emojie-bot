@@ -49,8 +49,8 @@ O‘zgartirgandan keyin loyiha papkasida: `node build-emoji-templates.js && node
 
 ## 🏞 Banner emoji
 
-`/banner` — 17 ta tugma ko‘rinishidagi uslub (`banner.js`). Matn (24 belgigacha) uzunligiga qarab 4–8 ta animatsion emojiga bo‘linadi; `birinchi | ikkinchi` deb yozilsa, ikki yozuv almashib turadi; har bir banner alohida
-yangi emoji paket bo‘ladi va bepul limitda bitta emoji hisoblanadi. Tanlash rasmi (`assets/banners.png`): `node build-banners-preview.js`.
+`/banner` — 17 ta tugma ko‘rinishidagi uslub (`banner.js`). Matn (24 belgigacha) uzunligiga qarab 4–8 ta animatsion emojiga bo‘linadi; `birinchi | ikkinchi` deb yozilsa, ikki yozuv almashib turadi; foydalanuvchining hamma
+bannerlari bitta «Bannerlar» paketiga tushadi (200 emoji to‘lsa — keyingisi ochiladi), har biri bepul limitda bitta emoji hisoblanadi. Tanlash rasmi (`assets/banners.png`): `node build-banners-preview.js`.
 
 ## Admin panel
 

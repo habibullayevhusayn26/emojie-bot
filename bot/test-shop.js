@@ -52,11 +52,11 @@ function testTemplates() {
 
 async function testFlow() {
   const sets = new Map(), calls = [];
-  let messageId = 10, updateId = 1, failCreate = [];
+  let messageId = 10, updateId = 1, failCreate = [], addsLeft = Infinity, unique = 0;
   bot.botInfo = { id: 1, is_bot: true, first_name: 'Bot', username: 'test_bot' };
   const add = (name, count, title) => {
     const set = sets.get(name) || { name, title, stickers: [] };
-    for (let i = 0; i < count; i++) set.stickers.push({ file_id: `${name}-${set.stickers.length}`, file_unique_id: 'u' });
+    for (let i = 0; i < count; i++) set.stickers.push({ file_id: `${name}-${set.stickers.length}`, file_unique_id: `u${++unique}` });
     sets.set(name, set);
   };
   bot.api.config.use(async (prev, method, payload) => {
@@ -66,6 +66,8 @@ async function testFlow() {
     if (method === 'getStickerSet') return sets.has(payload.name) ? ok(structuredClone(sets.get(payload.name))) : { ok: false, error_code: 400, description: 'Bad Request: STICKERSET_INVALID' };
     if (method === 'createNewStickerSet' && failCreate.length) return failCreate.shift();
     if (method === 'createNewStickerSet') { add(payload.name, payload.stickers.length, payload.title); return ok(true); }
+    if (method === 'addStickerToSet' && addsLeft-- <= 0) return { ok: false, error_code: 400, description: 'Bad Request: <bad>' };
+    if (method === 'deleteStickerFromSet') { for (const set of sets.values()) set.stickers = set.stickers.filter((x) => x.file_id !== payload.sticker); return ok(true); }
     if (method === 'addStickerToSet') { add(payload.name, 1); return ok(true); }
     if (method === 'sendPhoto') return ok({ message_id: ++messageId, date: 0, chat, photo: [{ file_id: 'p' + messageId }] });
     if (method.startsWith('send')) return ok({ message_id: ++messageId, date: 0, chat, text: payload.text });
@@ -201,9 +203,21 @@ async function testFlow() {
   await say(30, 'HUSAYN SHOP');
   check('banner: rang so‘raladi', last().includes('Rangni tanlang'));
   await say(30, '#1d6cf6');
-  check('banner: bitta so‘rovda alohida paket', banners().length === 1 && banners()[0].stickers.length === 4 && last().includes('Banner tayyor'));
+  check('banner: birinchi banner paket ochadi', banners().length === 1 && banners()[0].stickers.length === 4 && last().includes('Banner tayyor'));
   await tap(30, 'col:1');
   check('banner: eski rang tugmasi qayta yaratmaydi', banners().length === 1);
+  const makeBanner = async () => { await tap(30, 'ban:ruby'); await say(30, 'Salom'); await tap(30, 'col:0'); };
+  await makeBanner();
+  check('banner: ikkinchisi ham o‘sha paketga', banners().length === 1 && banners()[0].stickers.length === 8);
+  addsLeft = 2;
+  await makeBanner();
+  addsLeft = Infinity;
+  check('banner: xatoda yarim banner qolmaydi', banners().length === 1 && banners()[0].stickers.length === 8);
+  add(banners()[0].name, 190);
+  await makeBanner();
+  check('banner: paket to‘lsa yangisi ochiladi, banner bo‘linmaydi', banners().length === 2 && banners()[0].stickers.length === 198 && banners()[1].stickers.length === 4);
+  await say(30, '/paket');
+  check('banner: /paket da ko‘rinadi', last().includes('Bannerlar'));
 
   const app = await bot.createEmojiFromApp(from(1), { templateId: 'st-phone', text: 'Shop', phone: PHONE, thickness: 1.2 });
   const bad = await bot.createEmojiFromApp(from(1), { templateId: 'st-phone', text: 'Shop', thickness: 1.2 });

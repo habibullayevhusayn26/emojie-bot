@@ -630,8 +630,8 @@ async function runBanner(ctx, s, hex) {
     let pack;
     try {
       const { tiles } = banner.makeBanner({ styleId, text, color: hex, watermark: await watermarkFor(userId).catch(() => null) });
-      pack = await emojiPack.createBannerPack(ctx.api, {
-        from: ctx.from, botUsername: ctx.me.username, tiles, text, emoji: style.emoji,
+      pack = await emojiPack.addBanner(ctx.api, {
+        from: ctx.from, botUsername: ctx.me.username, tiles, emoji: style.emoji,
         onWait: (seconds) => show(`${e('wait')} <i>Telegram navbatga qo‘ydi, ${emojiPack.waitText(seconds)} kutilmoqda...</i>`)
       });
     } catch (error) {
@@ -653,13 +653,14 @@ async function deliverBanner(ctx, s, pack, style) {
   const visible = Boolean(sent?.entities?.some((entity) => entity.type === 'custom_emoji'));
   if (sent && !visible) await ctx.api.deleteMessage(ctx.chat.id, sent.message_id).catch(() => {});
   await dropStickerButtons(ctx, s);
-  const message = await say(ctx, `${e('check')} <b>Banner tayyor!</b> U <b>${pack.ids.length} ta emoji</b>dan iborat.\n\n` +
+  const message = await say(ctx, `${e('check')} <b>Banner tayyor!</b> U <b>${pack.size} ta emoji</b>dan iborat.\n📦 Paket: <b>${escapeHtml(pack.title)}</b> — ${pack.count}/${pack.max}\n\n` +
     (visible ? '📋 Yuqoridagi xabarni nusxalab, kerakli joyga qo‘ying.\n' : '📋 Paketni qo‘shib oling.\n') +
-    'Qo‘lda yozsangiz — paketdagi emojilarni <b>birinchisidan oxirgisigacha</b>, orasiga bo‘sh joy qo‘ymasdan tering.\n\n' +
+    `Qo‘lda yozsangiz — paketdagi <b>oxirgi ${pack.size} ta emojini</b> tartib bilan, orasiga bo‘sh joy qo‘ymasdan tering.\n\n` +
+    '<i>Hamma bannerlaringiz shu paketga tushadi.</i>\n' +
     '<i>Custom emoji yuborish uchun Telegram Premium kerak.</i>', {
     keep: true, link_preview_options: { is_disabled: true },
     reply_markup: InlineKeyboard.from([
-      [ui.urlButton('Banner paketini ochish', pack.link, ui.RESULT_BUTTONS.open)],
+      [ui.urlButton(`Bannerlar paketi (${pack.count})`, pack.link, ui.RESULT_BUTTONS.open)],
       [{ text: '✏️ Boshqa matn', callback_data: `ban:${style.id}`, style: 'primary' }, { text: '🏞 Boshqa uslub', callback_data: 'banner', style: 'danger' }]
     ])
   });
@@ -738,8 +739,8 @@ bot.command('shablonlar', (ctx) => showTemplates(ctx));
 
 bot.command('paket', async (ctx) => {
   const find = (kind) => emojiPack.findPack(ctx.api, { userId: ctx.from.id, botUsername: ctx.me.username, kind, from: ctx.from }).catch(() => null);
-  const [pack, adaptivePack, stickerPack, ...sectionPacks] = await Promise.all([find('emoji'), find('adaptive'), find('sticker'), ...Object.keys(SECTIONS).map(find)]);
-  if (!pack && !adaptivePack && !stickerPack && !sectionPacks.some(Boolean)) return say(ctx, `${e('info')} Sizda hali emoji paket yo‘q. /shablonlar orqali birinchi emojini yarating.`, { keep: true });
+  const [pack, adaptivePack, bannerPack, stickerPack, ...sectionPacks] = await Promise.all([find('emoji'), find('adaptive'), find('banner'), find('sticker'), ...Object.keys(SECTIONS).map(find)]);
+  if (!pack && !adaptivePack && !bannerPack && !stickerPack && !sectionPacks.some(Boolean)) return say(ctx, `${e('info')} Sizda hali emoji paket yo‘q. /shablonlar orqali birinchi emojini yarating.`, { keep: true });
   const lines = [], rows = [];
   if (pack) {
     lines.push(`${e('palette')} Paket: <b>${escapeHtml(pack.title)}</b>\n${e('star')} Emojilar soni: <b>${pack.count}/${emojiPack.MAX_PER_PACK}</b>`);
@@ -748,6 +749,10 @@ bot.command('paket', async (ctx) => {
   if (adaptivePack) {
     lines.push(`🌗 Adaptiv paket: <b>${escapeHtml(adaptivePack.title)}</b>\n${e('star')} Emojilar soni: <b>${adaptivePack.count}/${emojiPack.MAX_PER_PACK}</b>`);
     rows.push([ui.urlButton('Adaptiv paketni ochish', adaptivePack.link, ui.RESULT_BUTTONS.open)]);
+  }
+  if (bannerPack) {
+    lines.push(`🏞 Bannerlar: <b>${escapeHtml(bannerPack.title)}</b>\n${e('star')} Emojilar soni: <b>${bannerPack.count}/${bannerPack.max}</b>`);
+    rows.push([ui.urlButton('Bannerlar paketini ochish', bannerPack.link, ui.RESULT_BUTTONS.open)]);
   }
   if (stickerPack) {
     lines.push(`🖼 Stiker paket: <b>${escapeHtml(stickerPack.title)}</b>\n${e('star')} Stikerlar soni: <b>${stickerPack.count}/${stickerPack.max}</b>`);
