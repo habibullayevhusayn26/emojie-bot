@@ -9,7 +9,7 @@ const zlib = require('zlib');
 const { execFileSync } = require('child_process');
 const core = require('./bot/core');
 
-const SIZE = Number(process.env.THUMB_SIZE) || 144;      // px (64–72 px ko'rinishi uchun 2x)
+const SIZE = Number(process.env.THUMB_SIZE) || 240;      // px (Studio'da ~110 px ko'rinadi, 2x)
 const QUALITY = 0.82;
 const OUT = process.env.THUMB_OUT || path.join(__dirname, 'thumbs');
 
@@ -26,15 +26,7 @@ function findChrome() {
   return found;
 }
 
-// Har bir shablon uchun eng chiroyli kadr (60 kadr = 1 soniya). Ko'rsatilmasa — o'rtadagi kadr.
-const FRAMES = {
-  'husayn-original': 170, 'purple-label': 170, 'red-label': 170, 'blue-label': 170, 'black-label': 170,
-  'username-template': 170, 'username-template-2': 170, 'watch-name-template': 100,
-  'emoji-card': 170, 'bank-card': 140, 'wrapped-text': 140,
-  'green-label': 170, 'gold-label': 170, 'pink-label': 170, 'cyan-label': 170,
-  'shield': 0, 'key': 0, 'adaptive-text': 90, 'adaptive-bubble': 0, 'adaptive-heart': 0,
-  'em-heart': 50, 'em-crown': 112, 'em-chat': 0, 'em-gift': 90, 'em-wave': 60, 'em-cat': 30, 'em-salute': 28, 'em-bolt': 33, 'em-stamp': 0, 'em-3d': 45, 'em-glitch': 0, 'dv-docker': 110, 'dv-laptop': 135, 'st-uc': 60, 'st-account-ru': 60, 'st-pul': 60, 'st-money-ru': 60
-};
+require('./miniapp/diecut.js'); // kadrlar va oq chiziq — Studio bilan umumiy
 // Sinov: node build-thumbs.js --try=0,40,80,120,160  → thumbs/_try/<id>-<kadr>.webp (tanlash uchun)
 const tryFrames = (process.argv.find((a) => a.startsWith('--try=')) || '').slice(6).split(',').filter(Boolean).map(Number);
 
@@ -44,17 +36,19 @@ const animations = core.TEMPLATES.flatMap((template) => {
   const json = JSON.parse(zlib.gunzipSync(tgs));
   // Adaptiv shablon oq — kartada ko'rinishi uchun binafsha rangda chiziladi.
   if (template.adaptive) core.recolor(json, { '#ffffff': '#8b5cf6' });
-  const frames = tryFrames.length ? tryFrames : [FRAMES[template.id] ?? (template.pack === 'dev' ? 15 : template.shop ? 130 : null) ?? Math.round((json.op - json.ip) * 0.5)];
-  return frames.map((frame) => ({ id: tryFrames.length ? `_try/${template.id}-${frame}` : template.id, json, frame }));
+  const frames = tryFrames.length ? tryFrames : [dieCut.frameFor(template, json)];
+  return frames.map((frame) => ({ id: tryFrames.length ? `_try/${template.id}-${frame}` : template.id, json, frame, template: { id: template.id, shop: template.shop, pack: template.pack } }));
 });
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'thumbs-'));
 fs.copyFileSync(require.resolve('lottie-web/build/player/lottie_canvas.min.js', { paths: [path.join(__dirname, 'bot')] }), path.join(tmp, 'lottie.js'));
+fs.copyFileSync(path.join(__dirname, 'miniapp', 'diecut.js'), path.join(tmp, 'diecut.js'));
 fs.writeFileSync(path.join(tmp, 'items.js'), `window.items = ${JSON.stringify(animations)};`);
 const html = `<!doctype html><html><body><div id="stage"></div><pre id="out">pending</pre>
 <script>window.onerror = (m) => { document.getElementById('out').textContent = 'ERROR ' + m; };</script>
 <script src="lottie.js"></script>
 <script src="items.js"></script>
+<script src="diecut.js"></script>
 <script>
 (async () => {
   const result = {};
@@ -67,7 +61,7 @@ const html = `<!doctype html><html><body><div id="stage"></div><pre id="out">pen
     if (!anim.isLoaded) await new Promise((r) => anim.addEventListener('DOMLoaded', r));
     anim.goToAndStop(item.frame, true);
     await new Promise((r) => setTimeout(r, 50));
-    result[item.id] = box.querySelector('canvas').toDataURL('image/webp', ${QUALITY});
+    result[item.id] = dieCut(box.querySelector('canvas'), ${SIZE}, dieCut.colorFor(item.template)).toDataURL('image/webp', ${QUALITY});
     anim.destroy(); box.remove();
   }
   document.getElementById('out').textContent = JSON.stringify(result);

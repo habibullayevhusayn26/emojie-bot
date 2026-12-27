@@ -52,16 +52,16 @@
     return { id, name, file: `${id}.json`, adaptive: true, maxTextLength: FIT_TEXT_LENGTH, fitText: { ...layout, lineSpacing: 0.95 }, textLayout: layout };
   }
   const TEMPLATES = [
-    { id: 'husayn-original', name: 'Original', file: 'husayn-template.json', textTarget: { assetId: 'comp_2', groupName: 't0', groupCount: 2 }, textLayout: { width: 182, height: 56, centerX: 0, centerY: -33 } },
+    { id: 'husayn-original', name: 'Muz', file: 'husayn-template.json', textTarget: { assetId: 'comp_2', groupName: 't0', groupCount: 2 }, textLayout: { width: 182, height: 56, centerX: 0, centerY: -33 } },
     { id: 'purple-label', name: 'Binafsha', file: 'custom-emoji-template.json', colorPalette: { base: [0.42, 0, 0.85, 1], highlight: [0.85, 0.5, 1, 1], light: [0.917, 0.725, 1, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     { id: 'red-label', name: 'Qizil', file: 'custom-emoji-template.json', colorPalette: { base: [0.65, 0.04, 0.08, 1], highlight: [1, 0.62, 0.65, 1], light: [0.9, 0.36, 0.4, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     { id: 'blue-label', name: 'Ko‘k', file: 'custom-emoji-template.json', colorPalette: { base: [0.04, 0.22, 0.65, 1], highlight: [0.42, 0.62, 1, 1], light: [0.36, 0.56, 0.9, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     { id: 'black-label', name: 'Qora', file: 'custom-emoji-template.json', colorPalette: { base: [0.08, 0.08, 0.1, 1], highlight: [0.32, 0.32, 0.36, 1], light: [0.42, 0.42, 0.46, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
-    { id: 'username-template', name: 'Ism', file: 'username-template.json', textTarget: { rootLayerLayouts: [
+    { id: 'username-template', name: 'Galaktika', file: 'username-template.json', textTarget: { rootLayerLayouts: [
       { layerIndex: 0, groupCount: 4, layout: { width: 370, height: 86, centerX: 256, centerY: 257 } },
       { layerIndex: 1, groupCount: 4, layout: { width: 82, height: 20, centerX: 257, centerY: 378 } }
     ] }, textLayout: { width: 370, height: 86, centerX: 256, centerY: 257 } },
-    { id: 'username-template-2', name: 'Ism 2', file: 'username-template-2.json', textTarget: { rootLayerLayouts: [
+    { id: 'username-template-2', name: 'Pushti ism', file: 'username-template-2.json', textTarget: { rootLayerLayouts: [
       { layerIndex: 0, groupCount: 4, layout: { width: 370, height: 86, centerX: 256, centerY: 257 } },
       { layerIndex: 1, groupCount: 4, layout: { width: 82, height: 20, centerX: 257, centerY: 378 } }
     ] }, textLayout: { width: 370, height: 86, centerX: 256, centerY: 257 } },
@@ -195,6 +195,15 @@
     return `${value.startsWith('+') ? '+' : ''}${digits.slice(0, half)}\n${digits.slice(half)}`;
   }
   function getTemplate(id) { return TEMPLATES.find((template) => template.id === id); }
+  // Toifalar: botdagi tanlov oynasi, undagi rasmlar va Studio bir xil tartibdan foydalanadi.
+  const NAME_TEMPLATES = new Set(['username-template', 'username-template-2', 'watch-name-template', 'emoji-card', 'bank-card', 'wrapped-text']);
+  const categoryOf = (template) => template.shop ? template.pack || 'shop' : template.adaptive ? 'adaptive'
+    : template.id.startsWith('em-') ? 'anim' : NAME_TEMPLATES.has(template.id) ? 'name' : 'label';
+  const CATEGORIES = [
+    ['anim', '🔥', 'Animatsion'], ['label', '🏷', 'Belgilar'], ['name', '💳', 'Ism va karta'], ['adaptive', '🌗', 'Adaptiv'],
+    ['shop', '🛍', 'Savdo'], ['dev', '👨‍💻', 'Dasturchi 3D']
+  ].map(([id, icon, name]) => ({ id, icon, name, templates: TEMPLATES.filter((template) => categoryOf(template) === id) }));
+  function getCategory(id) { return CATEGORIES.find((category) => category.id === id); }
 
   function textLengthLimit(template) { return template.maxTextLength || MAX_LENGTH; }
   function normalizeText(template, text) {
@@ -775,7 +784,7 @@
   }
 
   return {
-    TEMPLATES, SHOP_TEMPLATES, DEV_TEMPLATES, SHOP_TEXT_LENGTH, SHOP_TITLE, SHOP_WATERMARK, normalizeTitle, validTitle, phoneLines, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
+    TEMPLATES, SHOP_TEMPLATES, DEV_TEMPLATES, CATEGORIES, getCategory, categoryOf, SHOP_TEXT_LENGTH, SHOP_TITLE, SHOP_WATERMARK, normalizeTitle, validTitle, phoneLines, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
     useGlyphs, getTemplate, colorKeys, recolor, highlightColor, groupColorMap, validColors, textLengthLimit, normalizeText, validText, validLetter, validName, validCardNumber, validPalette,
     applyPalette, replaceText, addWatermark, buildTextPaths
   };

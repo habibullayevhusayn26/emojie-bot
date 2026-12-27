@@ -62,11 +62,22 @@ const SHOP_COLORS = [
   { text: '🩵 Moviy', hex: '#0891b2' }
 ];
 
+// Har xabarda bitta asosiy (yashil) tugma, qolganlari — oddiy.
 const RESULT_BUTTONS = {
   open:  { style: 'success', icon: { emoji: '📦', id: '' } },
-  again: { style: 'primary', icon: EMOJI.again },
-  list:  { style: 'danger',  icon: EMOJI.palette },
-  tgs:   { style: 'primary', icon: { emoji: '📥', id: '' } }
+  again: { icon: EMOJI.again },
+  list:  { icon: EMOJI.palette },
+  tgs:   { icon: { emoji: '📥', id: '' } }
+};
+const NAV = {
+  back: { text: '⬅️ Orqaga', callback_data: 'back' },
+  cancel: { text: '✖️ Bekor qilish', callback_data: 'cancel', style: 'danger' }
+};
+
+// Paket turlari: /paket, natija xabari va Studio bir xil nomlaydi.
+const PACK_LABELS = {
+  emoji: ['✨', 'Emojilar'], adaptive: ['🌗', 'Adaptiv emojilar'], banner: ['🏞', 'Bannerlar'],
+  sticker: ['🖼', 'Stikerlar'], shop: ['🛍', 'Savdo stikerlari'], dev: ['👨‍💻', 'Dasturchi 3D stikerlari']
 };
 
 function escapeHtml(text) {
@@ -135,4 +146,4 @@ function customEmojisIn(message) {
     .map((entity) => ({ id: entity.custom_emoji_id, emoji: text.slice(entity.offset, entity.offset + entity.length) }));
 }
 
-module.exports = { EMOJI, TEMPLATE_BUTTONS, SHOP_COLORS, RESULT_BUTTONS, escapeHtml, e, button, urlButton, premiumFallback, customEmojisIn };
+module.exports = { EMOJI, TEMPLATE_BUTTONS, SHOP_COLORS, RESULT_BUTTONS, NAV, PACK_LABELS, escapeHtml, e, button, urlButton, premiumFallback, customEmojisIn };

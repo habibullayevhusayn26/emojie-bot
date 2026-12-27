@@ -52,13 +52,13 @@ function createReferral({ store, premium }) {
     if (!s.refEnabled) return { text: '🎁 Taklif dasturi hozircha o‘chiq.', reply_markup: undefined };
     const left = need - (count % need);
     const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent('✨ Ismingizdan animatsion emoji yasang — bepul!')}`;
+    const done = count % need;
     const text =
-      '🎁 <b>Do‘stlaringizni taklif qiling!</b>\n\n' +
-      `Har <b>${need} ta</b> do‘st uchun — <b>${s.refDays} kun Premium</b> bepul.\n` +
-      '<i>Do‘st botga havolangiz orqali kirib, birinchi emojisini yaratganda hisoblanadi.</i>\n\n' +
-      `👥 Taklif qilganlaringiz: <b>${count}</b>\n` +
-      `🎯 Keyingi sovg‘agacha: <b>${left}</b> ta\n\n` +
-      `🔗 Havolangiz:\n<code>${escapeHtml(url)}</code>`;
+      `👥 <b>Do‘stlarni taklif qiling</b>\n\nHar <b>${need} ta</b> do‘st uchun <b>${s.refDays} kun Premium</b> bepul.\n\n` +
+      `${'🟣'.repeat(Math.min(done, 10))}${'⚪'.repeat(Math.min(need, 10) - Math.min(done, 10))} yana <b>${left}</b> ta qoldi\n` +
+      `Jami taklif qilganlaringiz: <b>${count}</b>\n\n` +
+      `🔗 Havolangiz (bosib nusxalang):\n<code>${escapeHtml(url)}</code>\n\n` +
+      '<i>Do‘st havola orqali kirib, birinchi emojisini yasaganda hisoblanadi.</i>';
     return { text, reply_markup: InlineKeyboard.from([[{ text: '📤 Do‘stlarga yuborish', url: share, style: 'success' }]]) };
   }
 

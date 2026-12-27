@@ -21,9 +21,10 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'banners-'));
 fs.copyFileSync(path.join(__dirname, 'bot/node_modules/lottie-web/build/player/lottie_canvas.min.js'), path.join(tmp, 'lottie.js'));
 fs.writeFileSync(path.join(tmp, 'rows.js'), `window.rows = ${JSON.stringify(rows)};`);
 fs.writeFileSync(path.join(tmp, 'page.html'), `<!doctype html><meta charset="utf-8"><style>
-  body{margin:0;padding:20px;box-sizing:border-box;display:grid;grid-template-columns:repeat(${COLS},max-content);column-gap:20px;background:#141830;font-family:"Segoe UI",Arial,sans-serif}
-  .row{display:flex;align-items:center;height:${TILE}px;margin-bottom:14px} .row div{flex:none;width:${TILE}px;height:${TILE}px}
-  b{flex:none;width:76px;height:76px;margin-right:24px;border-radius:50%;background:#ffc61a;color:#141830;font-size:44px;line-height:72px;text-align:center}
+  @font-face{font-family:Unbounded;src:url("${pathToFileURL(path.join(__dirname, 'miniapp/fonts/unbounded-latin.woff2')).href}");font-weight:200 900}
+  body{margin:0;padding:20px;box-sizing:border-box;display:grid;grid-template-columns:repeat(${COLS},max-content);column-gap:20px;background:#cfc3f7;font-family:Unbounded,Arial,sans-serif}
+  .row{display:flex;align-items:center;height:${TILE}px;margin-bottom:14px;filter:drop-shadow(0 6px 7px rgba(36,26,82,.28))} .row div{flex:none;width:${TILE}px;height:${TILE}px}
+  b{flex:none;width:84px;height:84px;margin-right:20px;border-radius:42px;background:#5b3fd9;color:#fff;font-size:38px;font-weight:700;line-height:84px;text-align:center}
 </style><body><script src="lottie.js"></script><script src="rows.js"></script><script>
   rows.forEach((row, i) => {
     const line = document.createElement('section'); line.className = 'row'; line.innerHTML = '<b>' + (i + 1) + '</b>'; document.body.append(line);

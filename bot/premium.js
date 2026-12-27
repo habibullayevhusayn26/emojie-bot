@@ -48,41 +48,38 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
   async function offerView(userId) {
     const [s, user] = await Promise.all([settings(), store.getUser(userId).catch(() => null)]);
     const active = isActive(user);
-    const status = isAdmin(userId) ? '👑 admin — cheklovsiz'
-      : active ? `✅ faol — <b>${formatDate(user.premiumUntil)}</b> gacha` : '❌ faol emas';
-    let text = '💎 <b>Premium obuna</b>\n\n<b>Premium bilan nimalar qila olasiz:</b>\n' +
-      (s.freeLimit ? `♾ <b>Cheksiz</b> emoji va stikerlar (bepul tarifda — ${s.freeLimit} tagacha)\n` : '') +
-      '📥 Har bir yaratgan emojingizning <b>.tgs</b> faylini olasiz\n' +
-      '🧩 Istalgan custom emoji yoki stikerni yuborsangiz — <b>.tgs</b> faylini qaytaraman\n' +
-      '🖼 Studio’da istalgan emoji paketidan emojini <b>TGS + PNG</b> qilib olasiz (Telegram Premium shart emas)\n' +
-      '🎁 <b>Bitta matndan butun paket</b> — matn barcha shablonlarda birdan yasaladi (/hammasi)\n' +
-      (s.watermark ? '💧 Emojilaringizda <b>suv belgisi bo‘lmaydi</b>\n' : '') +
-      '\n' + `Holat: ${status}`;
+    const status = isAdmin(userId) ? '👑 Siz adminsiz — hammasi ochiq'
+      : active ? `✅ Faol: <b>${formatDate(user.premiumUntil)}</b> gacha` : 'Hozir bepul tarifdasiz';
+    let text = `💎 <b>Premium</b>\n${status}\n\n` +
+      (s.freeLimit ? `♾ Cheksiz emoji va stiker (bepul tarifda ${s.freeLimit} tadan)\n` : '') +
+      (s.watermark ? '💧 Suv belgisisiz natija\n' : '') +
+      '📥 Istalgan emoji va stikerning TGS yoki PNG fayli\n' +
+      '🎁 Bitta matn — hamma shablonda: /hammasi\n' +
+      '🛡 Premium shablonlar\n';
     let kb;
     if (onSale(s)) {
-      text += `\n💰 Narx: <b>${formatSum(s.price)} so‘m</b> / ${s.days} kun`;
+      text += `\n💰 <b>${formatSum(s.price)} so‘m</b> — ${s.days} kun`;
       kb = InlineKeyboard.from([[{ text: active ? '🔄 Uzaytirish' : '💳 Sotib olish', callback_data: 'prem:buy', style: 'success' }]]);
     } else if (!isAdmin(userId)) {
-      text += '\n\n<i>Premium hozircha sotuvda emas. Keyinroq urinib ko‘ring.</i>';
+      text += '\n<i>Premium hozircha sotuvda emas.</i>';
     }
     if (s.refEnabled && !isAdmin(userId)) {
-      text += `\n\n🎁 Yoki bepul: <b>${s.refNeed} ta do‘st</b> taklif qiling — <b>${s.refDays} kun</b> Premium.`;
-      const refButton = { text: '🎁 Do‘stlar orqali bepul olish', callback_data: 'ref:info', style: 'primary' };
+      text += `\n\nYoki bepul: <b>${s.refNeed} ta do‘st</b> taklif qiling — <b>${s.refDays} kun</b> Premium sizniki.`;
+      const refButton = { text: '👥 Do‘stlar orqali bepul olish', callback_data: 'ref:info' };
       kb = kb ? kb.row(refButton) : InlineKeyboard.from([[refButton]]);
     }
     return { text, reply_markup: kb };
   }
   function invoiceView(payment, s) {
     const text = '💳 <b>Premium to‘lovi</b>\n\n' +
-      'Quyidagi kartaga <b>aynan shu summani</b> o‘tkazing:\n\n' +
+      'Karta raqami va summani bosib nusxalang:\n\n' +
       `💳 Karta: <code>${formatCard(s.card)}</code>\n` +
       (s.holder ? `👤 Egasi: <b>${escapeHtml(s.holder)}</b>\n` : '') +
       `💰 Summa: <code>${formatSum(payment.amount)}</code> <b>so‘m</b>\n` +
-      `📅 Muddat: ${payment.days} kun\n` +
-      `⏳ Hisob <b>${formatTime(payment.expiresAt)}</b> gacha amal qiladi\n\n` +
-      `⚠️ Summa <b>tiyinigacha aniq</b> bo‘lsin (${formatSum(payment.amount)}, ${formatSum(payment.price)} emas) — ` +
-      'to‘lov aynan shu summa orqali avtomatik topiladi.\n\n' +
-      '<i>Pulni o‘tkazganingizdan keyin «✅ To‘lov qildim» tugmasini bosing.</i>';
+      `📅 Muddat: ${payment.days} kun\n\n` +
+      `⚠️ Summani aynan shunday o‘tkazing (${formatSum(payment.price)} emas): to‘lov shu summa orqali o‘zi topiladi.\n` +
+      `⏳ Hisob <b>${formatTime(payment.expiresAt)}</b> gacha amal qiladi.\n\n` +
+      'Pulni o‘tkazgach, <b>«To‘lov qildim»</b> tugmasini bosing.';
     const reply_markup = InlineKeyboard.from([
       [{ text: '✅ To‘lov qildim', callback_data: `prem:check:${payment._id}`, style: 'success' }],
       [{ text: '✖️ Bekor qilish', callback_data: `prem:cancel:${payment._id}`, style: 'danger' }]
@@ -143,7 +140,7 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     if (!api) return true;
     const text = '🎉 <b>To‘lov qabul qilindi!</b>\n\n' +
       `💎 Premium <b>${formatDate(user?.premiumUntil)}</b> gacha faol.\n\n` +
-      'Endi har bir emoji tagida <b>📥 TGS fayl</b> tugmasi ishlaydi. Istalgan custom emoji yoki stikerni yuborsangiz — faylini qaytaraman.';
+      'Cheksiz emoji, suv belgisisiz natija va TGS fayllar ochildi. Istalgan emoji yoki stikerni yuboring — faylini qaytaraman.';
     const sent = payment.message
       ? await api.editMessageText(payment.userId, payment.message, text, html).then(() => true).catch(() => false)
       : false;
@@ -323,7 +320,7 @@ function createPremium({ store, isAdmin, adminIds, token, api: botApi = null }) 
     const ids = (ctx.message.entities || []).filter((x) => x.type === 'custom_emoji').map((x) => x.custom_emoji_id);
     if (!sticker && !ids.length) return next();
     if (!(await isPremium(ctx.from.id))) {
-      return ctx.reply('💎 Emoji va stikerlarning <b>.tgs</b> faylini olish — <b>Premium</b> funksiya.', { ...html, reply_markup: offerKeyboard() });
+      return ctx.reply('💎 Emoji va stikerlarning faylini olish — Premium imkoniyati.', { ...html, reply_markup: offerKeyboard() });
     }
     try {
       if (sticker) await sendStickerFile(ctx, sticker);

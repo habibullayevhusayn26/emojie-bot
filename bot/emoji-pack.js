@@ -162,4 +162,22 @@ async function findPack(api, { userId, botUsername, adaptive = false, kind: kind
   return set ? { name, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: KINDS[kind].max, kind } : null;
 }
 
-module.exports = { addEmoji, addBanner, limitNotice, waitText, LONG_WAIT_S, isSticker, findPack, packTitle, MAX_PER_PACK, KINDS };
+/** Foydalanuvchining barcha paketlari (to‘lganidan keyin ochilganlari ham). `get` — keshli o‘qish uchun. */
+async function findPacks(api, { userId, botUsername, from = null, get = (name) => getSet(api, name) }) {
+  const lists = await Promise.all(Object.entries(KINDS).map(async ([kind, cfg]) => {
+    const found = [];
+    for (let index = 1; index <= 50; index++) {
+      const name = packName(userId, botUsername, index, kind);
+      const set = await get(name).catch(() => null);
+      if (!set) break;
+      const title = from ? packTitle(displayName(from), index, kind, botUsername) : set.title;
+      if (set.title !== title) await api.setStickerSetTitle(name, title).then(() => { set.title = title; }).catch((error) => console.warn('Pack nomini tiklab bo‘lmadi:', error.message));
+      found.push({ name, kind, index, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: cfg.max, stickers: set.stickers });
+      if (set.stickers.length < cfg.max - 8) break; // banner sig‘masa ham yangi paket ochiladi (8 tagacha bo‘lak)
+    }
+    return found;
+  }));
+  return lists.flat();
+}
+
+module.exports = { addEmoji, addBanner, limitNotice, waitText, LONG_WAIT_S, isSticker, findPack, findPacks, packTitle, MAX_PER_PACK, KINDS };

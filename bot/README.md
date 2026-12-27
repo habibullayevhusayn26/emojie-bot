@@ -136,10 +136,10 @@ to'lov xabarini forward qilib, summa va "🟢 Kirim" to'g'ri aniqlanishini teksh
 | 🎁 Referal | hamma | `/referal` — shaxsiy havola. Do'st **yangi** bo'lsa va **birinchi emojisini** yaratsa, hisoblanadi. Har *N* ta do'st → *K* kun Premium (admin panel → 💎 Premium → 👥). |
 | 💧 Suv belgisi | bepul foydalanuvchilar | Emoji pastida bot nomi chiqadi. Premium/adminlarda yo'q. Admin panelda o'chirib qo'yish mumkin. Studio'da ham oldindan ko'rinadi. |
 | ⚡ Inline | hamma | Istalgan chatda `@bot_username Salom` — 6 ta tayyor emoji (stiker). |
-| 🎨 Shablonlar | hamma | 33 ta: 1–17 — belgilar, ism, karta, Bayroq, Tugma; 18–33 — yangi animatsion emojilar (Olov, Yurak, Toj, Neon, Xabar, Nishon, Sovg‘a, Bulut, To‘lqin, Mushuk, Salyut, Chaqmoq, Muhr, Yangi yil, 3D matn, Glitch): matn 16 belgigacha, rang tanlanadi. Adaptiv bo‘limda 4 ta. |
+| 🎨 Shablonlar | hamma | Emoji: Animatsion (16), Belgilar (11), Ism va karta (6), Adaptiv (4). Stiker: Savdo (16), Dasturchi 3D (15) va emoji shablonlari. Toifa bosilsa, tanlov xabarining o‘zi yangilanadi. Matn oldin yozilsa (`Husayn`), shablon tanlangach qayta so‘ralmaydi. Toifalar `engine.js` → `CATEGORIES` da. |
 | 🌗 Adaptiv emoji | hamma | `/adaptiv` yoki menyudagi "🌗 Adaptiv emojilar" — rangsiz (oq) matn, Telegram uni matn rangiga bo'yaydi. Matn iloji boricha katta (kerak bo'lsa 2 qator). Alohida **adaptiv paket**ga qo'shiladi (`needs_repainting`). |
 | 📸 Rasm / GIF / video → emoji | hamma (bepul) | Rasm, GIF yoki video yuboring → doira / yumaloq / kvadrat (rasmda yana fonsiz) emoji. GIF/video — harakatlanuvchi video emoji (birinchi 3 s, ovozsiz, ≤256 KB). ffmpeg `ffmpeg-static` paketidan olinadi (`npm install` da yuklanadi; bo‘lmasa `FFMPEG_PATH`). |
-| 🖼 Stiker rejimi | hamma | `/stiker` yoki menyudagi "🖼 Stiker yasash" / shablonlar ustidagi "🖼 Stiker" tugmasi (`/emoji` — qaytish). Shablonlar (animatsion TGS), rasm (512 px WEBP) va GIF/video (512 px WEBM) alohida **stiker paket**ga qo‘shiladi (oddiy stiker, 120 tagacha). Rasm/videoda qo‘shimcha "🖼 Asl ko‘rinish" — kesilmaydi. Studio va adaptiv — faqat emoji. |
+| 🖼 Stiker yasash | hamma | Menyudagi "🖼 Stiker yasash" yoki `/stiker` (`/emoji` — emoji). Shablonlar (animatsion TGS), rasm (512 px WEBP) va GIF/video (512 px WEBM) alohida **stiker paket**ga qo‘shiladi (oddiy stiker, 120 tagacha). Rasm/videoda qo‘shimcha "🖼 Asl ko‘rinish" — kesilmaydi. Studio va adaptiv — faqat emoji. |
 | 🔢 Bepul limit | bepul foydalanuvchilar | Bepul tarifda ko‘pi bilan N ta emoji va alohida N ta stiker (standart 30; admin panel → Premium → "🔢 Bepul limit", 0 — cheksiz). Premium va adminlar — cheksiz. Hisob `users.emojiCount` / `users.stickerCount` bo‘yicha. |
 | 🎁 Hammasi | Premium | `/hammasi` — bitta matndan barcha shablonlarda emoji (~14 ta). |
 
@@ -184,7 +184,8 @@ Premium emoji faqat bot egasida Telegram Premium bo'lsa ishlaydi. ID olish uchun
 Alohida ilova: `../miniapp/` (index.html, miniapp.css, miniapp.js). Bot serverida `/app/` manzilida ochiladi —
 botning **Menu → Studio** tugmasi va shablonlar menyusidagi **🎨 Studio’da ochish** tugmasi orqali.
 
-- **Galereya** — salomlashuv, shaxsiy to'plam kartasi, toifalar, shablonlar (1–11, botdagi raqamlar bilan bir xil).
+- **Yasash** — matn bir marta yoziladi va varaqdagi har bir stikerda darhol ko'rinadi (faqat ekrandagilari chiziladi). Emoji/Stiker va toifalar botdagi bilan bir xil.
+- **Paketlarim** — hamma paketlar, oxirgi ishlar va ularning fayllari.
 - **Muharrir** — jonli ko'rinish, tezkor so'zlar, 8 ta rang palitrasi + o'z rangi, harf qalinligi.
 - **Tayyor** — konfetti, natija, "To'plamni ochish" (Telegram'ning pastki tugmasi), "📥 TGS + PNG faylini olish" (premium).
 - **📥 Yuklab olish** — emoji to'plam havolasi (`t.me/addemoji/…` yoki `t.me/addstickers/…`) yoki "Mening to'plamim" →
@@ -202,7 +203,7 @@ Emoji chizish mantig'i `engine.js` da — bot (`core.js` orqali) va Mini App bir
 
 ### Shablon rasmlari (thumbs)
 
-Mini App'da shablon kartochkalarida og'ir animatsiyalar o'rniga kichik rasmlar (`../thumbs/*.webp`, jami ~40 KB)
+Mini App'da shablon kartochkalarida og'ir animatsiyalar o'rniga kichik rasmlar (`../thumbs/*.webp`, jami ~560 KB, faqat ko'ringanlari yuklanadi; oq chiziqni `../miniapp/diecut.js` chizadi)
 turadi. Shablon qo'shsangiz yoki o'zgartirsangiz, ularni qayta yarating (Chrome kerak):
 
 ```

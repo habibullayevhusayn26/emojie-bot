@@ -50,10 +50,10 @@ function createSubscription({ store, isAdmin, onPassed }) {
     for (const chat of list) {
       kb.row({ text: `${chat.type === 'channel' ? '📢' : '👥'} ${chat.title}`, url: channelUrl(chat), style: 'primary' });
     }
-    kb.row({ text: '✅ Tekshirish', callback_data: 'sub:check', style: 'success' });
-    const text = '📌 <b>Botdan foydalanish uchun quyidagilarga obuna bo‘ling:</b>\n\n' +
-      list.map((chat, i) => `${i + 1}. ${escapeHtml(chat.title)}`).join('\n') +
-      '\n\nObuna bo‘lgach, <b>✅ Tekshirish</b> tugmasini bosing.';
+    kb.row({ text: '✅ Obuna bo‘ldim', callback_data: 'sub:check', style: 'success' });
+    const text = '📌 <b>Bir qadam qoldi</b>\n\nBotdan foydalanish uchun quyidagilarga obuna bo‘ling:\n\n' +
+      list.map((chat) => `• ${escapeHtml(chat.title)}`).join('\n') +
+      '\n\nKeyin <b>«Obuna bo‘ldim»</b> tugmasini bosing.';
     return { text, reply_markup: kb };
   }
 

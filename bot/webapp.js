@@ -9,6 +9,10 @@ const STATIC = new Map([
   ['index.html', ['miniapp/index.html', 'text/html; charset=utf-8']],
   ['miniapp.css', ['miniapp/miniapp.css', 'text/css; charset=utf-8']],
   ['miniapp.js', ['miniapp/miniapp.js', 'text/javascript; charset=utf-8']],
+  ['lottie.js', ['miniapp/vendor/lottie_light_canvas.min.js', 'text/javascript; charset=utf-8']],
+  ['diecut.js', ['miniapp/diecut.js', 'text/javascript; charset=utf-8']],
+  ['fonts/unbounded-latin.woff2', ['miniapp/fonts/unbounded-latin.woff2', 'font/woff2']],
+  ['fonts/unbounded-cyrillic.woff2', ['miniapp/fonts/unbounded-cyrillic.woff2', 'font/woff2']],
   ['engine.js', ['bot/engine.js', 'text/javascript; charset=utf-8']],
   ['logo.svg', ['logo.svg', 'image/svg+xml']]
 ]);

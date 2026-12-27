@@ -75,26 +75,54 @@ async function testFlow() {
   });
   const from = (id) => ({ id, is_bot: false, first_name: 'Ali' });
   const say = (id, text) => bot.handleUpdate({ update_id: updateId++, message: { message_id: ++messageId, date: 0, chat: { id, type: 'private', first_name: 'A' }, from: from(id), text, ...(text.startsWith('/') ? { entities: [{ type: 'bot_command', offset: 0, length: text.length }] } : {}) } });
-  const tap = (id, data) => bot.handleUpdate({ update_id: updateId++, callback_query: { id: 'q', chat_instance: 'c', from: from(id), data, message: { message_id: 5, date: 1, chat: { id, type: 'private', first_name: 'A' }, text: 'x' } } });
+  const tap = (id, data, messageRef = 5) => bot.handleUpdate({ update_id: updateId++, callback_query: { id: 'q', chat_instance: 'c', from: from(id), data, message: { message_id: messageRef, date: 1, chat: { id, type: 'private', first_name: 'A' }, text: 'x' } } });
   const texts = () => calls.filter(([m]) => m === 'sendMessage' || m === 'sendPhoto').map(([, p]) => p.text || p.caption);
   const last = () => texts().at(-1);
   const count = (prefix) => [...sets.values()].filter((s) => s.name.startsWith(prefix)).map((s) => s.stickers.length);
-  const buttons = () => calls.filter(([m]) => m === 'sendPhoto').at(-1)[1].reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
+  const picker = () => calls.filter(([m, p]) => ['sendPhoto', 'editMessageMedia'].includes(m) && p.reply_markup?.inline_keyboard).at(-1)[1];
+  const buttons = () => picker().reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
 
   const templates = (prefix = '') => buttons().filter((d) => d?.startsWith('tpl:' + prefix)).length;
   await say(20, '/savdo');
-  check('savdo bo‘limida faqat 16 ta stiker', templates('st-') === 16 && templates() === 16 && !buttons().includes('set') && !buttons().includes('bulk'));
+  check('savdo bo‘limida faqat 16 ta stiker', templates('st-') === 16 && templates() === 16 && !buttons().includes('bulk'));
   await say(20, '/stiker');
-  check('stiker rejimida savdo stikerlari yo‘q', templates('st-') === 0 && templates() === 33);
-  check('savdo stikerlari stiker yasash ichida', buttons().includes('mode:shop') && !buttons().includes('adaptive'));
+  await tap(20, 'cat:anim');
+  check('stiker yasashda animatsion shablonlar', templates('em-') === 16 && templates() === 16 && buttons().includes('cat:shop') && buttons().includes('cat:dev') && !buttons().includes('cat:adaptive'));
   await tap(20, 'mode:shop');
-  check('savdo bo‘limi tugmadan ochiladi', templates('st-') === 16 && buttons().includes('mode:sticker'));
-  await tap(20, 'mode:dev');
-  check('dasturchi bo‘limida faqat 15 ta stiker', templates('dv-') === 15 && templates() === 15 && buttons().includes('mode:sticker'));
-  await tap(20, 'mode:sticker');
-  check('stiker bo‘limida ikkala to‘plam', buttons().includes('mode:shop') && buttons().includes('mode:dev'));
+  check('eski «savdo» tugmasi ham ishlaydi', templates('st-') === 16);
+  await tap(20, 'cat:dev');
+  check('dasturchi bo‘limida faqat 15 ta stiker', templates('dv-') === 15 && templates() === 15);
   await say(20, '/emoji');
-  check('emoji rejimida stiker shablonlari yo‘q', !buttons().includes('mode:shop') && buttons().includes('adaptive') && !buttons().some((d) => d?.startsWith('tpl:st-')) && buttons().filter((d) => d?.startsWith('tpl:')).length === 33);
+  const seen = new Set();
+  for (const cat of ['anim', 'label', 'name', 'adaptive']) {
+    await tap(20, 'cat:' + cat);
+    for (const d of buttons()) if (d?.startsWith('tpl:')) seen.add(d);
+  }
+  check('emoji yasash: toifalarda hamma 37 shablon, stikerlar yo‘q', seen.size === 37 && !buttons().includes('cat:shop') && ![...seen].some((d) => /tpl:(st|dv)-/.test(d)));
+  check('raqamlar bir qatorda 6 tadan', core.CATEGORIES.every((c) => c.templates.length) && picker().reply_markup.inline_keyboard.filter((row) => row[0].callback_data?.startsWith('tpl:')).every((row) => row.length <= 6));
+  const menuId = messageId, sentBefore = calls.length;
+  await tap(20, 'cat:label', menuId);
+  check('toifa o‘sha oynaning o‘zida almashadi', templates() === 11 && calls.slice(sentBefore).some(([m]) => m === 'editMessageMedia') && !calls.slice(sentBefore).some(([m]) => m === 'sendPhoto'));
+
+  await say(21, 'Husayn');
+  check('matn yozilsa — shu matn uchun shablon tanlanadi', last().includes('«Husayn»'));
+  await tap(21, 'tpl:em-fire');
+  check('matn qayta so‘ralmaydi, rang so‘raladi', last().includes('Rangni tanlang') && last().includes('2/2-qadam'));
+  await tap(21, 'back');
+  check('orqaga — matn qadami', last().includes('1/2-qadam') && last().includes('Matnni yuboring'));
+  await tap(21, 'cancel');
+  check('bekor qilish — tanlov oynasi', templates() === 16 && !last().includes('Husayn'));
+  await tap(21, 'tpl:bank-card');
+  await say(21, 'Ali');
+  await tap(21, 'nolast');
+  check('familiyasiz davom etish', last().includes('Karta raqamini') && last().includes('3/3-qadam'));
+  await say(21, '/rasm');
+  await tap(21, 'photo:as:sticker');
+  check('rasmdan yasash: natija turi almashadi', calls.at(-1)[0] === 'editMessageText' && calls.at(-1)[1].reply_markup.inline_keyboard[0][1].text.includes('✅'));
+  await say(21, '/start');
+  check('/start — rasm va menyu', calls.at(-1)[0] === 'sendPhoto' && calls.at(-1)[1].caption.includes('Salom, Ali') && calls.at(-1)[1].reply_markup.keyboard.length === 4);
+  await say(21, '📦 Mening paketlarim');
+  check('eski menyu yozuvi ishlaydi, bo‘sh paketlar', last().includes('Hali paketingiz yo‘q'));
 
   await tap(20, 'tpl:st-salom');
   check('avval asosiy matn so‘raladi', last().includes('asosiy matnini') && last().includes('Assalomu alaykum'));
@@ -120,7 +148,7 @@ async function testFlow() {
   check('telefonli stiker, rang kodi bilan', count('u').join() === '2');
 
   await say(20, '/savdo');
-  const packButton = calls.filter(([m]) => m === 'sendPhoto').at(-1)[1].reply_markup.inline_keyboard.flat().find((b) => b.url?.includes('/addstickers/u'));
+  const packButton = picker().reply_markup.inline_keyboard.flat().find((b) => b.url?.includes('/addstickers/u'));
   check('bo‘limda o‘z paketi ko‘rinadi', packButton?.text.includes('(2)'));
   const before = calls.length;
   await tap(20, 'set');
@@ -181,12 +209,13 @@ async function testFlow() {
   await tap(1, 'col:2');
   check('dasturchi stikeri alohida paketga', count('d').join() === '1' && last().includes('yaratildi'));
   await say(1, '/paket');
-  check('/paket da dasturchi paketi', last().includes('Dasturchilar uchun 3D'));
+  check('/paket da dasturchi paketi', last().includes('Dasturchi 3D stikerlari'));
   await say(1, '/paket');
   check('/paket da ko‘rinadi', last().includes('Savdo stikerlari'));
   await tap(1, 'tpl:purple-label');
   await say(1, 'Salom');
   check('emoji shablonlari avvalgidek', count('s').length + count('e').length === 1);
+  await say(20, '/emoji');
   await tap(20, 'tpl:em-fire');
   await say(20, 'Salom dunyo');
   check('yangi emoji: matndan keyin rang so‘raladi', last().includes('Rangni tanlang'));
@@ -219,6 +248,8 @@ async function testFlow() {
   await say(30, '/paket');
   check('banner: /paket da ko‘rinadi', last().includes('Bannerlar'));
 
+  const packs = (await bot.studioApi().routes.packs.handler(from(30), {})).body.packs;
+  check('Studio: paketlar ro‘yxati, to‘lganidan keyingisi ham', packs.map((p) => p.title).join() === 'Bannerlar,Bannerlar 2' && packs[0].count === 198 && packs[0].items.length === 5);
   const app = await bot.createEmojiFromApp(from(1), { templateId: 'st-phone', text: 'Shop', phone: PHONE, thickness: 1.2 });
   const bad = await bot.createEmojiFromApp(from(1), { templateId: 'st-phone', text: 'Shop', thickness: 1.2 });
   const titled = await bot.createEmojiFromApp(from(1), { templateId: 'st-uc', text: 'Shop', title: 'Yangi *UC*', thickness: 1.2 });

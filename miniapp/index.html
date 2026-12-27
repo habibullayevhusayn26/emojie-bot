@@ -7,55 +7,35 @@
   <title>Emoji Studio</title>
   <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
   <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <link rel="preload" href="fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="miniapp.css" />
 </head>
 <body>
-  <div class="aurora" aria-hidden="true"></div>
-
   <!-- Yuklanish -->
   <section class="screen is-active" id="screen-splash" aria-label="Yuklanmoqda">
     <div class="splash">
-      <img class="splash-logo" src="logo.svg" alt="" width="88" height="88" />
-      <p class="splash-name">Emoji Studio</p>
+      <img src="logo.svg" alt="" width="96" height="96" />
       <span class="dots"><i></i><i></i><i></i></span>
     </div>
   </section>
 
-  <!-- 1. Galereya -->
-  <section class="screen" id="screen-gallery" aria-label="Shablonlar">
-    <header class="hello">
-      <img class="hello-logo" src="logo.svg" alt="" width="46" height="46" />
-      <div>
-        <p class="hello-hi">Salom, <span id="userName">do‘stim</span> 👋</p>
-        <h1 class="hello-title">Bugun qanday emoji yasaymiz?</h1>
+  <!-- 1. Yasash: matn va shablonlar varag'i -->
+  <section class="screen" id="screen-gallery" aria-label="Yasash">
+    <header class="write">
+      <h1><label for="sheetText">Matningizni yozing</label></h1>
+      <div class="write-row">
+        <input id="sheetText" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="16" placeholder="Masalan, ismingiz" />
+        <button id="sheetClear" type="button" aria-label="Matnni o‘chirish" hidden>✕</button>
       </div>
     </header>
-
-    <button class="pack" id="packCard" type="button">
-      <span class="pack-shine" aria-hidden="true"></span>
-      <span class="pack-icon" aria-hidden="true">📦</span>
-      <span class="pack-body">
-        <b class="pack-title" id="packTitle">Shaxsiy emoji to‘plam</b>
-        <span class="pack-meta" id="packMeta">Birinchi emojingizni yarating — to‘plam avtomatik ochiladi</span>
-        <span class="pack-bar"><i id="packBar"></i></span>
-      </span>
-      <span class="pack-go" id="packGo" aria-hidden="true">↗</span>
-    </button>
-
-    <div class="tools">
-      <button class="tool" id="dlOpen" type="button">
-        <span class="tool-icon" aria-hidden="true">📥</span>
-        <span class="tool-body"><b>Yuklab olish</b><small>TGS + PNG fayl</small></span>
-      </button>
-      <button class="tool" id="premOpen" type="button">
-        <span class="tool-icon tool-icon-prem" aria-hidden="true">💎</span>
-        <span class="tool-body"><b>Premium</b><small id="premState">ko‘rish</small></span>
-      </button>
+    <div class="paper">
+      <div class="seg" id="modes" role="group" aria-label="Nima yasaymiz">
+        <button type="button" data-mode="emoji" aria-pressed="true">Emoji</button>
+        <button type="button" data-mode="sticker" aria-pressed="false">Stiker</button>
+      </div>
+      <nav class="filters" id="filters" aria-label="Toifalar"></nav>
+      <div class="grid" id="grid" role="list"></div>
     </div>
-
-    <nav class="filters" id="filters" aria-label="Toifalar"></nav>
-    <div class="grid" id="grid" role="list"></div>
-    <p class="foot">Emoji shaxsiy to‘plamingizga qo‘shiladi · Telegram Premium bilan ishlatiladi</p>
   </section>
 
   <!-- 2. Muharrir -->
@@ -63,116 +43,110 @@
     <div class="stage" id="stage" data-bg="dark">
       <div class="stage-anim" id="anim" aria-label="Jonli ko‘rinish"></div>
       <div class="stage-skeleton" id="stageSkeleton"><span></span></div>
-      <div class="stage-bar">
-        <div class="bg-switch" role="group" aria-label="Fon">
-          <button type="button" data-bg="dark" aria-label="Qora fon" aria-pressed="true"></button>
-          <button type="button" data-bg="light" aria-label="Oq fon" aria-pressed="false"></button>
-          <button type="button" data-bg="checker" aria-label="Shaffof fon" aria-pressed="false"></button>
-        </div>
-        <button type="button" class="play" id="playBtn" aria-label="Pauza" aria-pressed="true"><span></span></button>
-      </div>
     </div>
 
     <div class="ed-head">
-      <span class="ed-no" id="edNo">1</span>
-      <div class="ed-name">
-        <b id="edName">Shablon</b>
-        <small id="edSub"></small>
+      <div class="bg-switch" role="group" aria-label="Fon">
+        <button type="button" data-bg="dark" aria-label="Qora fon" aria-pressed="true"></button>
+        <button type="button" data-bg="light" aria-label="Oq fon" aria-pressed="false"></button>
+        <button type="button" data-bg="checker" aria-label="Shaffof fon" aria-pressed="false"></button>
+      </div>
+      <div>
+        <h2 id="edName">Shablon</h2>
+        <p id="edSub"></p>
+      </div>
+      <button type="button" class="play" id="playBtn" aria-label="Pauza" aria-pressed="true"><span></span></button>
+    </div>
+
+    <div class="seg" id="edTabs" role="tablist" aria-label="Sozlash">
+      <button type="button" role="tab" data-pane="text" aria-controls="pane-text" aria-selected="true">Matn</button>
+      <button type="button" role="tab" data-pane="color" aria-controls="pane-color" aria-selected="false">Rang</button>
+      <button type="button" role="tab" data-pane="type" aria-controls="pane-type" aria-selected="false">Harf</button>
+    </div>
+    <p class="msg" id="edMsg" role="status" aria-live="polite"></p>
+
+    <div class="pane" id="pane-text" role="tabpanel"><div id="fields"></div></div>
+
+    <div class="pane" id="pane-color" role="tabpanel" hidden>
+      <div id="paletteBlock" hidden>
+        <div class="swatches" id="swatches" role="radiogroup" aria-label="Rang"></div>
+      </div>
+      <div id="colorsBlock" hidden>
+        <div class="crows" id="colorList"></div>
+        <button class="link-btn" id="colorsReset" type="button" hidden>Asl ranglarga qaytarish</button>
       </div>
     </div>
 
-    <div class="panel">
-      <div id="fields"></div>
-
-      <div class="block" id="paletteBlock" hidden>
-        <p class="block-label">Rang</p>
-        <div class="swatches" id="swatches" role="radiogroup" aria-label="Rang"></div>
-      </div>
-
+    <div class="pane" id="pane-type" role="tabpanel" hidden>
       <div class="block">
-        <p class="block-label">Harf qalinligi <em id="thickOut">1.2</em></p>
+        <p class="block-label">Qalinligi <output id="thickOut">1.2</output></p>
         <div class="thick">
           <span class="thick-a" aria-hidden="true">Aa</span>
           <input type="range" id="thick" min="0.5" max="1.2" step="0.1" value="1.2" aria-label="Harf qalinligi" />
           <span class="thick-b" aria-hidden="true">Aa</span>
         </div>
       </div>
-
-      <div class="block" id="colorsBlock" hidden>
-        <p class="block-label">Ranglar <button class="link-btn" id="colorsReset" type="button" hidden>↺ Asl ranglar</button></p>
-        <p class="hint colors-hint">Rang doirasini bosib, yangi rang tanlang. Boshqa soyalar o‘zi moslashadi. 👁 — emojining qayerida ekanini <b class="hl-word">pushti</b> bilan ko‘rsatadi.</p>
-        <div class="crows" id="colorList"></div>
-      </div>
-
       <div class="block" id="sizeBlock" hidden>
-        <p class="block-label">Harf kattaligi <em id="sizeOut">Odatiy</em></p>
+        <p class="block-label">Kattaligi <output id="sizeOut">Odatiy</output></p>
         <div class="sizes" id="sizes" role="radiogroup" aria-label="Harf kattaligi"></div>
       </div>
-
-      <p class="msg" id="edMsg" role="status" aria-live="polite"></p>
-      <button class="cta" id="ctaBtn" type="button" hidden>✨ To‘plamga qo‘shish</button>
     </div>
+
+    <button class="cta" id="ctaBtn" type="button" hidden>Paketga qo‘shish</button>
   </section>
 
   <!-- 3. Tayyor -->
   <section class="screen" id="screen-done" aria-label="Tayyor">
     <div class="confetti" id="confetti" aria-hidden="true"></div>
     <div class="done">
-      <div class="done-art"><div id="doneAnim"></div><span class="done-check" aria-hidden="true">✓</span></div>
-      <h2 class="done-title" id="doneTitle">To‘plamga qo‘shildi!</h2>
-      <p class="done-meta" id="doneMeta"></p>
-      <div class="done-progress"><i id="doneBar"></i></div>
-      <button class="cta" id="openPackBtn" type="button" hidden>📦 To‘plamni ochish</button>
-      <div class="done-actions">
-        <button class="soft" id="againBtn" type="button">✨ Yana yaratish</button>
-        <button class="soft" id="galleryBtn" type="button">🎨 Boshqa shablon</button>
+      <div class="done-art" id="doneAnim"></div>
+      <h2 id="doneTitle">Emoji tayyor!</h2>
+      <p id="doneMeta"></p>
+      <button class="cta" id="openPackBtn" type="button" hidden>Paketni ochish</button>
+      <div class="row-2">
+        <button class="soft" id="againBtn" type="button">Boshqa matn</button>
+        <button class="soft" id="galleryBtn" type="button">Boshqa shablon</button>
       </div>
-      <button class="soft soft-wide" id="doneFilesBtn" type="button" hidden>📥 TGS + PNG faylini olish 💎</button>
-      <p class="done-tip">Natija botga ham yuborildi. To‘plamni bir marta qo‘shib oling — keyingi emojilar unga o‘zi tushadi.</p>
+      <button class="soft" id="doneFilesBtn" type="button" hidden>TGS va PNG faylini olish <span class="tag">Premium</span></button>
+      <p class="hint" id="doneTip"></p>
     </div>
   </section>
 
-  <!-- 4. Emoji yuklab olish (TGS + PNG) -->
-  <section class="screen" id="screen-download" aria-label="Emoji yuklab olish">
-    <header class="sub-head">
-      <span class="sub-icon" aria-hidden="true">📥</span>
-      <div>
-        <h2>Emoji yuklab olish</h2>
-        <p>To‘plam havolasini qo‘ying va emojini tanlang — bot uni <b>TGS</b> va <b>PNG</b> qilib yuboradi. Telegram Premium shart emas.</p>
-      </div>
-    </header>
-    <div class="panel">
-      <label class="field">
-        <span class="field-label">Emoji to‘plam havolasi</span>
-        <span class="link-row">
-          <input class="input input-link" id="packLink" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
-                 enterkeyhint="go" placeholder="t.me/addemoji/..." />
-          <button class="go-btn" id="packLoad" type="button" aria-label="Ochish">→</button>
-        </span>
-      </label>
-      <div class="row-2 dl-quick">
-        <button class="soft" id="myPackBtn" type="button">📦 Mening to‘plamim</button>
-        <button class="soft" id="pasteBtn" type="button">📋 Qo‘yish</button>
-      </div>
-      <p class="msg" id="dlMsg" role="status" aria-live="polite">Havolani emoji to‘plamdagi «Ulashish» tugmasidan olasiz.</p>
-    </div>
-    <div class="dl-pack" id="dlPack" hidden>
+  <!-- 4. Paketlarim -->
+  <section class="screen" id="screen-packs" aria-label="Paketlarim">
+    <h1 class="title">Paketlarim</h1>
+    <div class="packs" id="packList"></div>
+  </section>
+
+  <!-- 5. Yuklab olish (TGS + PNG) -->
+  <section class="screen" id="screen-download" aria-label="Yuklab olish">
+    <h1 class="title">Yuklab olish</h1>
+    <p class="lead">Emoji paket havolasini qo‘ying va emojini tanlang. Bot uni TGS va PNG fayl qilib yuboradi.</p>
+    <label class="field">
+      <span class="field-label">Paket havolasi</span>
+      <span class="link-row">
+        <input class="input input-link" id="packLink" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+               enterkeyhint="go" placeholder="t.me/addemoji/…" />
+        <button class="soft" id="pasteBtn" type="button">Qo‘yish</button>
+      </span>
+    </label>
+    <button class="cta" id="packLoad" type="button">Paketni ko‘rsatish</button>
+    <p class="msg" id="dlMsg" role="status" aria-live="polite"></p>
+    <div id="dlPack" hidden>
       <div class="dl-head"><b id="dlTitle"></b><small id="dlCount"></small></div>
       <div class="emoji-grid" id="dlGrid" role="list"></div>
     </div>
   </section>
 
-  <!-- 5. Premium -->
+  <!-- 6. Premium -->
   <section class="screen" id="screen-premium" aria-label="Premium">
-    <div class="prem-hero">
-      <div class="prem-gem" aria-hidden="true">💎</div>
-      <h2>Premium</h2>
-      <p id="premStatus">Yuklanmoqda…</p>
-    </div>
-    <ul class="perks">
-      <li><i>📥</i><span>Har bir emojining <b>TGS</b> fayli</span></li>
-      <li><i>🖼</i><span><b>PNG</b> rasm — Telegram Premium shart emas</span></li>
-      <li><i>🧩</i><span>Istalgan to‘plamdagi emoji va stikerlar</span></li>
+    <h1 class="title">Premium</h1>
+    <p class="lead" id="premStatus">Yuklanmoqda…</p>
+    <ul class="perks" id="premPerks">
+      <li><b>Cheksiz</b> emoji va stiker</li>
+      <li>Suv belgisisiz natija</li>
+      <li>Istalgan emojining <b>TGS va PNG</b> fayli</li>
+      <li>Premium shablonlar va harf kattaligi</li>
     </ul>
     <div class="prem-body" id="premBody"></div>
   </section>
@@ -180,10 +154,10 @@
   <!-- Emoji ko'rinishi (pastdan chiquvchi oyna) -->
   <div class="sheet" id="sheet" hidden>
     <div class="sheet-backdrop" data-close></div>
-    <div class="sheet-card" role="dialog" aria-label="Emoji">
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-label="Emoji">
       <div class="sheet-art" id="sheetArt"></div>
-      <p class="sheet-meta" id="sheetMeta"></p>
-      <button class="cta" id="sheetSend" type="button">📥 TGS + PNG yuborish</button>
+      <p class="hint" id="sheetMeta"></p>
+      <button class="cta" id="sheetSend" type="button">TGS va PNG yuborish</button>
       <button class="soft" type="button" data-close>Yopish</button>
     </div>
   </div>
@@ -191,28 +165,36 @@
   <!-- Majburiy obuna -->
   <section class="screen" id="screen-gate" aria-label="Obuna">
     <div class="center-card">
-      <div class="big-icon" aria-hidden="true">📌</div>
       <h2>Bir qadam qoldi</h2>
-      <p>Emoji yaratish uchun quyidagilarga obuna bo‘ling:</p>
+      <p>Studio’dan foydalanish uchun quyidagilarga obuna bo‘ling.</p>
       <div class="gate-list" id="gateList"></div>
-      <button class="cta" id="gateCheck" type="button">✅ Obuna bo‘ldim</button>
+      <button class="cta" id="gateCheck" type="button">Obuna bo‘ldim</button>
     </div>
   </section>
 
   <!-- Telegram'dan tashqarida / xato -->
   <section class="screen" id="screen-info" aria-label="Ma’lumot">
     <div class="center-card">
-      <img src="logo.svg" alt="" width="84" height="84" class="info-logo" />
+      <img src="logo.svg" alt="" width="96" height="96" />
       <h2 id="infoTitle">Telegram orqali oching</h2>
-      <p id="infoText">Emoji Studio Telegram ichida ishlaydi. Botni oching va <b>Studio</b> tugmasini bosing.</p>
-      <a class="cta" id="infoLink" href="https://t.me/" hidden>🤖 Botni ochish</a>
+      <p id="infoText">Botni oching va yozuv maydoni yonidagi <b>Studio</b> tugmasini bosing.</p>
+      <a class="cta" id="infoLink" href="https://t.me/" hidden>Botni ochish</a>
     </div>
   </section>
 
+  <!-- Pastki menyu -->
+  <nav class="tabbar" id="tabbar" aria-label="Bo‘limlar" hidden>
+    <button type="button" data-tab="gallery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5z"/><path d="M20 12h-5a3 3 0 0 0-3 3v5"/></svg>Yasash</button>
+    <button type="button" data-tab="packs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/></svg>Paketlarim</button>
+    <button type="button" data-tab="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg>Yuklab olish</button>
+    <button type="button" data-tab="premium"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10l4 5-9 10L3 10zM3 10h18M9.5 10 12 20l2.5-10L12 5z"/></svg>Premium</button>
+  </nav>
+
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie_light_canvas.min.js" defer></script>
+  <script src="lottie.js" defer></script>
   <script src="engine.js" defer></script>
+  <script src="diecut.js" defer></script>
   <script src="miniapp.js" defer></script>
 </body>
 </html>

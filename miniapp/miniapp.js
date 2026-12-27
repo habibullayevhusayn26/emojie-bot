@@ -1,5 +1,5 @@
 // Emoji Studio — Telegram Mini App.
-// Ekranlar: galereya → muharrir → tayyor (+ majburiy obuna, Telegram'dan tashqari).
+// Ekranlar: yasash (matn + stiker varag'i) → muharrir → tayyor; paketlarim, yuklab olish, premium (+ majburiy obuna).
 // Emoji chizish mantig'i engine.js da (bot bilan umumiy) — shuning uchun ko'rinish va natija bir xil.
 (() => {
   'use strict';
@@ -7,52 +7,16 @@
   const IN_TG = Boolean(tg?.initData);
   const $ = (id) => document.getElementById(id);
   const engine = () => window.EmojiEngine;
-  const BRAND = '#7C5CFF';
+  const VIOLET = '#5B3FD9';
 
   // ---------------------------------------------------------------- Ma'lumotlar
-  // Raqamlar — botdagi tugmalar va rasmdagi raqamlar bilan bir xil (engine.TEMPLATES tartibi).
-  const META = {
-    'husayn-original':     { title: 'Muz', sub: 'Muzli belgi', cat: 'label', glow: '#38bdf8' },
-    'purple-label':        { title: 'Binafsha', sub: 'Neon belgi', cat: 'label', glow: '#a855f7' },
-    'red-label':           { title: 'Qizil', sub: 'Yorqin belgi', cat: 'label', glow: '#ef4444' },
-    'blue-label':          { title: 'Ko‘k', sub: 'Klassik belgi', cat: 'label', glow: '#3b82f6' },
-    'black-label':         { title: 'Qora', sub: 'Minimal belgi', cat: 'label', glow: '#94a3b8' },
-    'username-template':   { title: 'Galaktika', sub: 'Ism yozuvi', cat: 'name', glow: '#6366f1' },
-    'username-template-2': { title: 'Pushti', sub: 'Ism yozuvi', cat: 'name', glow: '#ec4899' },
-    'watch-name-template': { title: 'Soat', sub: 'Ism yozuvi', cat: 'name', glow: '#cbd5e1' },
-    'emoji-card':          { title: 'Emoji karta', sub: 'Harf + matn', cat: 'card', glow: '#e2e8f0' },
-    'bank-card':           { title: 'Bank karta', sub: 'Ism + raqam', cat: 'card', glow: '#cbd5e1' },
-    'wrapped-text':        { title: 'Ko‘p qatorli', sub: '2 qatorgacha', cat: 'text', glow: '#facc15' },
-    'green-label':         { title: 'Yashil', sub: 'Yangi belgi', cat: 'label', glow: '#22c55e' },
-    'gold-label':          { title: 'Oltin', sub: 'Yangi belgi', cat: 'label', glow: '#f59e0b' },
-    'pink-label':          { title: 'Pushti', sub: 'Yangi belgi', cat: 'label', glow: '#ec4899' },
-    'cyan-label':          { title: 'Moviy', sub: 'Yangi belgi', cat: 'label', glow: '#06b6d4' },
-    'shield':              { title: 'Bayroq', sub: 'Qalqon belgi', cat: 'label', glow: '#3b82f6' },
-    'key':                 { title: 'Tugma', sub: '3D tugma', cat: 'label', glow: '#93c5fd' },
-    'em-fire':             { title: 'Olov', sub: 'Jonli alanga', cat: 'anim', glow: '#f97316' },
-    'em-heart':            { title: 'Yurak', sub: 'Uradigan yurak', cat: 'anim', glow: '#ff2e6e' },
-    'em-crown':            { title: 'Toj', sub: 'Oltin yozuv', cat: 'anim', glow: '#ffbe1a' },
-    'em-neon':             { title: 'Neon', sub: 'Yonuvchi ramka', cat: 'anim', glow: '#19e3ff' },
-    'em-chat':             { title: 'Xabar', sub: 'Suhbat pufagi', cat: 'anim', glow: '#1f8fff' },
-    'em-badge':            { title: 'Nishon', sub: 'Medal va lenta', cat: 'anim', glow: '#ffc22e' },
-    'em-gift':             { title: 'Sovg‘a', sub: 'Ochiladigan quti', cat: 'anim', glow: '#a24dff' },
-    'em-cloud':            { title: 'Bulut', sub: 'Quyosh va yomg‘ir', cat: 'anim', glow: '#5aa9f0' },
-    'em-wave':             { title: 'To‘lqin', sub: 'Suv to‘ladigan yozuv', cat: 'anim', glow: '#0a7bff' },
-    'em-cat':              { title: 'Mushuk', sub: 'Taxta ushlagan', cat: 'anim', glow: '#ff9d2e' },
-    'em-salute':           { title: 'Salyut', sub: 'Bayramona', cat: 'anim', glow: '#ff4d7e' },
-    'em-bolt':             { title: 'Chaqmoq', sub: 'Energiya', cat: 'anim', glow: '#ffd000' },
-    'em-stamp':            { title: 'Muhr', sub: 'Bosiladigan muhr', cat: 'anim', glow: '#e0202e' },
-    'em-newyear':          { title: 'Yangi yil', sub: 'Qalpoq va qor', cat: 'anim', glow: '#e8222f' },
-    'em-3d':               { title: '3D matn', sub: 'Hajmli yozuv', cat: 'anim', glow: '#ff5fae' },
-    'em-glitch':           { title: 'Glitch', sub: 'Ekran buzilishi', cat: 'anim', glow: '#00f0ff' },
-    'adaptive-bubble':     { title: 'Adaptiv xabar', sub: 'Pufakdan o‘yilgan yozuv', cat: 'adaptive', glow: '#a78bfa' },
-    'adaptive-heart':      { title: 'Adaptiv yurak', sub: 'Yurakdan o‘yilgan yozuv', cat: 'adaptive', glow: '#a78bfa' },
-    'adaptive-frame':      { title: 'Adaptiv ramka', sub: 'Aylanuvchi ramka', cat: 'adaptive', glow: '#a78bfa' },
-    'adaptive-text':       { title: 'Adaptiv matn', sub: 'Matn rangiga moslashadi', cat: 'adaptive', glow: '#a78bfa' }
+  // Shablon nomlari va toifalar — engine.js dan (botdagi bilan bir xil).
+  const SUBS = {
+    'emoji-card': 'Bitta harf va matn', 'bank-card': 'Ism va karta raqami', 'wrapped-text': 'Ikki qatorgacha matn',
+    'adaptive-text': 'Matn rangiga moslashadi', 'adaptive-bubble': 'Matn rangiga moslashadi', 'adaptive-heart': 'Matn rangiga moslashadi', 'adaptive-frame': 'Matn rangiga moslashadi'
   };
-  const metaOf = (template) => META[template.id] || { title: template.name, sub: template.pack === 'dev' ? '3D stiker' : template.shop ? 'Savdo stikeri' : '', cat: template.shop ? template.pack || 'shop' : 'label', glow: template.shop ? template.colorGroups[0].ref : BRAND };
-  const numberOf = (template) => engine().TEMPLATES.filter((t) => Boolean(t.shop) === Boolean(template.shop) && t.pack === template.pack).indexOf(template) + 1;
-  const CATS = [['all', '✨ Hammasi'], ['anim', '🔥 Yangi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn'], ['adaptive', '🌗 Adaptiv'], ['shop', '🛍 Savdo stikerlari'], ['dev', '👨‍💻 Dasturchilar 3D']];
+  const MODES = { emoji: ['all', 'anim', 'label', 'name', 'adaptive'], sticker: ['shop', 'dev'] };
+  const TABS = ['gallery', 'packs', 'download', 'premium'];
   const c = (r, g, b) => [r, g, b, 1];
   // Rangli belgilar uchun tayyor palitralar (base — asosiy, highlight — yaltirash, light — och).
   const PALETTES = [
@@ -70,14 +34,14 @@
   const SUGGEST = ['Salom', 'Love', 'Boss', 'Wow', 'OK!', 'Hey', 'Top', '2026', 'GG'];
 
   const state = {
-    profile: null, filter: 'all', screen: 'splash',
+    profile: null, mode: 'emoji', filter: 'all', sheetText: '', screen: 'splash',
     template: null, source: null, loadToken: 0,
     values: { text: '', letter: 'A', firstName: '', lastName: '', number: '' },
     thickness: 1.2, paletteId: null, palette: null, textSize: 1, groupColors: {}, highlight: null,
     anim: null, doneAnim: null, playing: true, bg: 'dark',
-    lastAnimation: null, busy: false, result: null, afterGate: null,
+    lastAnimation: null, busy: false, result: null, afterGate: null, packs: null,
     // Premium va "Emoji yuklab olish"
-    premium: null, premFrom: 'gallery', premView: 'offer', invoice: null, premTimer: null, premPending: null,
+    premium: null, premFrom: null, premView: 'offer', invoice: null, premTimer: null, premPending: null,
     dl: null, sheetItem: null, sheetAnim: null, sending: false
   };
 
@@ -134,29 +98,41 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
   // ---------------------------------------------------------------- Ekranlar va Telegram tugmalari
-  function show(name, { back = false } = {}) {
-    for (const el of document.querySelectorAll('.screen')) {
-      const active = el.id === `screen-${name}`;
-      el.classList.toggle('is-active', active);
-      el.classList.toggle('is-back', active && back);
-    }
+  function show(name) {
+    const from = state.screen;
+    if (from === 'gallery') state.galleryScroll = window.scrollY;
+    for (const el of document.querySelectorAll('.screen')) el.classList.toggle('is-active', el.id === `screen-${name}`);
     state.screen = name;
-    window.scrollTo(0, 0);
+    const tabs = TABS.includes(name) && !(name === 'premium' && state.premFrom);
+    $('tabbar').hidden = !tabs;
+    document.body.classList.toggle('has-tabs', tabs);
+    for (const b of $('tabbar').children) b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+    window.scrollTo(0, name === 'gallery' && from !== 'gallery' ? state.galleryScroll || 0 : 0); // varaqdagi joy yo'qolmaydi
+    try { tg?.setHeaderColor(name === 'gallery' ? VIOLET : 'bg_color'); } catch {}
+    if (name === 'gallery') refreshSheet();
     syncTelegramButtons();
+  }
+  function openTab(name) {
+    if (state.screen === name) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    haptic('select');
+    if (state.screen === 'premium') stopPremTimer();
+    if (name === 'premium') openPremium();
+    else if (name === 'packs') openPacks();
+    else show(name);
   }
   function syncTelegramButtons() {
     if (!IN_TG) return;
     const s = state.screen;
-    try { ['editor', 'done', 'download', 'premium'].includes(s) ? tg.BackButton.show() : tg.BackButton.hide(); } catch {}
+    try { ['editor', 'done'].includes(s) || (s === 'premium' && state.premFrom) ? tg.BackButton.show() : tg.BackButton.hide(); } catch {}
     const main = tg.MainButton;
     if (!main) return;
     if (s === 'editor') {
-      main.setParams({ text: '✨ To‘plamga qo‘shish', color: BRAND, text_color: '#ffffff', is_visible: true, has_shine_effect: true });
+      main.setParams({ text: 'Paketga qo‘shish', color: VIOLET, text_color: '#ffffff', is_visible: true, has_shine_effect: true });
       if (state.busy) main.showProgress(false); else main.hideProgress();
       validate() || state.busy ? main.disable() : main.enable();
     } else if (s === 'done' && state.result?.link) {
       main.hideProgress();
-      main.setParams({ text: '📦 To‘plamni ochish', color: BRAND, text_color: '#ffffff', is_visible: true, is_active: true, has_shine_effect: true });
+      main.setParams({ text: 'Paketni ochish', color: VIOLET, text_color: '#ffffff', is_visible: true, is_active: true, has_shine_effect: true });
     } else {
       main.hideProgress(); main.hide();
     }
@@ -169,85 +145,143 @@
     haptic('tap');
     if (!$('sheet').hidden) { closeSheet(); return; }
     if (state.screen === 'premium') { leavePremium(); return; }
-    if (state.screen === 'download') { renderPack(); show('gallery', { back: true }); return; }
-    if (state.screen === 'done') { show('editor', { back: true }); mountEditorAnim(); }
-    else if (state.screen === 'editor') { destroyAnim('anim'); show('gallery', { back: true }); }
+    if (state.screen === 'done') { show('editor'); mountEditorAnim(); }
+    else if (state.screen === 'editor') { destroyAnim('anim'); show('gallery'); }
   }
 
   // ---------------------------------------------------------------- Galereya
   function renderGallery() {
-    const p = state.profile;
-    $('userName').textContent = p?.name || 'do‘stim';
-    renderPack();
+    for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode));
+    if (!MODES[state.mode].includes(state.filter)) state.filter = MODES[state.mode][0];
     const filters = $('filters');
     filters.textContent = '';
-    for (const [id, label] of CATS) {
+    for (const id of MODES[state.mode]) {
       const chip = document.createElement('button');
-      chip.type = 'button'; chip.className = 'chip'; chip.textContent = label;
+      chip.type = 'button'; chip.className = 'chip'; chip.textContent = id === 'all' ? 'Hammasi' : engine().getCategory(id).name;
       chip.setAttribute('aria-pressed', String(state.filter === id));
       chip.addEventListener('click', () => {
         if (state.filter === id) return;
         haptic('select'); state.filter = id; storage.set('es-filter', id);
         for (const el of filters.children) el.setAttribute('aria-pressed', String(el === chip));
+        chip.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
         renderGrid();
       });
       filters.append(chip);
     }
     renderGrid();
   }
-  function renderPack() {
-    const pack = state.profile?.pack;
-    const card = $('packCard');
-    card.classList.toggle('is-empty', !pack);
-    if (pack) {
-      $('packTitle').textContent = pack.title;
-      $('packMeta').textContent = `${pack.count} / ${pack.max} emoji · ochish uchun bosing`;
-      requestAnimationFrame(() => { $('packBar').style.width = `${Math.min(100, (pack.count / pack.max) * 100)}%`; });
-    } else {
-      $('packTitle').textContent = 'Shaxsiy emoji to‘plam';
-      $('packMeta').textContent = 'Birinchi emojingizni yarating — to‘plam avtomatik ochiladi';
-      $('packBar').style.width = '0%';
-    }
-  }
+  const cards = new Map(); // tugma → shablon
   function renderGrid() {
     const grid = $('grid');
-    grid.textContent = '';
-    engine().TEMPLATES.forEach((template, index) => {
-      const meta = metaOf(template);
-      if (state.filter === 'all' ? template.shop : meta.cat !== state.filter) return;
+    cardObserver?.disconnect();
+    grid.textContent = ''; cards.clear();
+    const list = state.filter === 'all' ? MODES.emoji.slice(1).flatMap((id) => engine().getCategory(id).templates) : engine().getCategory(state.filter).templates;
+    for (const template of list) {
       const card = document.createElement('button');
-      card.type = 'button'; card.className = 'tpl'; card.setAttribute('role', 'listitem');
-      card.style.setProperty('--glow', meta.glow);
-      card.style.setProperty('--i', String(grid.children.length));
-      card.innerHTML =
-        `<span class="tpl-art"><img src="thumbs/${template.id}.webp" alt="" loading="lazy" decoding="async" width="160" height="160"><b class="tpl-no">${template.adaptive ? '🌗' : numberOf(template)}</b>${template.premium ? '<b class="tpl-prem">💎 Premium</b>' : ''}</span>` +
-        `<span class="tpl-name">${esc(meta.title)}</span><span class="tpl-sub">${esc(meta.sub)}</span>`;
-      card.addEventListener('click', () => { haptic('tap'); openTemplate(template, index); });
+      card.type = 'button'; card.className = 'stk'; card.setAttribute('role', 'listitem');
+      card.innerHTML = `<span class="stk-art"><img src="thumbs/${template.id}.webp" alt="" loading="lazy" decoding="async" width="240" height="240"></span>` +
+        `<span class="stk-name">${esc(template.name)}</span><span class="stk-note"></span>`;
+      card.addEventListener('click', () => { haptic('tap'); openTemplate(template); });
+      cards.set(card, template);
       grid.append(card);
-    });
+    }
+    refreshSheet();
+  }
+
+  // ---------------------------------------------------------------- Varaq: yozilgan matn har bir stikerda darhol ko'rinadi
+  // Faqat ekrandagi stikerlar navbat bilan chiziladi (bitta kadr) — telefon qizimaydi.
+  const CARD_SIZE = 240;
+  let cardObserver = null, sheetToken = 0, sheetTimer = null, sheetBusy = false;
+  const sheetQueue = new Set();
+  /** Varaqdagi matnni shablon qiymatlariga aylantiradi; matn to'g'ri kelmasa — null. */
+  function valuesFor(template, raw) {
+    const E = engine(), text = raw.trim();
+    if (!text) return null;
+    const first = [...text].find((ch) => /\p{L}/u.test(ch))?.toUpperCase();
+    const base = { text, title: '', letter: first && E.validLetter(first) ? first : 'A', firstName: 'Emoji', lastName: '', number: '0000 0000 0000 0000', phone: storage.get('es-phone') || '+998 90 000 00 00' };
+    if (template.bankCardTarget) return E.validName(text) && [...text].length <= 20 ? { ...base, firstName: text } : null;
+    return [...text].length <= E.textLengthLimit(template) && E.validText(template, E.normalizeText(template, text)) ? base : null;
+  }
+  function refreshSheet() {
+    const token = ++sheetToken, text = state.sheetText.trim();
+    sheetQueue.clear();
+    cardObserver?.disconnect();
+    $('sheetClear').hidden = !state.sheetText;
+    for (const [card, template] of cards) {
+      const fits = !text || Boolean(valuesFor(template, text));
+      card.classList.toggle('is-off', !fits);
+      card.querySelector('.stk-note').innerHTML = !fits ? ([...text].length > engine().textLengthLimit(template) ? `${engine().textLengthLimit(template)} belgigacha` : 'bu belgilar yo‘q') : template.premium ? '<b class="tag">Premium</b>' : '';
+      if ((!text || !fits) && card.dataset.text) { card.classList.remove('is-live'); card.querySelector('canvas')?.remove(); delete card.dataset.text; }
+    }
+    if (!text || !window.lottie || !window.IntersectionObserver || state.screen !== 'gallery') return;
+    cardObserver = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting || target.dataset.text === text || target.classList.contains('is-off')) sheetQueue.delete(target); else sheetQueue.add(target);
+      }
+      runSheetQueue(token, text);
+    }, { rootMargin: '120px' });
+    for (const card of cards.keys()) cardObserver.observe(card);
+  }
+  async function runSheetQueue(token, text) {
+    if (sheetBusy) return;
+    sheetBusy = true;
+    try {
+      await loadGlyphs();
+      while (sheetQueue.size && token === sheetToken && state.screen === 'gallery') {
+        const card = sheetQueue.values().next().value;
+        sheetQueue.delete(card);
+        const template = cards.get(card);
+        if (!template) continue;
+        try {
+          const canvas = await drawCard(template, text);
+          if (token !== sheetToken) break;
+          card.querySelector('canvas')?.remove();
+          card.querySelector('.stk-art').append(canvas);
+          card.classList.add('is-live'); card.dataset.text = text;
+        } catch (error) { console.warn('Varaq:', template.id, error.message); }
+        await nextFrame();
+      }
+    } catch {} finally {
+      sheetBusy = false;
+      if (sheetQueue.size && token !== sheetToken) runSheetQueue(sheetToken, state.sheetText.trim());
+    }
+  }
+  async function drawCard(template, text) {
+    const E = engine();
+    const animation = clone(await fetchJson(`templates/${template.file}`));
+    E.replaceText(animation, template, { ...valuesFor(template, text), thickness: 1.2, textSize: 1 });
+    if (template.adaptive) E.recolor(animation, { '#ffffff': '#8b5cf6' });
+    const box = document.createElement('div');
+    box.style.cssText = `position:fixed;left:-9999px;top:0;width:${CARD_SIZE}px;height:${CARD_SIZE}px`;
+    document.body.append(box);
+    const anim = window.lottie.loadAnimation({ container: box, renderer: 'canvas', loop: false, autoplay: false, animationData: animation,
+      rendererSettings: { preserveAspectRatio: 'xMidYMid meet', clearCanvas: true, dpr: 1 } });
+    try {
+      await nextFrame();
+      anim.goToAndStop(dieCut.frameFor(template, animation), true);
+      return dieCut(box.querySelector('canvas'), CARD_SIZE, dieCut.colorFor(template));
+    } finally { anim.destroy(); box.remove(); }
+  }
+  function setSheetText(value) {
+    state.sheetText = value;
+    storage.set('es-text', value.trim());
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(refreshSheet, 350);
+    $('sheetClear').hidden = !value;
   }
 
   // ---------------------------------------------------------------- Muharrir
   function defaultValues(template) {
-    const E = engine();
     const name = (state.profile?.name || '').trim();
-    const limit = E.textLengthLimit(template);
-    const nameOk = name && [...name].length <= limit && E.validText(template, name);
-    const firstName = name && E.validName(name) && [...name].length <= 20 ? name : 'Emoji';
-    const first = [...name][0]?.toUpperCase();
-    return {
-      text: storage.get(`es-text:${template.id}`) || (nameOk ? name : 'Emoji'),
-      letter: first && E.validLetter(first) ? first : 'A',
-      title: '', firstName, lastName: '', number: '0000 0000 0000 0000', phone: storage.get('es-phone') || '+998 90 000 00 00'
-    };
+    return valuesFor(template, state.sheetText) || valuesFor(template, name) || valuesFor(template, 'Emoji');
   }
   /** Premium shablon — avval bot Premium obunasi tekshiriladi. */
-  async function openTemplate(template, index) {
+  async function openTemplate(template) {
     if (template.premium && !state.premium?.premium) {
       await refreshPremium().catch(() => null); // botda hozirgina sotib olingan bo'lishi mumkin — har safar yangilanadi
-      if (!state.premium?.premium) { toast('💎 Bu shablon — faqat Premium obunachilar uchun'); openPremium(); return; }
+      if (!state.premium?.premium) { toast('Bu shablon Premium’da ochiladi'); openPremium('gallery'); return; }
     }
-    openEditor(template, index);
+    openEditor(template);
   }
   // ---------------------------------------------------------------- Ranglar (customColors): 3 ta — asosiy, ikkinchi, yozuv
   // Guruhdagi boshqa soyalar tanlangan rangga qarab avtomatik o'zgaradi (engine.groupColorMap).
@@ -270,6 +304,13 @@
     }
     $('colorsReset').hidden = !Object.keys(state.groupColors).length;
   }
+  function openPane(name) {
+    for (const tab of $('edTabs').children) {
+      const active = tab.dataset.pane === name;
+      tab.setAttribute('aria-selected', String(active));
+      $(`pane-${tab.dataset.pane}`).hidden = !active;
+    }
+  }
   function buildColors() {
     const t = state.template, block = $('colorsBlock'), box = $('colorList');
     block.hidden = !t?.customColors || !t.colorGroups;
@@ -281,7 +322,7 @@
       row.innerHTML =
         `<label class="crow-pick">${group.id === 'text' ? '<b>Aa</b>' : ''}<input type="color" aria-label="${esc(group.name)}"></label>` +
         `<span class="crow-info"><b>${esc(group.name)}</b><small>${esc(group.hint || '')}</small></span>` +
-        `<button class="crow-show" type="button" aria-label="Qayerda ekanini ko‘rsatish">👁</button>`;
+        `<button class="crow-show" type="button" aria-label="Qayerda ekanini ko‘rsatish">Qayerda?</button>`;
       const input = row.querySelector('input');
       input.addEventListener('input', (e) => {
         stopHighlight(false);
@@ -302,7 +343,7 @@
     clearTimeout(highlightTimer);
     state.highlight = group.colors;
     const stage = $('stage');
-    stage.dataset.hl = `👆 ${group.name}`;
+    stage.dataset.hl = group.name;
     stage.classList.add('is-hl');
     for (const row of $('colorList').children) row.classList.toggle('is-shown', row.dataset.group === group.id);
     render();
@@ -341,8 +382,7 @@
       box.append(b);
     });
   }
-  async function openEditor(template, index) {
-    const meta = metaOf(template);
+  async function openEditor(template) {
     state.template = template;
     state.values = defaultValues(template);
     state.thickness = Number(storage.get('es-thick')) || 1.2;
@@ -350,9 +390,8 @@
     const paletteId = PALETTE_OF_TEMPLATE[template.id];
     state.paletteId = template.colorPalette ? paletteId : null;
     state.palette = template.colorPalette ? clone(PALETTES.find((p) => p.id === paletteId)) : null;
-    $('edNo').textContent = template.adaptive ? '🌗' : String(numberOf(template));
-    $('edName').textContent = meta.title || template.name;
-    $('edSub').textContent = meta.sub || '';
+    $('edName').textContent = template.name;
+    $('edSub').textContent = SUBS[template.id] || ''; $('edSub').hidden = !SUBS[template.id];
     $('thick').value = String(state.thickness); $('thickOut').textContent = state.thickness.toFixed(1);
     state.groupColors = {}; state.highlight = null;
     clearTimeout(highlightTimer); $('stage').classList.remove('is-hl');
@@ -360,6 +399,9 @@
     buildSwatches();
     buildSizes();
     buildColors();
+    $('edTabs').querySelector('[data-pane="color"]').hidden = $('paletteBlock').hidden && $('colorsBlock').hidden;
+    openPane('text');
+    setMsg('');
     $('stage').classList.remove('is-ready');
     destroyAnim('anim');
     show('editor');
@@ -395,16 +437,16 @@
       const row = document.createElement('div'); row.className = 'row-2';
       row.append(field({ id: 'fFirst', label: 'Ism', value: v.firstName, max: 20, placeholder: 'Ism' }),
                  field({ id: 'fLast', label: 'Familiya', value: v.lastName, max: 20, placeholder: 'ixtiyoriy' }));
-      box.append(row, field({ id: 'fNumber', label: 'Karta raqami (bezak uchun)', value: v.number, kind: 'num', placeholder: '0000 0000 0000 0000' }));
+      box.append(row, field({ id: 'fNumber', label: 'Karta raqami — faqat bezak, haqiqiysini yozmang', value: v.number, kind: 'num', placeholder: '0000 0000 0000 0000' }));
     } else {
-      const textField = field({ id: 'fText', label: t.wrappedTextTarget ? 'Matn (Enter — yangi qator)' : t.shop ? 'Pastdagi yozuv' : 'Emoji ichidagi yozuv', value: v.text, max: limit,
+      const textField = field({ id: 'fText', label: t.wrappedTextTarget ? 'Matn (Enter — yangi qator)' : t.shop ? 'Pastdagi yozuv' : 'Matn', value: v.text, max: limit,
         kind: t.wrappedTextTarget ? 'area' : 'text', placeholder: 'Emoji' });
       if (t.vectorTextTarget) {
-        const row = document.createElement('div'); row.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end';
+        const row = document.createElement('div'); row.className = 'with-letter';
         row.append(textField, field({ id: 'fLetter', label: 'Harf', value: v.letter, extraClass: 'input-letter' }));
         box.append(row);
       } else {
-        if (t.title) box.append(field({ id: 'fTitle', label: 'Asosiy matn (*so‘z* — ramkada, bo‘sh — asl matn)', value: v.title, max: E.SHOP_TITLE.maxLength, kind: 'area', placeholder: t.title }));
+        if (t.title) box.append(field({ id: 'fTitle', label: 'Asosiy matn (*so‘z* ramkada chiqadi)', value: v.title, max: E.SHOP_TITLE.maxLength, kind: 'area', placeholder: t.title }));
         box.append(textField);
       }
       if (t.phone) box.append(field({ id: 'fPhone', label: 'Telefon raqam', value: v.phone, placeholder: '+998 90 123 45 67' }));
@@ -414,7 +456,7 @@
         const words = [...new Set([name, ...SUGGEST].filter((w) => w && [...w].length <= limit && E.validText(t, w)))];
         for (const word of words) {
           const b = document.createElement('button');
-          b.type = 'button'; b.textContent = word; if (word === name) b.className = 'is-me';
+          b.type = 'button'; b.textContent = word;
           b.addEventListener('click', () => { haptic('select'); $('fText').value = word; onInput(); });
           sugg.append(b);
         }
@@ -481,10 +523,14 @@
     updateCounters();
     const error = validate();
     for (const el of document.querySelectorAll('#fields .input')) el.classList.remove('is-bad');
-    if (error && event?.target?.classList) event.target.classList.add('is-bad');
+    if (error && event?.target?.classList?.contains('input')) event.target.classList.add('is-bad');
     setMsg(error, Boolean(error));
     syncTelegramButtons();
-    if (state.template && !state.template.bankCardTarget) storage.set(`es-text:${state.template.id}`, state.values.text);
+    // Matn varaq bilan bitta: galereyaga qaytganda ham shu yozuv turadi.
+    if (!error) {
+      const text = (state.template.bankCardTarget ? state.values.firstName : state.values.text).replace(/\s+/g, ' ').trim();
+      state.sheetText = text; $('sheetText').value = text; storage.set('es-text', text);
+    }
     clearTimeout(renderTimer);
     if (!error) renderTimer = setTimeout(render, 110);
   }
@@ -528,7 +574,7 @@
     const key = which === 'anim' ? 'anim' : 'doneAnim';
     try { state[key]?.destroy(); } catch {}
     state[key] = null;
-    $(which === 'anim' ? 'anim' : 'doneAnim').textContent = '';
+    $(key).textContent = '';
   }
   function mountLottie(containerId, data, { play = true, frame = 0 } = {}) {
     if (!window.lottie) return null;
@@ -592,20 +638,20 @@
     if (state.busy) return;
     readValues();
     const error = validate();
-    if (error) { haptic('error'); setMsg(error, true); return; }
+    if (error) { haptic('error'); openPane('text'); setMsg(error, true); return; }
     state.busy = true; syncTelegramButtons();
     $('ctaBtn').disabled = true;
-    setMsg(`${state.template.shop ? 'Stiker' : 'Emoji'} to‘plamga qo‘shilmoqda…`);
+    setMsg(`${state.template.shop ? 'Stiker' : 'Emoji'} paketga qo‘shilmoqda…`);
     try {
       const result = await api('emoji', bodyForApi());
       if (!result.ok) {
         if (result.reason === 'subscribe') { state.afterGate = 'editor'; showGate(result.subscribe || []); return; }
-        if (result.reason === 'premium') { toast('💎 Bu shablon — faqat Premium obunachilar uchun'); openPremium(); return; }
-        if (result.reason === 'limit') { toast('🔢 ' + (result.error || 'Bepul limit tugadi')); openPremium(); return; }
+        if (result.reason === 'premium') { toast('Bu shablon Premium’da ochiladi'); openPremium('editor'); return; }
+        if (result.reason === 'limit') { toast('Bepul limit tugadi. Premium bilan cheksiz'); openPremium('editor'); return; }
         throw new Error(result.error || 'Xatolik yuz berdi.');
       }
       state.result = result;
-      if (state.profile && !state.template.shop) state.profile.pack = { link: result.link, title: result.title, count: result.count, max: result.max };
+      state.packs = null;
       setMsg('');
       showDone(result);
     } catch (err) {
@@ -621,24 +667,22 @@
 
   // ---------------------------------------------------------------- Tayyor
   function showDone(result) {
-    $('doneTitle').textContent = result.created ? 'To‘plamingiz tayyor! 🎉' : 'To‘plamga qo‘shildi!';
-    $('doneMeta').textContent = `${result.title} · ${result.count}/${result.max}`;
-    $('doneBar').style.width = '0%';
+    $('doneTitle').textContent = `${state.template.shop ? 'Stiker' : 'Emoji'} tayyor!`;
+    $('doneMeta').textContent = `${result.created ? 'Yangi paketingiz yaratildi' : 'Paketingizga qo‘shildi'}: ${result.count}/${result.max}`;
+    $('doneTip').textContent = result.created ? 'Paketni bir marta qo‘shib oling — keyingilari unga o‘zi tushadi.' : 'Botga ham yuborildi.';
     $('openPackBtn').hidden = IN_TG && Boolean(tg.MainButton); // Telegram'da — pastki tugma
     $('doneFilesBtn').hidden = !(result.packName && result.customEmojiId);
     destroyAnim('doneAnim');
     show('done');
     state.doneAnim = mountLottie('doneAnim', state.lastAnimation, { play: true });
-    requestAnimationFrame(() => { $('doneBar').style.width = `${Math.min(100, (result.count / result.max) * 100)}%`; });
     confetti();
     haptic('success');
-    renderPack();
   }
   function confetti() {
     const box = $('confetti');
     box.textContent = '';
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const colors = ['#7c5cff', '#ff4fbf', '#ffd84d', '#4dd2ff', '#4dff88', '#ffffff'];
+    const colors = ['#5b3fd9', '#ff4fbf', '#ffd93d', '#ffffff'];
     for (let i = 0; i < 56; i++) {
       const p = document.createElement('i');
       p.style.left = `${Math.random() * 100}%`;
@@ -740,18 +784,63 @@
     }
   }
 
-  // ---------------------------------------------------------------- Emoji yuklab olish
-  const KIND_LABEL = { tgs: 'TGS', webm: 'VIDEO', webp: 'RASM' };
-  function setDlMsg(text, error = false) { const m = $('dlMsg'); m.textContent = text; m.classList.toggle('is-error', error); }
-  function openDownload() {
-    haptic('tap');
-    show('download');
-    if (!state.dl) setDlMsg('Havolani emoji to‘plamdagi «Ulashish» tugmasidan olasiz.');
+  // ---------------------------------------------------------------- Paketlarim
+  const KIND_LABEL = { tgs: 'Animatsiya', webm: 'Video', webp: 'Rasm' };
+  function emojiCell(set, item) {
+    const cell = document.createElement('button');
+    cell.type = 'button'; cell.className = 'emoji-cell';
+    cell.setAttribute('aria-label', `${KIND_LABEL[item.kind]} ${item.emoji}`);
+    if (item.thumb) {
+      const img = document.createElement('img');
+      img.src = item.thumb; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      img.onerror = () => { img.remove(); cell.prepend(item.emoji || '✨'); };
+      cell.append(img);
+    } else cell.append(item.emoji || '✨');
+    cell.addEventListener('click', () => { haptic('tap'); openSheet({ set, ...item }); });
+    return cell;
   }
+  async function openPacks() {
+    show('packs');
+    const box = $('packList');
+    if (state.packs) return renderPacks();
+    box.innerHTML = '<div class="empty"><span class="dots"><i></i><i></i><i></i></span></div>';
+    try {
+      const result = await api('packs');
+      if (!result.ok) {
+        if (result.reason === 'subscribe') { state.afterGate = 'packs'; showGate(result.subscribe || []); return; }
+        throw new Error(result.error || 'Paketlarni olib bo‘lmadi.');
+      }
+      state.packs = result.packs;
+      renderPacks();
+    } catch (error) {
+      box.innerHTML = `<div class="empty"><p>${esc(error.message || 'Internet aloqasini tekshiring.')}</p><button class="soft" type="button">Qayta urinish</button></div>`;
+      box.querySelector('button').addEventListener('click', openPacks);
+    }
+  }
+  function renderPacks() {
+    const box = $('packList');
+    box.textContent = '';
+    if (!state.packs.length) {
+      box.innerHTML = '<div class="empty"><img src="thumbs/em-gift.webp" alt=""><p>Hali paketingiz yo‘q. Birinchi emojini yasang — paket o‘zi ochiladi.</p><button class="cta" type="button">Emoji yasash</button></div>';
+      box.querySelector('button').addEventListener('click', () => openTab('gallery'));
+      return;
+    }
+    for (const pack of state.packs) {
+      const row = document.createElement('section');
+      row.className = 'pack';
+      row.innerHTML = `<div class="pack-head"><div><b>${esc(pack.title)}</b><small>${pack.count}/${pack.max}</small></div><button class="soft" type="button">Ochish</button></div><div class="emoji-grid"></div>`;
+      row.querySelector('.soft').addEventListener('click', () => { haptic('tap'); openLink(pack.link); });
+      row.querySelector('.emoji-grid').append(...pack.items.map((item) => emojiCell(pack.name, item)));
+      box.append(row);
+    }
+  }
+
+  // ---------------------------------------------------------------- Emoji yuklab olish
+  function setDlMsg(text, error = false) { const m = $('dlMsg'); m.textContent = text; m.classList.toggle('is-error', error); }
   async function loadPack(body) {
     const btn = $('packLoad');
-    btn.disabled = true; $('myPackBtn').disabled = true;
-    setDlMsg('To‘plam yuklanmoqda…');
+    btn.disabled = true;
+    setDlMsg('Paket yuklanmoqda…');
     try {
       const result = await api('pack', body);
       if (!result.ok) {
@@ -759,15 +848,15 @@
         throw new Error(result.error || 'Xatolik yuz berdi.');
       }
       state.dl = result;
-      if (!body.mine) storage.set('es-pack-link', result.link);
+      storage.set('es-pack-link', result.link);
       renderDlGrid();
-      setDlMsg('Emojini bosing — ko‘rinadi va faylini olasiz.');
+      setDlMsg('Emojini bosing — kattaroq ko‘rasiz va faylini olasiz.');
       haptic('success');
     } catch (err) {
       haptic('error');
       setDlMsg(err.message, true);
     } finally {
-      btn.disabled = false; $('myPackBtn').disabled = false;
+      btn.disabled = false;
     }
   }
   function renderDlGrid() {
@@ -777,22 +866,7 @@
     $('dlCount').textContent = `${d.items.length} ta`;
     const grid = $('dlGrid');
     grid.textContent = '';
-    d.items.forEach((item, i) => {
-      const cell = document.createElement('button');
-      cell.type = 'button'; cell.className = 'emoji-cell'; cell.setAttribute('role', 'listitem');
-      cell.style.setProperty('--i', String(i));
-      cell.setAttribute('aria-label', item.emoji || 'emoji');
-      if (item.thumb) {
-        const img = document.createElement('img');
-        img.src = item.thumb; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-        img.onerror = () => { img.remove(); cell.prepend(item.emoji || '✨'); };
-        cell.append(img);
-      } else cell.append(item.emoji || '✨');
-      const tag = document.createElement('span'); tag.className = 'kind'; tag.textContent = KIND_LABEL[item.kind] || '';
-      cell.append(tag);
-      cell.addEventListener('click', () => { haptic('tap'); openSheet({ set: d.name, ...item }); });
-      grid.append(cell);
-    });
+    grid.append(...d.items.map((item) => emojiCell(d.name, item)));
   }
 
   // --- Ko'rinish oynasi (bitta emoji) ---
@@ -807,7 +881,7 @@
   function sheetButton() {
     const btn = $('sheetSend');
     const premium = state.premium?.premium;
-    btn.textContent = state.sending ? '⏳ Yuborilmoqda…' : premium ? '📥 TGS + PNG yuborish' : '💎 Premium bilan yuklab olish';
+    btn.textContent = state.sending ? 'Yuborilmoqda…' : premium ? 'TGS va PNG yuborish' : 'Premium bilan yuklab olish';
     btn.disabled = state.sending || !state.sheetItem?.ready;
   }
   /** item: { set, key, kind, emoji } (to'plamdan) yoki { set, key, kind:'tgs', animation, own:true } (yaratilgan emoji). */
@@ -815,7 +889,7 @@
     closeSheet();
     state.sheetItem = { ...item, ready: false };
     $('sheet').hidden = false;
-    $('sheetMeta').textContent = `${item.emoji ? item.emoji + ' · ' : ''}${KIND_LABEL[item.kind] || ''} · yuklanmoqda…`;
+    $('sheetMeta').textContent = 'Yuklanmoqda…';
     sheetButton();
     if (!state.premium) refreshPremium().then(sheetButton).catch(() => {});
     const art = $('sheetArt');
@@ -840,26 +914,27 @@
         art.append(media);
       }
       current.ready = true;
-      $('sheetMeta').textContent = `${item.emoji ? item.emoji + ' · ' : ''}${data.kind === 'tgs' ? 'Animatsion (TGS)' : data.kind === 'webm' ? 'Video (WEBM)' : 'Rasm (WEBP)'} → + PNG`;
+      $('sheetMeta').textContent = 'Fayllar bot bilan suhbatingizga keladi.';
     } catch (err) {
       $('sheetMeta').textContent = err.message;
     }
+    if (state.sheetItem?.key !== item.key) return;
     sheetButton();
   }
   async function sendSheet() {
     const item = state.sheetItem;
     if (!item?.ready || state.sending) return;
-    if (!state.premium?.premium) { haptic('tap'); closeSheet(); openPremium(); return; }
+    if (!state.premium?.premium) { haptic('tap'); closeSheet(); openPremium(state.screen); return; }
     state.sending = true; sheetButton();
     try {
       const png = await makePng(item);
       const result = await api('sticker/send', { set: item.set, key: item.key, png });
       if (!result.ok) {
-        if (result.reason === 'premium') { closeSheet(); openPremium(); return; }
+        if (result.reason === 'premium') { closeSheet(); openPremium(state.screen); return; }
         throw new Error(result.error || 'Yuborib bo‘lmadi.');
       }
       haptic('success');
-      toast(png ? '✅ TGS va PNG botga yuborildi' : '✅ Fayl botga yuborildi (PNG chizilmadi)');
+      toast(png ? 'Fayllar botga yuborildi' : 'Fayl botga yuborildi (PNG chizilmadi)');
       closeSheet();
     } catch (err) {
       haptic('error');
@@ -885,23 +960,21 @@
     const result = await api('premium');
     if (!result.ok) throw new Error(result.error || 'Xatolik');
     state.premium = result;
-    const label = $('premState');
-    label.textContent = result.admin ? 'admin' : result.premium ? `faol · ${fmtDate(result.until)} gacha` : result.onSale ? `${fmtSum(result.price)} so‘m / ${result.days} kun` : 'ko‘rish';
-    label.classList.toggle('is-on', Boolean(result.premium));
     return result;
   }
   function stopPremTimer() { clearInterval(state.premTimer); state.premTimer = null; }
   function leavePremium() {
     stopPremTimer();
-    const to = state.premFrom;
-    if (to === 'download') show('download', { back: true });
-    else if (to === 'done') { show('done', { back: true }); }
-    else { renderPack(); show('gallery', { back: true }); }
+    const to = state.premFrom || 'gallery';
+    state.premFrom = null;
+    show(to);
+    if (to === 'editor') mountEditorAnim();
   }
-  async function openPremium() {
-    state.premFrom = ['download', 'done'].includes(state.screen) ? state.screen : 'gallery';
+  /** from — qaytiladigan ekran (null — pastki menyudan ochilgan). */
+  async function openPremium(from = null) {
+    state.premFrom = from;
     show('premium');
-    $('premBody').innerHTML = '<span class="dots" style="justify-self:center"><i></i><i></i><i></i></span>';
+    $('premBody').innerHTML = '<div class="empty"><span class="dots"><i></i><i></i><i></i></span></div>';
     try {
       await refreshPremium();
       state.premView = state.premium.premium ? 'active' : 'offer';
@@ -914,56 +987,56 @@
   function renderPremium() {
     const p = state.premium || {}, inv = state.invoice, body = $('premBody');
     const status = $('premStatus');
-    status.textContent = p.admin ? '👑 Admin — cheklovsiz' : p.premium ? `✅ Faol — ${fmtDate(p.until)} gacha` : 'Faol emas';
+    status.textContent = p.admin ? 'Siz adminsiz — hammasi ochiq' : p.premium ? `Faol: ${fmtDate(p.until)} gacha` : state.premView === 'offer' ? 'Hozir bepul tarifdasiz. Premium bilan:' : 'Karta orqali to‘lov';
+    $('premPerks').hidden = !['active', 'offer'].includes(state.premView);
     status.classList.toggle('is-on', Boolean(p.premium));
     const view = state.premView;
     if (view === 'active' || view === 'offer') {
       let html = '';
-      if (p.onSale) html += `<div class="price"><b>${fmtSum(p.price)}</b><span>so‘m / ${p.days} kun</span></div>`;
-      if (p.admin) html += '<p class="hint">Adminlarga premium shart emas.</p>';
-      else if (p.onSale) html += premButton('premBuy', p.premium ? '🔄 Uzaytirish' : '💳 Sotib olish');
-      else if (!p.premium) html += '<p class="hint">Premium hozircha sotuvda emas. Keyinroq urinib ko‘ring.</p>';
-      if (p.premium) html += premButton('premToDl', '📥 Emoji yuklab olish', 'soft');
+      if (p.onSale) html += `<div class="price"><b>${fmtSum(p.price)}</b><span>so‘m, ${p.days} kun</span></div>`;
+      if (!p.admin && p.onSale) html += premButton('premBuy', p.premium ? 'Uzaytirish' : 'Sotib olish');
+      else if (!p.premium) html += '<p class="hint">Hozircha sotuvda emas. Botdagi «Do‘stlar» bo‘limida bepul olish mumkin.</p>';
+      if (p.premium) html += premButton('premToDl', 'Emoji yuklab olish', 'soft');
       body.innerHTML = html;
     } else if (view === 'invoice') {
       body.innerHTML =
         '<div class="pay-card">' +
-          `<div class="pay-row"><small>💳 Karta raqami</small><button class="copy" type="button" data-copy="${esc(inv.card.replace(/\s/g, ''))}"><b>${esc(inv.card)}</b><em>Nusxa</em></button></div>` +
-          (inv.holder ? `<div class="pay-row"><small>👤 Karta egasi</small><b>${esc(inv.holder)}</b></div>` : '') +
-          `<div class="pay-row"><small>💰 Aynan shu summani o‘tkazing</small><button class="copy is-amount" type="button" data-copy="${inv.amount}"><b>${esc(inv.amountText)} so‘m</b><em>Nusxa</em></button></div>` +
-          `<p class="warn">⚠️ Summa aniq <b>${esc(inv.amountText)}</b> bo‘lsin (${fmtSum(inv.price)} emas) — to‘lov shu summa orqali avtomatik topiladi.</p>` +
-          `<p class="hint">Hisob ${fmtTime(inv.expiresAt)} gacha amal qiladi · ${inv.days} kun</p>` +
+          `<div class="pay-row"><small>Karta raqami</small><button class="copy" type="button" data-copy="${esc(inv.card.replace(/\s/g, ''))}"><b>${esc(inv.card)}</b><em>Nusxalash</em></button></div>` +
+          (inv.holder ? `<div class="pay-row"><small>Karta egasi</small><b>${esc(inv.holder)}</b></div>` : '') +
+          `<div class="pay-row"><small>Summa</small><button class="copy is-amount" type="button" data-copy="${inv.amount}"><b>${esc(inv.amountText)} so‘m</b><em>Nusxalash</em></button></div>` +
+          `<p class="warn">Aynan <b>${esc(inv.amountText)} so‘m</b> o‘tkazing, ${fmtSum(inv.price)} emas: to‘lov shu summa orqali o‘zi topiladi.</p>` +
+          `<p class="hint">Hisob ${fmtTime(inv.expiresAt)} gacha amal qiladi</p>` +
         '</div>' +
-        premButton('premPaid', '✅ To‘lov qildim') +
+        premButton('premPaid', 'To‘lov qildim') +
         premButton('premBack', 'Orqaga', 'soft');
     } else if (view === 'wait') {
       body.innerHTML =
         '<div class="state-card">' +
           '<div class="ring" id="premRing"><b id="premLeft">60</b><small>soniya</small></div>' +
           '<h3>To‘lov tekshirilmoqda…</h3>' +
-          `<p>${esc(inv.amountText)} so‘m · karta bildirishnomasi kelishi bilan premium yoqiladi</p>` +
+          `<p>${esc(inv.amountText)} so‘m tushishi bilan Premium yoqiladi</p>` +
         '</div>';
     } else if (view === 'notfound') {
       body.innerHTML =
-        '<div class="state-card"><div class="state-icon">⚠️</div><h3>To‘lov 1 daqiqada topilmadi</h3>' +
-        `<p>Pulni aynan <b>${esc(inv.amountText)} so‘m</b> qilib o‘tkazgan bo‘lsangiz — adminga so‘rov yuboring, u qo‘lda tekshiradi.</p></div>` +
-        premButton('premAsk', '📨 Adminga so‘rov yuborish') +
-        premButton('premRecheck', '🔄 Qayta tekshirish', 'soft');
+        '<div class="state-card"><h3>To‘lov hali topilmadi</h3>' +
+        `<p>Aynan <b>${esc(inv.amountText)} so‘m</b> o‘tkazgan bo‘lsangiz, adminga so‘rov yuboring — qo‘lda tekshiradi.</p></div>` +
+        premButton('premAsk', 'Adminga so‘rov yuborish') +
+        premButton('premRecheck', 'Qayta tekshirish', 'soft');
     } else if (view === 'asked') {
       body.innerHTML =
-        '<div class="state-card"><div class="state-icon">📨</div><h3>So‘rov adminga yuborildi</h3>' +
+        '<div class="state-card"><h3>So‘rov adminga yuborildi</h3>' +
         '<p>Admin kartani tekshirib tasdiqlagach, premium yoqiladi va botda xabar olasiz.</p></div>' +
-        premButton('premRecheck', '🔄 Tekshirish', 'soft');
+        premButton('premRecheck', 'Qayta tekshirish', 'soft');
     } else if (view === 'expired') {
       body.innerHTML =
-        '<div class="state-card"><div class="state-icon">⌛</div><h3>Hisob muddati tugagan</h3>' +
+        '<div class="state-card"><h3>Hisob muddati tugagan</h3>' +
         '<p>Pul o‘tkazgan bo‘lsangiz — adminga so‘rov yuboring. Aks holda yangi hisob oching.</p></div>' +
-        premButton('premAsk', '📨 Adminga so‘rov yuborish') +
-        premButton('premBuy', '💳 Yangi hisob', 'soft');
+        premButton('premAsk', 'Adminga so‘rov yuborish') +
+        premButton('premBuy', 'Yangi hisob ochish', 'soft');
     } else if (view === 'paid') {
       body.innerHTML =
-        `<div class="state-card"><div class="state-icon">🎉</div><h3>Premium yoqildi!</h3><p>${p.until ? fmtDate(p.until) + ' gacha faol.' : ''} Endi emojilarni TGS va PNG qilib olasiz.</p></div>` +
-        premButton('premToDl', '📥 Emoji yuklab olish');
+        `<div class="state-card"><h3>Premium yoqildi!</h3><p>${p.until ? fmtDate(p.until) + ' gacha faol.' : ''} Endi emojilarni TGS va PNG qilib olasiz.</p></div>` +
+        premButton('premToDl', 'Emoji yuklab olish');
     }
   }
   async function premBuy() {
@@ -1045,20 +1118,18 @@
       document.body.append(t); t.select(); try { document.execCommand('copy'); } catch {} t.remove();
     }
     haptic('success');
-    toast('📋 Nusxa olindi');
+    toast('Nusxalandi');
   }
   function bindStudioExtras() {
-    $('dlOpen').addEventListener('click', openDownload);
-    $('premOpen').addEventListener('click', () => { haptic('tap'); openPremium(); });
+    $('tabbar').addEventListener('click', (e) => { const tab = e.target.closest('button')?.dataset.tab; if (tab) openTab(tab); });
     $('packLoad').addEventListener('click', () => {
       const link = $('packLink').value.trim();
-      if (!link) { setDlMsg('Havolani kiriting.', true); $('packLink').focus(); return; }
+      if (!link) { setDlMsg('Avval paket havolasini qo‘ying.', true); $('packLink').focus(); return; }
       $('packLink').blur();
       loadPack({ link });
     });
     $('packLink').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('packLoad').click(); } });
     $('packLink').value = storage.get('es-pack-link') || '';
-    $('myPackBtn').addEventListener('click', () => { haptic('tap'); loadPack({ mine: true }); });
     $('pasteBtn').addEventListener('click', async () => {
       haptic('tap');
       try {
@@ -1081,7 +1152,7 @@
       else if (id === 'premRecheck') premWait();
       else if (id === 'premAsk') premAsk();
       else if (id === 'premBack') { haptic('tap'); state.premView = state.premium?.premium ? 'active' : 'offer'; renderPremium(); }
-      else if (id === 'premToDl') { haptic('tap'); stopPremTimer(); state.premFrom = 'gallery'; show('download'); }
+      else if (id === 'premToDl') { haptic('tap'); stopPremTimer(); state.premFrom = null; show('download'); }
     });
   }
 
@@ -1092,7 +1163,7 @@
     for (const ch of list) {
       const a = document.createElement('a');
       a.className = 'gate-item'; a.href = ch.url;
-      a.innerHTML = `<span>${ch.type === 'channel' ? '📢' : '👥'}</span><b>${esc(ch.title)}</b><em>Obuna ↗</em>`;
+      a.innerHTML = `<b>${esc(ch.title)}</b><em>Obuna bo‘lish</em>`;
       a.addEventListener('click', (e) => { e.preventDefault(); haptic('tap'); openLink(ch.url); });
       box.append(a);
     }
@@ -1106,9 +1177,10 @@
       if (!profile.ok) throw new Error(profile.error || 'Xatolik');
       state.profile = profile;
       if (profile.subscribe?.length) { haptic('error'); alertBox('Hali hammasiga obuna bo‘lmadingiz.'); showGate(profile.subscribe); return; }
-      haptic('success'); toast('Rahmat! Obuna tasdiqlandi ✅');
-      if (state.afterGate === 'editor' && state.template) { show('editor', { back: true }); mountEditorAnim(); }
-      else if (state.afterGate === 'download') show('download', { back: true });
+      haptic('success'); toast('Rahmat! Obuna tasdiqlandi');
+      if (state.afterGate === 'editor' && state.template) { show('editor'); mountEditorAnim(); }
+      else if (state.afterGate === 'download') show('download');
+      else if (state.afterGate === 'packs') openPacks();
       else if (state.afterGate === 'premium') openPremium();
       else { renderGallery(); show('gallery'); }
       state.afterGate = null;
@@ -1125,11 +1197,16 @@
     show('info');
   }
   function bindStatic() {
-    $('packCard').addEventListener('click', () => {
-      haptic('tap');
-      const pack = state.profile?.pack;
-      if (pack) openLink(pack.link); else { toast('Shablonni tanlang va birinchi emojingizni yarating ✨'); $('grid').scrollIntoView({ behavior: 'smooth' }); }
+    $('sheetText').addEventListener('input', (e) => setSheetText(e.target.value));
+    $('sheetText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+    $('sheetClear').addEventListener('click', () => { haptic('tap'); $('sheetText').value = ''; setSheetText(''); $('sheetText').focus(); });
+    $('modes').addEventListener('click', (e) => {
+      const mode = e.target.closest('button')?.dataset.mode;
+      if (!mode || mode === state.mode) return;
+      haptic('select'); state.mode = mode; storage.set('es-mode', mode);
+      renderGallery();
     });
+    $('edTabs').addEventListener('click', (e) => { const pane = e.target.closest('button')?.dataset.pane; if (pane) { haptic('select'); openPane(pane); } });
     $('thick').addEventListener('input', (e) => {
       state.thickness = Math.round(Number(e.target.value) * 10) / 10;
       $('thickOut').textContent = state.thickness.toFixed(1);
@@ -1162,8 +1239,8 @@
     });
     $('ctaBtn').addEventListener('click', submit);
     $('openPackBtn').addEventListener('click', () => openLink(state.result?.link));
-    $('againBtn').addEventListener('click', () => { haptic('tap'); show('editor', { back: true }); mountEditorAnim(); $('fText')?.select(); });
-    $('galleryBtn').addEventListener('click', () => { haptic('tap'); destroyAnim('anim'); renderPack(); show('gallery', { back: true }); });
+    $('againBtn').addEventListener('click', () => { haptic('tap'); show('editor'); openPane('text'); mountEditorAnim(); $('fText')?.select(); });
+    $('galleryBtn').addEventListener('click', () => { haptic('tap'); destroyAnim('anim'); show('gallery'); });
     $('gateCheck').addEventListener('click', recheckGate);
     bindStudioExtras();
   }
@@ -1178,12 +1255,15 @@
       state.bg = savedBg; $('stage').dataset.bg = savedBg;
       for (const x of document.querySelectorAll('.bg-switch button')) x.setAttribute('aria-pressed', String(x.dataset.bg === savedBg));
     }
-    state.filter = CATS.some(([id]) => id === storage.get('es-filter')) ? storage.get('es-filter') : 'all';
+    state.mode = MODES[storage.get('es-mode')] ? storage.get('es-mode') : 'emoji';
+    state.filter = storage.get('es-filter') || 'all';
+    state.sheetText = (storage.get('es-text') || '').slice(0, 16);
+    $('sheetText').value = state.sheetText;
 
     if (!IN_TG) {
       const config = await fetch('api/config').then((r) => r.json()).catch(() => ({}));
-      showInfo('Telegram orqali oching', 'Emoji Studio Telegram ichida ishlaydi. Botni oching va pastdagi <b>Studio</b> tugmasini bosing.',
-        config.bot ? { url: `https://t.me/${config.bot}`, label: '🤖 Botni ochish' } : null);
+      showInfo('Telegram orqali oching', 'Botni oching va yozuv maydoni yonidagi <b>Studio</b> tugmasini bosing.',
+        config.bot ? { url: `https://t.me/${config.bot}`, label: 'Botni ochish' } : null);
       return;
     }
 
@@ -1207,10 +1287,10 @@
       if (profile.subscribe?.length) { showGate(profile.subscribe); return; }
       renderGallery();
       show('gallery');
-      refreshPremium().catch(() => {}); // galereyadagi "💎 Premium" holati (fonda)
+      refreshPremium().catch(() => {}); // Premium holati (fonda)
     } catch {
       showInfo('Ulanib bo‘lmadi', 'Internet aloqasini tekshirib, qayta urinib ko‘ring.',
-        { url: '#', label: '🔄 Qayta urinish', onClick: (e) => { e.preventDefault(); location.reload(); } });
+        { url: '#', label: 'Qayta urinish', onClick: (e) => { e.preventDefault(); location.reload(); } });
     }
   }
 

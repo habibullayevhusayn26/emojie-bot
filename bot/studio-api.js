@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const zlib = require('zlib');
 const { InputFile, GrammyError } = require('grammy');
+const { PACK_LABELS } = require('./ui');
 
 const SET_TTL = 30 * 1000;
 const FILE_CACHE_MAX = 300;
@@ -60,6 +61,11 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
     return sticker ? { set, sticker } : null;
   }
 
+  function itemOf(sticker) {
+    const thumb = sticker.thumbnail?.file_id;
+    return { key: keyOf(sticker), kind: kindOf(sticker), emoji: sticker.emoji || '', thumb: thumb ? `api/thumb?f=${encodeURIComponent(thumb)}&s=${sign(thumb)}` : null };
+  }
+
   async function guard(user) {
     const dbUser = await store.touchUser(user).catch(() => null);
     if (dbUser?.banned && !isAdmin(user.id)) return fail(403, 'Siz botdan foydalanishdan bloklangansiz.');
@@ -94,30 +100,34 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
       }
     },
 
+    // "Paketlarim": foydalanuvchining hamma paketlari va har biridagi oxirgi ishlar.
+    packs: {
+      handler: async (user) => {
+        const blocked = await guard(user);
+        if (blocked) return blocked;
+        const found = await emojiPack.findPacks(api, { userId: user.id, botUsername: botUsername() });
+        return ok({
+          packs: found.map(({ name, kind, index, link, count, max, stickers }) => ({
+            name, link, count, max, icon: PACK_LABELS[kind][0], title: PACK_LABELS[kind][1] + (index > 1 ? ` ${index}` : ''),
+            items: stickers.slice(-5).reverse().map(itemOf)
+          }))
+        });
+      }
+    },
     pack: {
       cooldownMs: 800,
       handler: async (user, body) => {
         const blocked = await guard(user);
         if (blocked) return blocked;
-        let name;
-        if (body?.mine) {
-          const own = await emojiPack.findPack(api, { userId: user.id, botUsername: botUsername() }).catch(() => null);
-          if (!own) return fail(404, 'Sizda hali emoji to‘plam yo‘q. Avval emoji yarating.');
-          name = own.name;
-        } else {
-          name = setNameFrom(body?.link);
-          if (!name) return fail(400, 'Havola noto‘g‘ri. Masalan: t.me/addemoji/NomiBor');
-        }
+        const name = setNameFrom(body?.link);
+        if (!name) return fail(400, 'Havola noto‘g‘ri. Masalan: t.me/addemoji/NomiBor');
         let set;
         try { set = await getSet(name); }
         catch (error) {
           return fail(404, error instanceof GrammyError && /STICKERSET_INVALID|not found/i.test(error.description)
-            ? 'Bunday emoji to‘plam topilmadi.' : 'To‘plamni olib bo‘lmadi. Keyinroq urinib ko‘ring.');
+            ? 'Bunday paket topilmadi.' : 'Paketni olib bo‘lmadi. Keyinroq urinib ko‘ring.');
         }
-        const items = set.stickers.map((s) => {
-          const thumb = s.thumbnail?.file_id;
-          return { key: keyOf(s), kind: kindOf(s), emoji: s.emoji || '', thumb: thumb ? `api/thumb?f=${encodeURIComponent(thumb)}&s=${sign(thumb)}` : null };
-        });
+        const items = set.stickers.map(itemOf);
         return ok({ name: set.name, title: set.title, type: set.sticker_type, link: `https://t.me/${set.sticker_type === 'custom_emoji' ? 'addemoji' : 'addstickers'}/${set.name}`, items });
       }
     },
