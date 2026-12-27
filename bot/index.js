@@ -2,6 +2,7 @@ const { Bot, InlineKeyboard, InputFile, GrammyError } = require('grammy');
 const path = require('path');
 const core = require('./core');
 const ui = require('./ui');
+const icons = require('./icons');
 const emojiPack = require('./emoji-pack');
 const { createStore } = require('./db');
 const { createAdmin, isAdmin, notifyNewUser, announceEmoji, ADMIN_IDS } = require('./admin');
@@ -22,7 +23,7 @@ if (!token) {
 }
 const bot = new Bot(token, { client: { timeoutSeconds: 60 } });
 const store = createStore();
-bot.api.config.use(ui.premiumFallback());
+bot.api.config.use(icons.transformer);
 
 const sessions = new Map();
 const freshSession = () => ({ templateId: null, step: null, draft: {}, flow: [], menuMsg: null, stickerMsg: null, admin: null, kind: 'emoji' });
@@ -100,8 +101,11 @@ MENU_COMMANDS.set('📸 Rasm/video → emoji', 'rasm');
 MENU_COMMANDS.set('📸 Rasmdan emoji', 'rasm');
 MENU_COMMANDS.set('🛍 Savdo stikerlari', 'savdo');
 MENU_COMMANDS.set('🌗 Adaptiv emoji', 'adaptiv');
+icons.registerLabels([...MENU_COMMANDS.keys(), '✖️ Bekor qilish']);
 bot.use((ctx, next) => {
   const message = ctx.message;
+  // Ikonkali tugma matnni emojisiz yuboradi ("Emoji yasash") — asl yozuviga qaytaramiz.
+  if (message?.text && ctx.chat.type === 'private') message.text = icons.fullLabel(message.text.trim()) || message.text;
   const command = message?.text && ctx.chat.type === 'private' ? MENU_COMMANDS.get(message.text.trim()) : null;
   if (command) {
     const s = session(ctx.chat.id);
@@ -1113,6 +1117,7 @@ async function main() {
     console.log(`HTTP server: port ${port} (Mini App: http://localhost:${port}/app/)`);
   });
   await setupMenuButton();
+  icons.setup(bot.api, { botUsername: bot.botInfo.username, ownerIds: [...ADMIN_IDS] }).catch((error) => console.error('Ikonkalar:', error.description || error.message));
   premium.start(bot.api);
   if (webhook) {
     await bot.api.setWebhook(publicUrl + webhook.path, { secret_token: secret })

@@ -18,7 +18,7 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 
 - `core.js` — stiker yaratish (chizish mantig'i — `engine.js`, Mini App bilan umumiy).
 - `index.js` — Telegram bilan muloqot (grammY).
-- `ui.js` — emojilar (premium emoji ID lari) va tugma ranglari.
+- `ui.js` — emojilar va tugmalar; `icons.js` — ularni ikonka va rangga aylantiradi.
 - `emoji-pack.js` — foydalanuvchining shaxsiy custom emoji pack'i.
 - `db.js` — MongoDB (foydalanuvchilar, sessiyalar, emojilar). `MONGODB_URI` bo'lmasa — xotira.
 - `admin.js` — admin panel.
@@ -175,9 +175,13 @@ ID sidan `BOT_TOKEN` bilan hash qilib olinadi, shuning uchun baza kerak emas.
 Diqqat: `BOT_TOKEN` o'zgartirilsa (revoke), foydalanuvchilarga yangi pack'lar yaratiladi — eskilari o'z joyida qoladi.
 Bitta pack'ga 200 ta emoji sig'adi; to'lsa, avtomatik `#2` pack ochiladi.
 
-## Premium emoji
+## Ikonkalar va rangli tugmalar
 
-Premium emoji faqat bot egasida Telegram Premium bo'lsa ishlaydi. ID olish uchun botga premium emojini yuboring — u tayyor qatorni qaytaradi, uni `ui.js` dagi kerakli joyning `id` maydoniga qo'ying va botni qayta ishga tushiring. Telegram rad etsa, bot avtomatik oddiy emojilarga o'tadi.
+`icons.js` hamma chiquvchi xabarlarni bezaydi: oddiy emoji (✅, 📦, …) o'rniga botning o'z rangli ikonkasi chiqadi, rangsiz tugmalar bo'yaladi.
+Kodda esa oddiy emoji yoziladi. Ro'yxat — `icon-list.js`, rasmlar — `assets/icons/` (`../build-icons.js` yaratadi).
+
+Bot ishga tushganda custom emoji paketini o'zi yaratadi (egasi — `ADMIN_IDS` dagi birinchi admin, u botga /start bosgan bo'lishi kerak).
+Ikonkalar bot egasida **Telegram Premium** bo'lsa ishlaydi. Bo'lmasa oddiy emojilar qoladi, tugma ranglari esa baribir ishlaydi.
 
 ## Mini App (Emoji Studio)
 

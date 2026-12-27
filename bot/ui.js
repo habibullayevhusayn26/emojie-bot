@@ -15,17 +15,17 @@ const EMOJI = {
 };
 
 const TEMPLATE_BUTTONS = {
-  'husayn-original':     { style: 'primary', icon: { emoji: '🧊', id: '5429375021954936124' } },
-  'purple-label':        { style: 'primary', icon: { emoji: '💜', id: '5427111926377262017' } },
-  'red-label':           { style: 'danger',  icon: { emoji: '❤️', id: '5427073898736821930' } },
-  'blue-label':          { style: 'primary', icon: { emoji: '💙', id: '5427360905631411295' } },
-  'black-label':         { style: null,      icon: { emoji: '🖤', id: '5429422215055581119' } },
-  'username-template':   { style: 'success', icon: { emoji: '🏷', id: '5235719516423498963' } },
-  'username-template-2': { style: 'danger',  icon: { emoji: '🩷', id: '5235877700069010604' } },
-  'watch-name-template': { style: 'success', icon: { emoji: '⌚', id: '5238114523331734676' } },
-  'emoji-card':          { style: 'primary', icon: { emoji: '🅰️', id: '5237877754669609037' } },
-  'bank-card':           { style: 'success', icon: { emoji: '💳', id: '5235817922714182728' } },
-  'wrapped-text':        { style: 'danger',  icon: { emoji: '📝', id: '5238134194281950010' } },
+  'husayn-original':     { style: 'primary', icon: { emoji: '🧊', id: '' } },
+  'purple-label':        { style: 'primary', icon: { emoji: '💜', id: '' } },
+  'red-label':           { style: 'danger',  icon: { emoji: '❤️', id: '' } },
+  'blue-label':          { style: 'primary', icon: { emoji: '💙', id: '' } },
+  'black-label':         { style: null,      icon: { emoji: '🖤', id: '' } },
+  'username-template':   { style: 'success', icon: { emoji: '🏷', id: '' } },
+  'username-template-2': { style: 'danger',  icon: { emoji: '🩷', id: '' } },
+  'watch-name-template': { style: 'success', icon: { emoji: '⌚', id: '' } },
+  'emoji-card':          { style: 'primary', icon: { emoji: '🅰️', id: '' } },
+  'bank-card':           { style: 'success', icon: { emoji: '💳', id: '' } },
+  'wrapped-text':        { style: 'danger',  icon: { emoji: '📝', id: '' } },
   'green-label':         { style: 'success', icon: { emoji: '💚', id: '' } },
   'gold-label':          { style: null,      icon: { emoji: '💛', id: '' } },
   'pink-label':          { style: 'danger',  icon: { emoji: '🩷', id: '' } },
@@ -62,7 +62,7 @@ const SHOP_COLORS = [
   { text: '🩵 Moviy', hex: '#0891b2' }
 ];
 
-// Har xabarda bitta asosiy (yashil) tugma, qolganlari — oddiy.
+// Rangi ko‘rsatilmagan tugmalarni icons.js bo‘yaydi.
 const RESULT_BUTTONS = {
   open:  { style: 'success', icon: { emoji: '📦', id: '' } },
   again: { icon: EMOJI.again },
@@ -90,11 +90,8 @@ function e(name) {
   return item.id ? `<tg-emoji emoji-id="${item.id}">${item.emoji}</tg-emoji>` : item.emoji;
 }
 
-const fallbackEmoji = new Map();
 function button(text, callbackData, { style = null, icon = null } = {}) {
-  const result = { text, callback_data: callbackData };
-  if (icon?.id) { result.icon_custom_emoji_id = icon.id; fallbackEmoji.set(icon.id, icon.emoji); }
-  else if (icon?.emoji) result.text = `${icon.emoji} ${text}`;
+  const result = { text: icon?.emoji ? `${icon.emoji} ${text}` : text, callback_data: callbackData };
   if (style) result.style = style;
   return result;
 }
@@ -102,40 +99,6 @@ function button(text, callbackData, { style = null, icon = null } = {}) {
 function urlButton(text, url, look = {}) {
   const { callback_data, ...rest } = button(text, '', look);
   return { ...rest, url };
-}
-
-let premiumDisabled = false;
-function stripPremium(payload) {
-  const copy = { ...payload };
-  const plain = (text) => text.replace(/<tg-emoji[^>]*>(.*?)<\/tg-emoji>/g, '$1');
-  if (typeof copy.text === 'string') copy.text = plain(copy.text);
-  if (typeof copy.caption === 'string') copy.caption = plain(copy.caption);
-  if (copy.reply_markup?.inline_keyboard) {
-    copy.reply_markup = {
-      ...copy.reply_markup,
-      inline_keyboard: copy.reply_markup.inline_keyboard.map((row) => row.map(({ icon_custom_emoji_id, ...rest }) => {
-        const emoji = icon_custom_emoji_id && fallbackEmoji.get(icon_custom_emoji_id);
-        return emoji ? { ...rest, text: `${emoji} ${rest.text}` } : rest;
-      }))
-    };
-  }
-  return copy;
-}
-function hasPremium(payload) {
-  return /<tg-emoji/.test(payload?.text || '') || /<tg-emoji/.test(payload?.caption || '') ||
-    Boolean(payload?.reply_markup?.inline_keyboard?.some((row) => row.some((b) => b.icon_custom_emoji_id)));
-}
-function premiumFallback() {
-  return async (prev, method, payload, signal) => {
-    if (!hasPremium(payload)) return prev(method, payload, signal);
-    if (!premiumDisabled) {
-      const res = await prev(method, payload, signal);
-      if (res.ok || res.error_code !== 400 || !/emoji|entit|icon/i.test(res.description || '')) return res;
-      premiumDisabled = true;
-      console.warn(`Premium emoji rad etildi (${res.description}). Oddiy emojilarga o‘tildi. Bot egasida Telegram Premium bormi?`);
-    }
-    return prev(method, stripPremium(payload), signal);
-  };
 }
 
 function customEmojisIn(message) {
@@ -146,4 +109,4 @@ function customEmojisIn(message) {
     .map((entity) => ({ id: entity.custom_emoji_id, emoji: text.slice(entity.offset, entity.offset + entity.length) }));
 }
 
-module.exports = { EMOJI, TEMPLATE_BUTTONS, SHOP_COLORS, RESULT_BUTTONS, NAV, PACK_LABELS, escapeHtml, e, button, urlButton, premiumFallback, customEmojisIn };
+module.exports = { EMOJI, TEMPLATE_BUTTONS, SHOP_COLORS, RESULT_BUTTONS, NAV, PACK_LABELS, escapeHtml, e, button, urlButton, customEmojisIn };

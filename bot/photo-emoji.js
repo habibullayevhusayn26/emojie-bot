@@ -12,7 +12,7 @@ const VIDEO_MAX_BYTES = 256 * 1024;
 const VIDEO_FPS = 30;
 const SHAPES = {
   circle: { label: '⭕ Doira', radius: 50 },
-  round: { label: '▢ Yumaloq', radius: 22 },
+  round: { label: '🔲 Yumaloq', radius: 22 },
   square: { label: '⬛ Kvadrat', radius: 0 },
   original: { label: '🖼 Asl ko‘rinish', radius: 0, stickerOnly: true }
 };

@@ -258,6 +258,47 @@ async function testFlow() {
   check('Mini App’dan stiker', app.status === 200 && app.body.link.includes('/addstickers/') && bad.status === 400);
 }
 
+async function testIcons() {
+  const icons = require('./icons'), list = require('./icon-list');
+  const sent = [], sets = new Map();
+  let premium = false, refuse = false;
+  const { Api, GrammyError } = require('grammy');
+  const api = new Api('1:test');
+  const raw = async (method, payload) => {
+    sent.push([method, payload]);
+    if (method === 'getStickerSet') return sets.has(payload.name) ? { ok: true, result: { stickers: sets.get(payload.name) } } : { ok: false, error_code: 400, description: 'Bad Request: STICKERSET_INVALID' };
+    const add = (name, stickers) => sets.set(name, [...(sets.get(name) || []), ...stickers.map((s) => ({ custom_emoji_id: 'id' + s.emoji_list[0] }))]);
+    if (method === 'createNewStickerSet') add(payload.name, payload.stickers);
+    if (method === 'addStickerToSet') add(payload.name, [payload.sticker]);
+    if (refuse && JSON.stringify(payload).includes('icon_custom_emoji_id')) return { ok: false, error_code: 400, description: 'Bad Request: icon emoji invalid' };
+    return { ok: true, result: { message_id: 1, entities: premium ? [{ type: 'custom_emoji' }] : [] } };
+  };
+  api.config.use((prev, method, payload) => raw(method, payload));
+  const options = { botUsername: 'test_bot', ownerIds: [1] };
+  check('ikonka: Premium bo‘lmasa yoqilmaydi', (await icons.setup(api, options)) === false && [...sets.values()][0].length === list.length);
+  premium = true;
+  const created = sent.filter(([m]) => m === 'addStickerToSet').length;
+  check('ikonka: paket bir marta yaratiladi', await icons.setup(api, options) && sent.filter(([m]) => m === 'addStickerToSet').length === created && sets.size === 1);
+  const send = async (payload) => { sent.length = 0; const res = await icons.transformer(raw, 'sendMessage', payload); return [res, sent.at(-1)[1], sent.length]; };
+  const message = { chat_id: 5, parse_mode: 'HTML', text: '✅ <b>Tayyor</b> <code>✅</code> <tg-emoji emoji-id="7">🔥</tg-emoji>',
+    reply_markup: { inline_keyboard: [[{ text: '⬅️ Orqaga', callback_data: 'a' }, { text: '✖️ Yo‘q', callback_data: 'b' }, { text: '7', callback_data: 'c' }]] } };
+  const [, out] = await send(message);
+  const [back, no, seven] = out.reply_markup.inline_keyboard[0];
+  check('ikonka: xabar va tugmalar', out.text === '<tg-emoji emoji-id="id✅">✅</tg-emoji> <b>Tayyor</b> <code>✅</code> <tg-emoji emoji-id="7">🔥</tg-emoji>' &&
+    back.text === 'Orqaga' && back.icon_custom_emoji_id === 'id⬅️' && no.style === 'danger' && seven.style === 'primary' && message.reply_markup.inline_keyboard[0][0].text === '⬅️ Orqaga');
+  const [, channel] = await send({ ...message, chat_id: -100 });
+  check('ikonka: kanalda oddiy emoji, tugma rangli', channel.text === message.text && channel.reply_markup.inline_keyboard[0][0].text === '⬅️ Orqaga' && channel.reply_markup.inline_keyboard[0].every((b) => b.style));
+  refuse = true;
+  const [res, plain, tries] = await send(message);
+  check('ikonka: rad etilsa oddiy emoji bilan yuboriladi', res.ok && tries === 2 && plain.reply_markup.inline_keyboard[0][0].text === '⬅️ Orqaga');
+  check('ikonka: pastki menyu yozuvi tanib olinadi', icons.fullLabel('Emoji yasash') === '✨ Emoji yasash' && icons.fullLabel('Bekor qilish') === '✖️ Bekor qilish' && !icons.fullLabel('Salom'));
+  icons.use(null);
+  const covered = new Set(list.flatMap((icon) => icon.emojis));
+  const files = ['index.js', 'premium.js', 'referral.js', 'subscription.js', 'admin.js', 'admin-userbot.js', 'photo-emoji.js', 'ui.js'].map((f) => require('fs').readFileSync(`${__dirname}/${f}`, 'utf8')).join('');
+  const missing = [...new Set(files.match(/\p{RGI_Emoji}/gv))].filter((emoji) => !covered.has(emoji) && !covered.has(emoji.replace('\uFE0F', '')));
+  check(`ikonka: hamma emojilarga ikonka bor ${missing.join(' ')}`, !missing.length);
+}
+
 function testBanners() {
   const banner = require('./banner');
   for (const { id, colors } of banner.STYLES) {
@@ -275,7 +316,7 @@ function testBanners() {
 
 testTemplates();
 testBanners();
-testFlow().catch((error) => { failed++; console.log('✗ test:', error.stack); }).finally(() => {
+testFlow().then(testIcons).catch((error) => { failed++; console.log('✗ test:', error.stack); }).finally(() => {
   console.log(failed ? `\n${failed} ta xato` : '\nStiker testlari o‘tdi');
   process.exit(failed ? 1 : 0);
 });
