@@ -10,7 +10,7 @@
   const BRAND = '#7C5CFF';
 
   // ---------------------------------------------------------------- Ma'lumotlar
-  // Raqamlar (1–17) — botdagi tugmalar va rasmdagi raqamlar bilan bir xil (engine.TEMPLATES tartibi).
+  // Raqamlar — botdagi tugmalar va rasmdagi raqamlar bilan bir xil (engine.TEMPLATES tartibi).
   const META = {
     'husayn-original':     { title: 'Muz', sub: 'Muzli belgi', cat: 'label', glow: '#38bdf8' },
     'purple-label':        { title: 'Binafsha', sub: 'Neon belgi', cat: 'label', glow: '#a855f7' },
@@ -29,11 +29,30 @@
     'cyan-label':          { title: 'Moviy', sub: 'Yangi belgi', cat: 'label', glow: '#06b6d4' },
     'shield':              { title: 'Bayroq', sub: 'Qalqon belgi', cat: 'label', glow: '#3b82f6' },
     'key':                 { title: 'Tugma', sub: '3D tugma', cat: 'label', glow: '#93c5fd' },
+    'em-fire':             { title: 'Olov', sub: 'Jonli alanga', cat: 'anim', glow: '#f97316' },
+    'em-heart':            { title: 'Yurak', sub: 'Uradigan yurak', cat: 'anim', glow: '#ff2e6e' },
+    'em-crown':            { title: 'Toj', sub: 'Oltin yozuv', cat: 'anim', glow: '#ffbe1a' },
+    'em-neon':             { title: 'Neon', sub: 'Yonuvchi ramka', cat: 'anim', glow: '#19e3ff' },
+    'em-chat':             { title: 'Xabar', sub: 'Suhbat pufagi', cat: 'anim', glow: '#1f8fff' },
+    'em-badge':            { title: 'Nishon', sub: 'Medal va lenta', cat: 'anim', glow: '#ffc22e' },
+    'em-gift':             { title: 'Sovg‘a', sub: 'Ochiladigan quti', cat: 'anim', glow: '#a24dff' },
+    'em-cloud':            { title: 'Bulut', sub: 'Quyosh va yomg‘ir', cat: 'anim', glow: '#5aa9f0' },
+    'em-wave':             { title: 'To‘lqin', sub: 'Suv to‘ladigan yozuv', cat: 'anim', glow: '#0a7bff' },
+    'em-cat':              { title: 'Mushuk', sub: 'Taxta ushlagan', cat: 'anim', glow: '#ff9d2e' },
+    'em-salute':           { title: 'Salyut', sub: 'Bayramona', cat: 'anim', glow: '#ff4d7e' },
+    'em-bolt':             { title: 'Chaqmoq', sub: 'Energiya', cat: 'anim', glow: '#ffd000' },
+    'em-stamp':            { title: 'Muhr', sub: 'Bosiladigan muhr', cat: 'anim', glow: '#e0202e' },
+    'em-newyear':          { title: 'Yangi yil', sub: 'Qalpoq va qor', cat: 'anim', glow: '#e8222f' },
+    'em-3d':               { title: '3D matn', sub: 'Hajmli yozuv', cat: 'anim', glow: '#ff5fae' },
+    'em-glitch':           { title: 'Glitch', sub: 'Ekran buzilishi', cat: 'anim', glow: '#00f0ff' },
+    'adaptive-bubble':     { title: 'Adaptiv xabar', sub: 'Pufakdan o‘yilgan yozuv', cat: 'adaptive', glow: '#a78bfa' },
+    'adaptive-heart':      { title: 'Adaptiv yurak', sub: 'Yurakdan o‘yilgan yozuv', cat: 'adaptive', glow: '#a78bfa' },
+    'adaptive-frame':      { title: 'Adaptiv ramka', sub: 'Aylanuvchi ramka', cat: 'adaptive', glow: '#a78bfa' },
     'adaptive-text':       { title: 'Adaptiv matn', sub: 'Matn rangiga moslashadi', cat: 'adaptive', glow: '#a78bfa' }
   };
   const metaOf = (template) => META[template.id] || { title: template.name, sub: template.pack === 'dev' ? '3D stiker' : template.shop ? 'Savdo stikeri' : '', cat: template.shop ? template.pack || 'shop' : 'label', glow: template.shop ? template.colorGroups[0].ref : BRAND };
   const numberOf = (template) => engine().TEMPLATES.filter((t) => Boolean(t.shop) === Boolean(template.shop) && t.pack === template.pack).indexOf(template) + 1;
-  const CATS = [['all', '✨ Hammasi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn'], ['adaptive', '🌗 Adaptiv'], ['shop', '🛍 Savdo stikerlari'], ['dev', '👨‍💻 Dasturchilar 3D']];
+  const CATS = [['all', '✨ Hammasi'], ['anim', '🔥 Yangi'], ['label', '🏷 Belgilar'], ['name', '👤 Ism'], ['card', '💳 Kartalar'], ['text', '📝 Matn'], ['adaptive', '🌗 Adaptiv'], ['shop', '🛍 Savdo stikerlari'], ['dev', '👨‍💻 Dasturchilar 3D']];
   const c = (r, g, b) => [r, g, b, 1];
   // Rangli belgilar uchun tayyor palitralar (base — asosiy, highlight — yaltirash, light — och).
   const PALETTES = [

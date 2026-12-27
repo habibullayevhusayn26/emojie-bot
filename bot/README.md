@@ -42,6 +42,11 @@ natija emoji va oddiy stikerlardan alohida «Savdo stikerlari» paketiga tushadi
 «Stiker yasash» ichida — 15 ta 3D animatsiyali stiker (`templates/dv-*.json`), alohida «Dev stikerlar» paketi. Asosiy matn,
 pastki yozuv va rang o‘zgaradi, texnologiya logotiplari o‘z rangida qoladi (belgilar — Simple Icons, CC0; logotiplar egalarining tovar belgilari).
 
+## ✨ Animatsion emojilar (18–33) va adaptivlar
+
+`templates/em-*.json` va `adaptive-bubble/heart/frame.json` — `build-emoji-templates.js` yaratadi (qo‘lda tahrirlanmaydi).
+O‘zgartirgandan keyin loyiha papkasida: `node build-emoji-templates.js && node build-thumbs.js && node build-preview.js`.
+
 ## Admin panel
 
 1. Botga `/id` yuboring — o'z Telegram ID ingizni olasiz.
@@ -126,7 +131,7 @@ to'lov xabarini forward qilib, summa va "🟢 Kirim" to'g'ri aniqlanishini teksh
 | 🎁 Referal | hamma | `/referal` — shaxsiy havola. Do'st **yangi** bo'lsa va **birinchi emojisini** yaratsa, hisoblanadi. Har *N* ta do'st → *K* kun Premium (admin panel → 💎 Premium → 👥). |
 | 💧 Suv belgisi | bepul foydalanuvchilar | Emoji pastida bot nomi chiqadi. Premium/adminlarda yo'q. Admin panelda o'chirib qo'yish mumkin. Studio'da ham oldindan ko'rinadi. |
 | ⚡ Inline | hamma | Istalgan chatda `@bot_username Salom` — 6 ta tayyor emoji (stiker). |
-| 🎨 Shablonlar | hamma | 17 ta: Yashil, Oltin, Pushti, Moviy belgilar (12–15), Bayroq (qalqon) va 3D Tugma (16–17) — ularda faqat yozuv o‘zgaradi. |
+| 🎨 Shablonlar | hamma | 33 ta: 1–17 — belgilar, ism, karta, Bayroq, Tugma; 18–33 — yangi animatsion emojilar (Olov, Yurak, Toj, Neon, Xabar, Nishon, Sovg‘a, Bulut, To‘lqin, Mushuk, Salyut, Chaqmoq, Muhr, Yangi yil, 3D matn, Glitch): matn 16 belgigacha, rang tanlanadi. Adaptiv bo‘limda 4 ta. |
 | 🌗 Adaptiv emoji | hamma | `/adaptiv` yoki menyudagi "🌗 Adaptiv emojilar" — rangsiz (oq) matn, Telegram uni matn rangiga bo'yaydi. Matn iloji boricha katta (kerak bo'lsa 2 qator). Alohida **adaptiv paket**ga qo'shiladi (`needs_repainting`). |
 | 📸 Rasm / GIF / video → emoji | hamma (bepul) | Rasm, GIF yoki video yuboring → doira / yumaloq / kvadrat (rasmda yana fonsiz) emoji. GIF/video — harakatlanuvchi video emoji (birinchi 3 s, ovozsiz, ≤256 KB). ffmpeg `ffmpeg-static` paketidan olinadi (`npm install` da yuklanadi; bo‘lmasa `FFMPEG_PATH`). |
 | 🖼 Stiker rejimi | hamma | `/stiker` yoki menyudagi "🖼 Stiker yasash" / shablonlar ustidagi "🖼 Stiker" tugmasi (`/emoji` — qaytish). Shablonlar (animatsion TGS), rasm (512 px WEBP) va GIF/video (512 px WEBM) alohida **stiker paket**ga qo‘shiladi (oddiy stiker, 120 tagacha). Rasm/videoda qo‘shimcha "🖼 Asl ko‘rinish" — kesilmaydi. Studio va adaptiv — faqat emoji. |

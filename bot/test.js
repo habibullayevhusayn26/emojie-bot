@@ -125,6 +125,23 @@ async function featureFlow() {
   check('ranglar: oddiy shablonga ta‘sir qilmaydi', core.generateSticker({ templateId: 'red-label', text: 'OK', colors: { '#ffffff': '#000000' } }).equals(core.generateSticker({ templateId: 'red-label', text: 'OK' })));
   check('premium: Bayroq va Tugma premium', core.getTemplate('shield').premium && core.getTemplate('key').premium && !core.getTemplate('black-label').premium);
 
+  const fitted = core.TEMPLATES.filter((t) => t.fitText);
+  check('yangi emojilar: 16 ta + 3 ta adaptiv', fitted.filter((t) => !t.adaptive).length === 16 && fitted.filter((t) => t.adaptive).length === 3);
+  const allowed = new Set(['gr', 'sh', 'rc', 'el', 'fl', 'st', 'tr', 'tm']);
+  for (const t of fitted) {
+    const make = (text, colors) => JSON.parse(zlib.gunzipSync(core.generateSticker({ templateId: t.id, text, colors })));
+    const json = make('Assalomu alaykum');
+    const types = new Set();
+    const walk = (items) => items.forEach((item) => { types.add(item.ty); if (item.it) walk(item.it); });
+    json.layers.forEach((layer) => walk(layer.shapes || []));
+    const keys = core.colorKeys(json, t), groups = t.colorGroups || [];
+    const grouped = groups.flatMap((g) => g.colors);
+    const recolored = groups.every((g) => core.colorKeys(make('OK', core.groupColorMap(t, { [g.id]: '#123456' })), t).includes('#123456'));
+    check(`yangi emoji: ${t.id} — hajm, ranglar, TGS talablari`,
+      json.fr === 60 && json.op <= 180 && json.layers.every((l) => [3, 4].includes(l.ty)) && [...types].every((type) => allowed.has(type)) &&
+      grouped.every((hex) => keys.includes(hex)) && new Set(grouped).size === grouped.length && recolored && (!t.adaptive || keys.join() === '#ffffff'));
+  }
+
   const sharp = require('sharp');
   const { makePhotoEmoji } = require('./photo-emoji');
   const photo = await sharp({ create: { width: 640, height: 480, channels: 3, background: '#3a7bd5' } }).jpeg().toBuffer();

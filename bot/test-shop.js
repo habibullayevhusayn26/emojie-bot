@@ -83,7 +83,7 @@ async function testFlow() {
   await say(20, '/savdo');
   check('savdo bo‘limida faqat 16 ta stiker', templates('st-') === 16 && templates() === 16 && !buttons().includes('set') && !buttons().includes('bulk'));
   await say(20, '/stiker');
-  check('stiker rejimida savdo stikerlari yo‘q', templates('st-') === 0 && templates() === 17);
+  check('stiker rejimida savdo stikerlari yo‘q', templates('st-') === 0 && templates() === 33);
   check('savdo stikerlari stiker yasash ichida', buttons().includes('mode:shop') && !buttons().includes('adaptive'));
   await tap(20, 'mode:shop');
   check('savdo bo‘limi tugmadan ochiladi', templates('st-') === 16 && buttons().includes('mode:sticker'));
@@ -92,7 +92,7 @@ async function testFlow() {
   await tap(20, 'mode:sticker');
   check('stiker bo‘limida ikkala to‘plam', buttons().includes('mode:shop') && buttons().includes('mode:dev'));
   await say(20, '/emoji');
-  check('emoji rejimida stiker shablonlari yo‘q', !buttons().includes('mode:shop') && buttons().includes('adaptive') && !buttons().some((d) => d?.startsWith('tpl:st-')) && buttons().filter((d) => d?.startsWith('tpl:')).length === 17);
+  check('emoji rejimida stiker shablonlari yo‘q', !buttons().includes('mode:shop') && buttons().includes('adaptive') && !buttons().some((d) => d?.startsWith('tpl:st-')) && buttons().filter((d) => d?.startsWith('tpl:')).length === 33);
 
   await tap(20, 'tpl:st-salom');
   check('avval asosiy matn so‘raladi', last().includes('asosiy matnini') && last().includes('Assalomu alaykum'));
@@ -185,6 +185,12 @@ async function testFlow() {
   await tap(1, 'tpl:purple-label');
   await say(1, 'Salom');
   check('emoji shablonlari avvalgidek', count('s').length + count('e').length === 1);
+  await tap(20, 'tpl:em-fire');
+  await say(20, 'Salom dunyo');
+  check('yangi emoji: matndan keyin rang so‘raladi', last().includes('Rangni tanlang'));
+  const emojiBefore = count('e').reduce((a, b) => a + b, 0);
+  await tap(20, 'col:1');
+  check('yangi emoji: emoji paketga qo‘shiladi', count('e').reduce((a, b) => a + b, 0) === emojiBefore + 1);
 
   const app = await bot.createEmojiFromApp(from(1), { templateId: 'st-phone', text: 'Shop', phone: PHONE, thickness: 1.2 });
   const bad = await bot.createEmojiFromApp(from(1), { templateId: 'st-phone', text: 'Shop', thickness: 1.2 });

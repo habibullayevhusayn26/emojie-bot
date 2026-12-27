@@ -32,7 +32,8 @@ const FRAMES = {
   'username-template': 170, 'username-template-2': 170, 'watch-name-template': 100,
   'emoji-card': 170, 'bank-card': 140, 'wrapped-text': 140,
   'green-label': 170, 'gold-label': 170, 'pink-label': 170, 'cyan-label': 170,
-  'shield': 0, 'key': 0, 'adaptive-text': 90, 'dv-docker': 110, 'dv-laptop': 135, 'st-uc': 60, 'st-account-ru': 60, 'st-pul': 60, 'st-money-ru': 60
+  'shield': 0, 'key': 0, 'adaptive-text': 90, 'adaptive-bubble': 0, 'adaptive-heart': 0,
+  'em-heart': 50, 'em-crown': 112, 'em-chat': 0, 'em-gift': 90, 'em-wave': 60, 'em-cat': 30, 'em-salute': 28, 'em-bolt': 33, 'em-stamp': 0, 'em-3d': 45, 'em-glitch': 0, 'dv-docker': 110, 'dv-laptop': 135, 'st-uc': 60, 'st-account-ru': 60, 'st-pul': 60, 'st-money-ru': 60
 };
 // Sinov: node build-thumbs.js --try=0,40,80,120,160  → thumbs/_try/<id>-<kadr>.webp (tanlash uchun)
 const tryFrames = (process.argv.find((a) => a.startsWith('--try=')) || '').slice(6).split(',').filter(Boolean).map(Number);

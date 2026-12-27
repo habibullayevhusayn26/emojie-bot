@@ -1,6 +1,6 @@
 const { Composer, InputFile } = require('grammy');
 
-const INLINE_TEMPLATES = ['husayn-original', 'purple-label', 'username-template', 'red-label', 'watch-name-template', 'gold-label', 'green-label', 'username-template-2'];
+const INLINE_TEMPLATES = ['em-fire', 'em-heart', 'husayn-original', 'em-crown', 'em-neon', 'em-chat', 'purple-label', 'username-template', 'red-label', 'watch-name-template', 'gold-label', 'green-label', 'username-template-2'];
 const MAX_RESULTS = 6;
 const DEBOUNCE_MS = 700;
 const CACHE_MAX = 2000;

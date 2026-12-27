@@ -37,6 +37,20 @@
       ]
     };
   }
+  // Koddan chizilgan emojilar (build-emoji-templates.js). Matn "text" guruhlariga sig'adigan eng katta o'lchamda, 1–2 qatorda yoziladi.
+  const FIT_TEXT_LENGTH = 16;
+  function fitTemplate(id, name, [width, height, centerX, centerY], main, second, text, lineSpacing = 0.95) {
+    const group = (groupId, groupName, [hint, ...colors]) => ({ id: groupId, name: groupName, hint, ref: colors[0], colors });
+    return {
+      id, name, file: `${id}.json`, maxTextLength: FIT_TEXT_LENGTH, customColors: true,
+      fitText: { width, height, centerX, centerY, lineSpacing }, textLayout: { width, height, centerX, centerY },
+      colorGroups: [group('main', 'Asosiy rang', main), group('second', 'Ikkinchi rang', second), ...(text ? [group('text', 'Yozuv rangi', text)] : [])]
+    };
+  }
+  function adaptiveFit(id, name, [width, height, centerX, centerY]) {
+    const layout = { width, height, centerX, centerY };
+    return { id, name, file: `${id}.json`, adaptive: true, maxTextLength: FIT_TEXT_LENGTH, fitText: { ...layout, lineSpacing: 0.95 }, textLayout: layout };
+  }
   const TEMPLATES = [
     { id: 'husayn-original', name: 'Original', file: 'husayn-template.json', textTarget: { assetId: 'comp_2', groupName: 't0', groupCount: 2 }, textLayout: { width: 182, height: 56, centerX: 0, centerY: -33 } },
     { id: 'purple-label', name: 'Binafsha', file: 'custom-emoji-template.json', colorPalette: { base: [0.42, 0, 0.85, 1], highlight: [0.85, 0.5, 1, 1], light: [0.917, 0.725, 1, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
@@ -97,9 +111,28 @@
     ], textTarget: { rootLayerLayouts: [
       { layerIndex: 10, groupName: 'ATS text', pathCount: 3, removeGroups: ['Star'], layout: { width: 136, height: 62, centerX: 251, centerY: 189 }, maxLayout: { width: 190, height: 100 } }
     ] }, textLayout: { width: 136, height: 62, centerX: 251, centerY: 189 } },
+    fitTemplate('em-fire', 'Olov', [420, 180, 256, 356], ['Alanga', '#f0300a', '#ff7a00', '#ffc21a'], ['Hoshiya', '#8a1500'], ['Markazdagi yozuv', '#ffffff']),
+    fitTemplate('em-heart', 'Yurak', [336, 160, 256, 232], ['Yurak', '#ff2e6e', '#d6124f', '#ffb3c9', '#ff7ba5'], ['Hoshiya', '#a3083c'], ['Markazdagi yozuv', '#ffffff']),
+    fitTemplate('em-crown', 'Toj', [456, 210, 256, 368], ['Toj va yozuv', '#ffbe1a', '#ffc933', '#ffe27a', '#fff3b0', '#d98a00'], ['Hoshiya', '#7a4300'], null),
+    fitTemplate('em-neon', 'Neon', [356, 204, 256, 256], ['Neon ramka', '#19e3ff'], ['Fon', '#160a2e'], ['Yozuv nuri', '#ff2bd6']),
+    fitTemplate('em-chat', 'Xabar', [392, 220, 256, 226], ['Xabar foni', '#1f8fff', '#8cc4ff', '#0a4fa8'], ['Bildirishnoma', '#ff3b4e'], ['Markazdagi yozuv', '#ffffff']),
+    fitTemplate('em-badge', 'Nishon', [440, 116, 256, 256], ['Nishon', '#ffc22e', '#e09a00', '#a86400', '#fff0c2', '#fff6d6'], ['Lenta va yulduzlar', '#e0264b', '#7d0f2a'], ['Lentadagi yozuv', '#ffffff']),
+    fitTemplate('em-gift', 'Sovg‘a', [452, 210, 256, 156], ['Quti', '#8a2be2', '#a24dff', '#5b1aa8'], ['Lenta', '#ffcf33'], ['Yozuv', '#ffffff']),
+    fitTemplate('em-cloud', 'Bulut', [388, 142, 256, 286], ['Bulut va yomg‘ir', '#e4f2ff', '#5aa9f0', '#3d9bff'], ['Quyosh', '#ffc928', '#f08c00'], ['Markazdagi yozuv', '#1f5fae']),
+    fitTemplate('em-wave', 'To‘lqin', [456, 260, 256, 270], ['Suv', '#0a7bff', '#4fc3ff'], ['Hoshiya', '#063a8c'], ['Yozuvning suvsiz qismi', '#e9f7ff']),
+    fitTemplate('em-cat', 'Mushuk', [430, 146, 256, 386], ['Mushuk', '#ff9d2e', '#d96a0b'], ['Taxta va panjalar', '#fff4e4'], ['Taxtadagi yozuv', '#3b1c06']),
+    fitTemplate('em-salute', 'Salyut', [456, 230, 256, 256], ['Birinchi rang', '#ff4d7e', '#8d5bff'], ['Hoshiya', '#2b1170'], ['Yozuv', '#ffffff']),
+    fitTemplate('em-bolt', 'Chaqmoq', [456, 210, 256, 262], ['Chaqmoq', '#ffd000', '#fffbe0'], ['Hoshiya va uchqunlar', '#23104f', '#8f5bff'], ['Yozuv', '#ffffff']),
+    fitTemplate('em-stamp', 'Muhr', [386, 164, 256, 256], ['Muhr va yozuv', '#e0202e', '#ff8a80'], ['Fon', '#fff5f0'], null),
+    fitTemplate('em-newyear', 'Yangi yil', [452, 220, 256, 324], ['Qalpoq', '#e8222f', '#ff8b91'], ['Hoshiya', '#0f3a63'], ['Yozuv', '#ffffff']),
+    fitTemplate('em-3d', '3D matn', [430, 300, 256, 246], ['Yozuv yuzi', '#ff5fae', '#ffd9ec'], ['Yon tomoni', '#b81f7c', '#6b0f4d'], null, 1.12),
+    fitTemplate('em-glitch', 'Glitch', [420, 224, 256, 256], ['Birinchi soya', '#00f0ff'], ['Ikkinchi soya', '#ff2a5f'], ['Yozuv', '#ffffff']),
     { id: 'adaptive-text', name: 'Adaptiv matn', file: 'adaptive-text.json', adaptive: true, maxTextLength: 16, textTarget: {},
       adaptiveText: { layerIndex: 0, groupName: 'text', width: 492, height: 410, centerX: 256, centerY: 256, lineSpacing: 0.92 },
       textLayout: { width: 492, height: 410, centerX: 256, centerY: 256 } },
+    adaptiveFit('adaptive-bubble', 'Adaptiv xabar', [416, 250, 256, 230]),
+    adaptiveFit('adaptive-heart', 'Adaptiv yurak', [350, 190, 256, 226]),
+    adaptiveFit('adaptive-frame', 'Adaptiv ramka', [390, 230, 256, 256]),
     shopTemplate('st-salom', 'Assalomu alaykum', { title: "Assalomu alaykum" }),
     shopTemplate('st-qancha', 'Qancha UC kerak?', { title: "Qancha *UC* kerak?" }),
     shopTemplate('st-id', 'ID va nick name yuboring', { title: "*ID* va nick *name* yuboring!" }),
@@ -653,6 +686,13 @@
   function replaceText(animation, template, input) {
     const { text, letter, firstName, lastName, number, thickness, textSize } = input;
     if (template.shop) return replaceShopText(animation, template, text, input.phone, thickness, input.title);
+    if (template.fitText) {
+      const groups = namedLayers(animation, 'text').flatMap((layer) => layer.shapes.filter((shape) => shape.nm === 'text'));
+      if (!groups.length) throw new Error('TGS shablonida yozuv guruhi topilmadi.');
+      const paths = fitBiggestText(text, template.fitText, thickness, template.fitText.lineSpacing);
+      for (const group of groups) group.it.unshift(...clone(paths));
+      return;
+    }
     if (template.adaptiveText) {
       const target = template.adaptiveText;
       const group = animation.layers?.[target.layerIndex]?.shapes?.find((shape) => shape.ty === 'gr' && shape.nm === target.groupName);

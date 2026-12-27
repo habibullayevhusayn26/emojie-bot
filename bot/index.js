@@ -259,6 +259,9 @@ function textPrompt(template) {
   if (template.wrappedTextTarget) {
     return `${e('write')} Matnni yuboring (<b>${core.textLengthLimit(template)}</b> belgigacha, ko‘pi bilan 2 qator).`;
   }
+  if (template.fitText && !template.adaptive) {
+    return `${e('write')} Emoji ichidagi matnni yuboring (<b>${core.textLengthLimit(template)}</b> belgigacha). Ikki so‘z bo‘lsa — o‘zi ikki qatorga joylanadi.`;
+  }
   if (template.adaptive) {
     return `🌗 Matnni yuboring (<b>${core.textLengthLimit(template)}</b> belgigacha). Iloji boricha katta yoziladi; ikki so‘z bo‘lsa — ikki qatorga.\n\n` +
       '<i>Adaptiv emoji rangsiz: Telegram uni har joyda matn rangiga bo‘yaydi (kunduzgi/tungi rejimda ham).</i>';
@@ -674,7 +677,7 @@ bot.callbackQuery('adaptive', async (ctx) => { await ctx.answerCallbackQuery(); 
 bot.command('help', (ctx) => say(ctx,
   `${e('info')} <b>Qanday ishlaydi:</b>\n` +
   '1. /shablonlar — shablonni tanlang\n' +
-  '2. Matnni yuboring\n' +
+  '2. Matnni yuboring (yangi shablonlarda rangni ham tanlaysiz)\n' +
   '3. Emoji shaxsiy emoji paketingizga qo‘shiladi (/paket — paket havolasi).\n\n' +
   '🔢 Bepul tarifda — ma’lum songacha emoji va stiker; 💎 <b>Premium</b> bilan cheksiz.\n' +
   '💎 <b>Premium</b> (/premium): har bir emojining <b>.tgs</b> faylini olish; istalgan custom emoji yoki stikerni yuborsangiz — faylini qaytaraman; suv belgisisiz emojilar.\n' +
@@ -776,6 +779,12 @@ bot.on('message:text', async (ctx) => {
         s.draft.text = text;
         s.step = template.phone ? 'phone' : 'color';
         return template.phone ? ask(ctx, PHONE_PROMPT) : askColor(ctx);
+      }
+      if (template.fitText && template.customColors) {
+        if (!text) return say(ctx, warn('Matnni yuboring.'));
+        s.draft.text = text;
+        s.step = 'color';
+        return askColor(ctx);
       }
       if (template.textSizes) {
         s.draft.text = text;

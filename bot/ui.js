@@ -31,7 +31,23 @@ const TEMPLATE_BUTTONS = {
   'pink-label':          { style: 'danger',  icon: { emoji: '🩷', id: '' } },
   'cyan-label':          { style: 'primary', icon: { emoji: '🩵', id: '' } },
   'shield':              { style: 'primary', icon: { emoji: '🛡', id: '' } },
-  'key':                 { style: null, icon: { emoji: '⌨️', id: '' } }
+  'key':                 { style: null, icon: { emoji: '⌨️', id: '' } },
+  'em-fire':             { style: 'danger', icon: { emoji: '🔥', id: '' } },
+  'em-heart':            { style: 'danger', icon: { emoji: '❤️', id: '' } },
+  'em-crown':            { style: null, icon: { emoji: '👑', id: '' } },
+  'em-neon':             { style: 'primary', icon: { emoji: '💡', id: '' } },
+  'em-chat':             { style: 'primary', icon: { emoji: '💬', id: '' } },
+  'em-badge':            { style: 'danger', icon: { emoji: '🏅', id: '' } },
+  'em-gift':             { style: 'primary', icon: { emoji: '🎁', id: '' } },
+  'em-cloud':            { style: 'primary', icon: { emoji: '🌦', id: '' } },
+  'em-wave':             { style: 'primary', icon: { emoji: '🌊', id: '' } },
+  'em-cat':              { style: null, icon: { emoji: '🐱', id: '' } },
+  'em-salute':           { style: 'success', icon: { emoji: '🎆', id: '' } },
+  'em-bolt':             { style: null, icon: { emoji: '⚡', id: '' } },
+  'em-stamp':            { style: 'danger', icon: { emoji: '🔖', id: '' } },
+  'em-newyear':          { style: 'success', icon: { emoji: '🎅', id: '' } },
+  'em-3d':               { style: 'danger', icon: { emoji: '🧊', id: '' } },
+  'em-glitch':           { style: null, icon: { emoji: '📺', id: '' } }
 };
 
 const SHOP_COLORS = [
