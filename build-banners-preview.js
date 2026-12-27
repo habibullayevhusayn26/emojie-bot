@@ -13,14 +13,15 @@ const chrome = [process.env.CHROME, 'C:\\Program Files\\Google\\Chrome\\Applicat
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((file) => file && fs.existsSync(file));
 if (!chrome) throw new Error('Chrome topilmadi. CHROME=/yo‘l/chrome bilan ishga tushiring.');
 
-const TILE = 144, FRAME = 70, SAMPLE = 'BANNER 2027';
+const TILE = 132, FRAME = 0, SAMPLE = 'Emojieee Bot', COLS = 2;
 const rows = banner.STYLES.map((style) => banner.makeBanner({ styleId: style.id, text: SAMPLE }).tiles.map((tgs) => JSON.parse(zlib.gunzipSync(tgs))));
-const WIDTH = TILE * Math.max(...rows.map((row) => row.length)) + 170, HEIGHT = rows.length * (TILE + 14) + 40;
+const LINES = Math.ceil(rows.length / COLS);
+const WIDTH = COLS * (TILE * Math.max(...rows.map((row) => row.length)) + 110) + 60, HEIGHT = LINES * (TILE + 14) + 40;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'banners-'));
 fs.copyFileSync(path.join(__dirname, 'bot/node_modules/lottie-web/build/player/lottie_canvas.min.js'), path.join(tmp, 'lottie.js'));
 fs.writeFileSync(path.join(tmp, 'rows.js'), `window.rows = ${JSON.stringify(rows)};`);
 fs.writeFileSync(path.join(tmp, 'page.html'), `<!doctype html><meta charset="utf-8"><style>
-  body{margin:0;padding:20px;box-sizing:border-box;background:#141830;font-family:"Segoe UI",Arial,sans-serif}
+  body{margin:0;padding:20px;box-sizing:border-box;display:grid;grid-template-columns:repeat(${COLS},max-content);column-gap:20px;background:#141830;font-family:"Segoe UI",Arial,sans-serif}
   .row{display:flex;align-items:center;height:${TILE}px;margin-bottom:14px} .row div{flex:none;width:${TILE}px;height:${TILE}px}
   b{flex:none;width:76px;height:76px;margin-right:24px;border-radius:50%;background:#ffc61a;color:#141830;font-size:44px;line-height:72px;text-align:center}
 </style><body><script src="lottie.js"></script><script src="rows.js"></script><script>

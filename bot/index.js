@@ -599,9 +599,9 @@ async function showBanners(ctx) {
   await Promise.all([dropMenu(ctx, s), startNewAction(ctx, s)]);
   const caption = '🏞 <b>Banner emoji</b>\n\nMatningiz bir nechta animatsion emojiga bo‘linadi. Yonma-yon turganda ular yaxlit <b>banner</b> bo‘ladi — kanal posti yoki xabar boshiga juda mos.\n\n' +
     `Uslubni tanlang ${e('down')}`;
-  const buttons = banner.STYLES.map((style, i) => ({ text: `${i + 1}. ${style.emoji} ${style.name}`, callback_data: `ban:${style.id}`, style: 'primary' }));
+  const buttons = banner.STYLES.map((style, i) => ({ text: `${i + 1}. ${style.name}`, callback_data: `ban:${style.id}`, style: 'primary' }));
   const rows = [];
-  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  for (let i = 0; i < buttons.length; i += 3) rows.push(buttons.slice(i, i + 3));
   rows.push([{ text: '⬅️ Shablonlar', callback_data: 'list' }]);
   const reply_markup = InlineKeyboard.from(rows);
   try {
@@ -615,6 +615,7 @@ async function showBanners(ctx) {
   }
 }
 async function runBanner(ctx, s, hex) {
+  if (!banner.getStyle(s.banner.styleId)) return showBanners(ctx);
   const userId = ctx.from.id;
   if (!(await withinFreeLimit(ctx, 'emoji'))) return;
   if (busyUsers.has(userId)) return say(ctx, `${e('wait')} Oldingi emoji hali yaratilmoqda — biroz kuting.`);
@@ -674,7 +675,7 @@ bot.callbackQuery(/^ban:([a-z]+)$/, async (ctx) => {
   const s = session(ctx.chat.id);
   await startNewAction(ctx, s);
   Object.assign(s, { templateId: null, draft: {}, step: 'banner', banner: { styleId: style.id } });
-  return ask(ctx, `${style.emoji} <b>${style.name}</b> banneri\n\n${e('write')} Matnni yuboring (<b>${banner.MAX_TEXT}</b> belgigacha). Masalan: <code>HUSAYN SHOP</code>\n<i>Banner uzunligi matnga qarab ${banner.MIN_TILES}–${banner.MAX_TILES} ta emoji bo‘ladi.</i>`);
+  return ask(ctx, `${style.emoji} <b>${style.name}</b> banneri\n\n${e('write')} Matnni yuboring (<b>${banner.MAX_TEXT}</b> belgigacha). Masalan: <code>Emojieee Bot</code>\n\n🔁 Ikkita yozuv almashib tursin desangiz, orasiga <code>|</code> qo‘ying:\n<code>Emojieee Bot | Obuna bo‘ling</code>\n\n<i>Banner uzunligi matnga qarab ${banner.MIN_TILES}–${banner.MAX_TILES} ta emoji bo‘ladi.</i>`);
 });
 const MODE_TEXTS = {
   emoji: '✨ <b>Emoji rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>emoji</b> bo‘lib, emoji paketingizga qo‘shiladi.',
@@ -774,7 +775,7 @@ bot.command('help', (ctx) => say(ctx,
   '🔢 Bepul tarifda — ma’lum songacha emoji va stiker; 💎 <b>Premium</b> bilan cheksiz.\n' +
   '💎 <b>Premium</b> (/premium): har bir emojining <b>.tgs</b> faylini olish; istalgan custom emoji yoki stikerni yuborsangiz — faylini qaytaraman; suv belgisisiz emojilar.\n' +
   '🎁 /hammasi — bitta matndan hamma shablonlarda emoji (Premium).\n' +
-  '🏞 /banner — matndan <b>banner emoji</b>: 3–8 ta emoji yonma-yon turib, yaxlit yozuv bo‘ladi.\n' +
+  '🏞 /banner — matndan <b>banner emoji</b>: 4–8 ta emoji yonma-yon turib, yaxlit yozuv bo‘ladi.\n' +
   '📸 Rasm, GIF yoki video yuboring — emojiga aylantiraman (bepul).\n' +
   '🖼 /stiker — stiker rejimi: hammasi oddiy <b>stiker</b> bo‘lib, stiker paketingizga tushadi (/emoji — qaytish).\n' +
   '🛍 Stiker rejimi ichida <b>Savdo stikerlari</b> va 👨‍💻 <b>Dasturchilar uchun 3D</b> ham bor: asosiy matn, pastki yozuv va rang sizniki bo‘ladi (har biri alohida paket).\n' +
@@ -843,7 +844,7 @@ bot.on('message:text', async (ctx) => {
   if (raw.startsWith('/')) return say(ctx, 'Noma’lum buyruq. /help ni bosing.');
   if (s.step === 'bulk') return runBulk(ctx, s, raw);
   if (s.step === 'banner' && s.banner) {
-    if (!banner.validText(raw)) return say(ctx, warn(`Banner matni <b>${banner.MAX_TEXT}</b> belgigacha bo‘lsin va kamida bitta harf yoki raqam bo‘lsin: lotin/rus harflari, raqamlar va tinish belgilari. Qayta yuboring.`));
+    if (!banner.validText(raw)) return say(ctx, warn(`Banner matni <b>${banner.MAX_TEXT}</b> belgigacha (ikkita bo‘lsa — har biri) bo‘lsin va kamida bitta harf yoki raqam bo‘lsin: lotin/rus harflari, raqamlar va tinish belgilari. Qayta yuboring.`));
     s.banner.text = banner.normalize(raw);
     s.step = 'bannerColor';
     return askColor(ctx);

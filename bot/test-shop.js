@@ -194,14 +194,14 @@ async function testFlow() {
 
   const banners = () => [...sets.values()].filter((s) => s.name.startsWith('b'));
   await say(30, '/banner');
-  check('banner: 8 ta uslub', buttons().filter((d) => d?.startsWith('ban:')).length === 8);
-  await tap(30, 'ban:gold');
+  check('banner: 17 ta uslub', buttons().filter((d) => d?.startsWith('ban:')).length === 17);
+  await tap(30, 'ban:blue');
   await say(30, 'salom 😀');
   check('banner: noto‘g‘ri matn rad etiladi', last().includes('Banner matni'));
   await say(30, 'HUSAYN SHOP');
   check('banner: rang so‘raladi', last().includes('Rangni tanlang'));
   await say(30, '#1d6cf6');
-  check('banner: bitta so‘rovda alohida paket', banners().length === 1 && banners()[0].stickers.length === 5 && last().includes('Banner tayyor'));
+  check('banner: bitta so‘rovda alohida paket', banners().length === 1 && banners()[0].stickers.length === 4 && last().includes('Banner tayyor'));
   await tap(30, 'col:1');
   check('banner: eski rang tugmasi qayta yaratmaydi', banners().length === 1);
 
@@ -220,9 +220,11 @@ function testBanners() {
     const long = make('Щ'.repeat(24)), short = make('A'), green = make('HUSAYN SHOP', '#12a150');
     const json = green.tiles.map(open);
     const used = new Set(json.flatMap((tile) => core.colorKeys(tile, null)));
-    check(`banner ${id}: bo‘laklar, hajm, rang`, long.count === 8 && short.count === 3 && [...long.tiles, ...short.tiles].every((tgs) => tgs.length < 64 * 1024) &&
+    check(`banner ${id}: bo‘laklar, hajm, rang`, long.count === 8 && short.count === 4 && [...long.tiles, ...short.tiles].every((tgs) => tgs.length < 64 * 1024) &&
       json.every((tile) => tile.w === 512 && tile.h === 512 && tile.fr === 60 && tile.op <= 180 && !/null|NaN/.test(JSON.stringify(tile))) && used.has('#12a150') && !used.has(colors[0]));
   }
+  const two = banner.makeBanner({ styleId: 'blue', text: 'Emojieee Bot | Obuna bo‘ling' }).tiles.map(open);
+  check('banner: ikki yozuv almashadi', two.every((tile) => tile.layers.filter((l) => l.nm === 'text').length === 2) && !banner.validText('a | b | c'));
   check('banner: matn chegaralari', banner.validText('Do‘stlar!') && !banner.validText('a'.repeat(25)) && !banner.validText('...') && !banner.validText('😀'));
 }
 

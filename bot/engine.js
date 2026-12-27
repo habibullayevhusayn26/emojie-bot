@@ -400,9 +400,9 @@
       if (!GLYPHS) throw new Error('Shrift ma’lumoti yuklanmagan (useGlyphs).');
       return GLYPHS.weights[thickness.toFixed(1)];
     }
-  function buildTextPaths(text, layout, thickness, lineSpacing = 1) {
+  function buildTextPaths(text, layout, thickness, lineSpacing = 1, fontName = null) {
     if (!text.trim()) return [];
-    const font = fontFor(thickness);
+    const font = fontName ? GLYPHS.weights[fontName] : fontFor(thickness);
     const runs = [];
     const lineBounds = new Map();
     const lineHeight = font.unitsPerEm * lineSpacing;

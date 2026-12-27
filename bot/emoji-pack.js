@@ -113,7 +113,7 @@ function createBannerPack(api, { from, botUsername, tiles, text, emoji = DEFAULT
   return queued(from.id, async () => {
     const name = `b${userHash(from.id).slice(0, 12)}_${Date.now().toString(36)}_by_${botUsername}`;
     const tail = ` — banner ${titleSuffix(botUsername)}`;
-    const title = [...text].slice(0, MAX_TITLE - tail.length).join('') + tail;
+    const title = [...text.replace(/\s+/g, ' ')].slice(0, MAX_TITLE - tail.length).join('') + tail;
     const stickers = () => tiles.map((tgs) => ({ sticker: new InputFile(tgs, 'emoji.tgs'), format: 'animated', emoji_list: [emoji] }));
     await patient(() => api.createNewStickerSet(from.id, name, title, stickers(), { sticker_type: 'custom_emoji' }), { maxWait, onWait });
     const set = await api.getStickerSet(name);
