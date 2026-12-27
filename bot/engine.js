@@ -777,6 +777,6 @@
   return {
     TEMPLATES, SHOP_TEMPLATES, DEV_TEMPLATES, SHOP_TEXT_LENGTH, SHOP_TITLE, SHOP_WATERMARK, normalizeTitle, validTitle, phoneLines, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
     useGlyphs, getTemplate, colorKeys, recolor, highlightColor, groupColorMap, validColors, textLengthLimit, normalizeText, validText, validLetter, validName, validCardNumber, validPalette,
-    applyPalette, replaceText, addWatermark
+    applyPalette, replaceText, addWatermark, buildTextPaths
   };
 });

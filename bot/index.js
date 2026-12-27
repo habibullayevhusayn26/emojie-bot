@@ -10,6 +10,7 @@ const { createStudioApi } = require('./studio-api');
 const { createReferral } = require('./referral');
 const { createInline } = require('./inline');
 const photoEmoji = require('./photo-emoji');
+const banner = require('./banner');
 const { createSubscription } = require('./subscription');
 const { createServer } = require('./webapp');
 const { e, escapeHtml } = ui;
@@ -76,7 +77,7 @@ bot.use(referral.capture);
 const MENU = [
   [['✨ Emoji yasash', 'emoji', 'primary'], ['🖼 Stiker yasash', 'stiker', 'primary']],
   [['📸 Rasm va video', 'rasm'], ['🎁 Matndan to‘plam', 'hammasi']],
-  [['📦 Mening paketlarim', 'paket', 'success']],
+  [['🏞 Banner emoji', 'banner', 'primary'], ['📦 Mening paketlarim', 'paket', 'success']],
   [['💎 Premium', 'premium'], ['👥 Do‘stlar', 'referal']],
   [['❓ Yordam', 'help']]
 ];
@@ -100,7 +101,7 @@ bot.use((ctx, next) => {
   const command = message?.text && ctx.chat.type === 'private' ? MENU_COMMANDS.get(message.text.trim()) : null;
   if (command) {
     const s = session(ctx.chat.id);
-    if (['bulk', 'color'].includes(s.step)) s.step = null;
+    if (['bulk', 'color', 'banner', 'bannerColor'].includes(s.step)) s.step = null;
     message.text = '/' + command;
     message.entities = [{ type: 'bot_command', offset: 0, length: command.length + 1 }];
   }
@@ -589,6 +590,92 @@ async function runBulk(ctx, s, raw) {
   await deliverResult(ctx, s, pack);
 }
 bot.command('hammasi', askBulk);
+
+const BANNER_IMAGE = path.join(__dirname, 'assets', 'banners.png');
+let bannerImageId = null;
+async function showBanners(ctx) {
+  const s = session(ctx.chat.id);
+  s.step = null;
+  await Promise.all([dropMenu(ctx, s), startNewAction(ctx, s)]);
+  const caption = '🏞 <b>Banner emoji</b>\n\nMatningiz bir nechta animatsion emojiga bo‘linadi. Yonma-yon turganda ular yaxlit <b>banner</b> bo‘ladi — kanal posti yoki xabar boshiga juda mos.\n\n' +
+    `Uslubni tanlang ${e('down')}`;
+  const buttons = banner.STYLES.map((style, i) => ({ text: `${i + 1}. ${style.emoji} ${style.name}`, callback_data: `ban:${style.id}`, style: 'primary' }));
+  const rows = [];
+  for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
+  rows.push([{ text: '⬅️ Shablonlar', callback_data: 'list' }]);
+  const reply_markup = InlineKeyboard.from(rows);
+  try {
+    const message = await ctx.replyWithPhoto(bannerImageId || new InputFile(BANNER_IMAGE), { caption, parse_mode: 'HTML', reply_markup });
+    bannerImageId = message.photo.at(-1).file_id;
+    s.menuMsg = message.message_id;
+  } catch (error) {
+    console.error('Bannerlar rasmini yuborib bo‘lmadi:', error.message);
+    bannerImageId = null;
+    s.menuMsg = (await say(ctx, caption, { reply_markup, keep: true })).message_id;
+  }
+}
+async function runBanner(ctx, s, hex) {
+  const userId = ctx.from.id;
+  if (!(await withinFreeLimit(ctx, 'emoji'))) return;
+  if (busyUsers.has(userId)) return say(ctx, `${e('wait')} Oldingi emoji hali yaratilmoqda — biroz kuting.`);
+  busyUsers.add(userId);
+  const { styleId, text } = s.banner;
+  const style = banner.getStyle(styleId);
+  try {
+    const progress = await say(ctx, `${e('wait')} <i>Banner yaratilmoqda...</i>`).catch(() => null);
+    const show = (html) => progress
+      ? ctx.api.editMessageText(ctx.chat.id, progress.message_id, html, { parse_mode: 'HTML' }).catch(() => {})
+      : say(ctx, html);
+    let pack;
+    try {
+      const { tiles } = banner.makeBanner({ styleId, text, color: hex, watermark: await watermarkFor(userId).catch(() => null) });
+      pack = await emojiPack.createBannerPack(ctx.api, {
+        from: ctx.from, botUsername: ctx.me.username, tiles, text, emoji: style.emoji,
+        onWait: (seconds) => show(`${e('wait')} <i>Telegram navbatga qo‘ydi, ${emojiPack.waitText(seconds)} kutilmoqda...</i>`)
+      });
+    } catch (error) {
+      console.error('Banner xatosi:', error instanceof GrammyError ? error.description : error);
+      return await show(packError(userId, error, 'Bannerni yaratib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.'));
+    }
+    s.step = null;
+    await clearFlow(ctx, s);
+    await logEmoji(userId, { templateId: `banner-${styleId}`, text }, pack);
+    await deliverBanner(ctx, s, pack, style);
+  } finally {
+    busyUsers.delete(userId);
+  }
+}
+async function deliverBanner(ctx, s, pack, style) {
+  // Bot egasida Premium bo'lmasa Telegram custom emojini oddiysiga almashtiradi — unda banner xabari ko'rsatilmaydi.
+  const row = pack.ids.map((id) => `<tg-emoji emoji-id="${id}">${style.emoji}</tg-emoji>`).join('');
+  const sent = row && await ctx.api.sendMessage(ctx.chat.id, row, { parse_mode: 'HTML' }).catch(() => null);
+  const visible = Boolean(sent?.entities?.some((entity) => entity.type === 'custom_emoji'));
+  if (sent && !visible) await ctx.api.deleteMessage(ctx.chat.id, sent.message_id).catch(() => {});
+  await dropStickerButtons(ctx, s);
+  const message = await say(ctx, `${e('check')} <b>Banner tayyor!</b> U <b>${pack.ids.length} ta emoji</b>dan iborat.\n\n` +
+    (visible ? '📋 Yuqoridagi xabarni nusxalab, kerakli joyga qo‘ying.\n' : '📋 Paketni qo‘shib oling.\n') +
+    'Qo‘lda yozsangiz — paketdagi emojilarni <b>birinchisidan oxirgisigacha</b>, orasiga bo‘sh joy qo‘ymasdan tering.\n\n' +
+    '<i>Custom emoji yuborish uchun Telegram Premium kerak.</i>', {
+    keep: true, link_preview_options: { is_disabled: true },
+    reply_markup: InlineKeyboard.from([
+      [ui.urlButton('Banner paketini ochish', pack.link, ui.RESULT_BUTTONS.open)],
+      [{ text: '✏️ Boshqa matn', callback_data: `ban:${style.id}`, style: 'primary' }, { text: '🏞 Boshqa uslub', callback_data: 'banner', style: 'danger' }]
+    ])
+  });
+  s.stickerMsg = message.message_id;
+}
+bot.command('banner', showBanners);
+bot.callbackQuery('banner', async (ctx) => { await ctx.answerCallbackQuery(); await showBanners(ctx); });
+bot.callbackQuery(/^ban:([a-z]+)$/, async (ctx) => {
+  const style = banner.getStyle(ctx.match[1]);
+  await ctx.answerCallbackQuery();
+  if (!style) return showBanners(ctx);
+  if (!(await withinFreeLimit(ctx, 'emoji'))) return;
+  const s = session(ctx.chat.id);
+  await startNewAction(ctx, s);
+  Object.assign(s, { templateId: null, draft: {}, step: 'banner', banner: { styleId: style.id } });
+  return ask(ctx, `${style.emoji} <b>${style.name}</b> banneri\n\n${e('write')} Matnni yuboring (<b>${banner.MAX_TEXT}</b> belgigacha). Masalan: <code>HUSAYN SHOP</code>\n<i>Banner uzunligi matnga qarab ${banner.MIN_TILES}–${banner.MAX_TILES} ta emoji bo‘ladi.</i>`);
+});
 const MODE_TEXTS = {
   emoji: '✨ <b>Emoji rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>emoji</b> bo‘lib, emoji paketingizga qo‘shiladi.',
   sticker: '🖼 <b>Stiker rejimi</b>\nShablon tanlang, matn yuboring yoki rasm/GIF/video tashlang — hammasi <b>stiker</b> bo‘lib, stiker paketingizga qo‘shiladi.\n🛍 Tayyor <b>savdo</b> va 👨‍💻 <b>3D dasturchi</b> stikerlari ham shu yerda.',
@@ -621,6 +708,10 @@ bot.callbackQuery('set', (ctx) => ctx.answerCallbackQuery({ text: 'Bu tugma eski
 bot.callbackQuery(/^col:(\d)$/, async (ctx) => {
   const s = session(ctx.chat.id);
   const color = ui.SHOP_COLORS[Number(ctx.match[1])];
+  if (color && s.step === 'bannerColor' && s.banner?.text) {
+    await ctx.answerCallbackQuery({ text: color.text });
+    return runBanner(ctx, s, color.hex);
+  }
   if (!color || s.step !== 'color' || !s.draft?.text || !s.templateId) return ctx.answerCallbackQuery({ text: 'Bu tugma eskirgan. Shablonni qayta tanlang.' });
   await ctx.answerCallbackQuery({ text: color.text });
   return finishShop(ctx, s, color.hex);
@@ -636,6 +727,7 @@ async function showWelcome(ctx) {
     '✨ <b>Emoji</b> va 🖼 <b>Stiker</b> — shablon tanlang, matn yozing\n' +
     '📸 <b>Rasm va video</b> — faylingizdan emoji yoki stiker\n' +
     '🎁 <b>Matndan to‘plam</b> — bitta matn barcha shablonlarda\n' +
+    '🏞 <b>Banner emoji</b> — matningiz bir nechta emojidan yig‘ilgan banner bo‘ladi\n' +
     '📦 <b>Mening paketlarim</b> — tayyor ishlaringiz\n\n' +
     `Boshlash uchun pastdagi menyudan tanlang ${e('down')}`,
     { keep: true, reply_markup: mainKeyboard(ctx.from.id) });
@@ -682,6 +774,7 @@ bot.command('help', (ctx) => say(ctx,
   '🔢 Bepul tarifda — ma’lum songacha emoji va stiker; 💎 <b>Premium</b> bilan cheksiz.\n' +
   '💎 <b>Premium</b> (/premium): har bir emojining <b>.tgs</b> faylini olish; istalgan custom emoji yoki stikerni yuborsangiz — faylini qaytaraman; suv belgisisiz emojilar.\n' +
   '🎁 /hammasi — bitta matndan hamma shablonlarda emoji (Premium).\n' +
+  '🏞 /banner — matndan <b>banner emoji</b>: 3–8 ta emoji yonma-yon turib, yaxlit yozuv bo‘ladi.\n' +
   '📸 Rasm, GIF yoki video yuboring — emojiga aylantiraman (bepul).\n' +
   '🖼 /stiker — stiker rejimi: hammasi oddiy <b>stiker</b> bo‘lib, stiker paketingizga tushadi (/emoji — qaytish).\n' +
   '🛍 Stiker rejimi ichida <b>Savdo stikerlari</b> va 👨‍💻 <b>Dasturchilar uchun 3D</b> ham bor: asosiy matn, pastki yozuv va rang sizniki bo‘ladi (har biri alohida paket).\n' +
@@ -749,10 +842,17 @@ bot.on('message:text', async (ctx) => {
   const raw = ctx.message.text;
   if (raw.startsWith('/')) return say(ctx, 'Noma’lum buyruq. /help ni bosing.');
   if (s.step === 'bulk') return runBulk(ctx, s, raw);
-  if (s.step === 'color' && s.draft?.text && s.templateId) {
+  if (s.step === 'banner' && s.banner) {
+    if (!banner.validText(raw)) return say(ctx, warn(`Banner matni <b>${banner.MAX_TEXT}</b> belgigacha bo‘lsin va kamida bitta harf yoki raqam bo‘lsin: lotin/rus harflari, raqamlar va tinish belgilari. Qayta yuboring.`));
+    s.banner.text = banner.normalize(raw);
+    s.step = 'bannerColor';
+    return askColor(ctx);
+  }
+  const forBanner = s.step === 'bannerColor' && s.banner?.text;
+  if (forBanner || (s.step === 'color' && s.draft?.text && s.templateId)) {
     const hex = /^#?([0-9a-f]{6})$/i.exec(raw.trim())?.[1];
     if (!hex) return say(ctx, warn('Tugmalardan rang tanlang yoki rang kodini yuboring. Masalan: <code>#FF8800</code>'));
-    return finishShop(ctx, s, `#${hex.toLowerCase()}`);
+    return forBanner ? runBanner(ctx, s, `#${hex.toLowerCase()}`) : finishShop(ctx, s, `#${hex.toLowerCase()}`);
   }
   if (!s.templateId) {
     return showTemplates(ctx, `${e('palette')} Avval shablonni tanlang:`);
@@ -926,6 +1026,7 @@ bot.api.setMyCommands([
   { command: 'start', description: 'Asosiy menyu' },
   { command: 'emoji', description: 'Emoji yasash' },
   { command: 'stiker', description: 'Stiker yasash' },
+  { command: 'banner', description: 'Banner emoji yasash' },
   { command: 'rasm', description: 'Rasm, GIF yoki videodan yasash' },
   { command: 'hammasi', description: 'Bitta matndan to‘plam' },
   { command: 'paket', description: 'Mening paketlarim' },

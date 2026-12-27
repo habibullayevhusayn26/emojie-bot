@@ -192,6 +192,19 @@ async function testFlow() {
   await tap(20, 'col:1');
   check('yangi emoji: emoji paketga qo‘shiladi', count('e').reduce((a, b) => a + b, 0) === emojiBefore + 1);
 
+  const banners = () => [...sets.values()].filter((s) => s.name.startsWith('b'));
+  await say(30, '/banner');
+  check('banner: 8 ta uslub', buttons().filter((d) => d?.startsWith('ban:')).length === 8);
+  await tap(30, 'ban:gold');
+  await say(30, 'salom 😀');
+  check('banner: noto‘g‘ri matn rad etiladi', last().includes('Banner matni'));
+  await say(30, 'HUSAYN SHOP');
+  check('banner: rang so‘raladi', last().includes('Rangni tanlang'));
+  await say(30, '#1d6cf6');
+  check('banner: bitta so‘rovda alohida paket', banners().length === 1 && banners()[0].stickers.length === 5 && last().includes('Banner tayyor'));
+  await tap(30, 'col:1');
+  check('banner: eski rang tugmasi qayta yaratmaydi', banners().length === 1);
+
   const app = await bot.createEmojiFromApp(from(1), { templateId: 'st-phone', text: 'Shop', phone: PHONE, thickness: 1.2 });
   const bad = await bot.createEmojiFromApp(from(1), { templateId: 'st-phone', text: 'Shop', thickness: 1.2 });
   const titled = await bot.createEmojiFromApp(from(1), { templateId: 'st-uc', text: 'Shop', title: 'Yangi *UC*', thickness: 1.2 });
@@ -200,7 +213,21 @@ async function testFlow() {
   check('Mini App’dan stiker', app.status === 200 && app.body.link.includes('/addstickers/') && bad.status === 400);
 }
 
+function testBanners() {
+  const banner = require('./banner');
+  for (const { id, colors } of banner.STYLES) {
+    const make = (text, color) => banner.makeBanner({ styleId: id, text, color, watermark: 'emoji_bot' });
+    const long = make('Щ'.repeat(24)), short = make('A'), green = make('HUSAYN SHOP', '#12a150');
+    const json = green.tiles.map(open);
+    const used = new Set(json.flatMap((tile) => core.colorKeys(tile, null)));
+    check(`banner ${id}: bo‘laklar, hajm, rang`, long.count === 8 && short.count === 3 && [...long.tiles, ...short.tiles].every((tgs) => tgs.length < 64 * 1024) &&
+      json.every((tile) => tile.w === 512 && tile.h === 512 && tile.fr === 60 && tile.op <= 180 && !/null|NaN/.test(JSON.stringify(tile))) && used.has('#12a150') && !used.has(colors[0]));
+  }
+  check('banner: matn chegaralari', banner.validText('Do‘stlar!') && !banner.validText('a'.repeat(25)) && !banner.validText('...') && !banner.validText('😀'));
+}
+
 testTemplates();
+testBanners();
 testFlow().catch((error) => { failed++; console.log('✗ test:', error.stack); }).finally(() => {
   console.log(failed ? `\n${failed} ta xato` : '\nStiker testlari o‘tdi');
   process.exit(failed ? 1 : 0);

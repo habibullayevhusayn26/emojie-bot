@@ -47,6 +47,11 @@ pastki yozuv va rang o‘zgaradi, texnologiya logotiplari o‘z rangida qoladi (
 `templates/em-*.json` va `adaptive-bubble/heart/frame.json` — `build-emoji-templates.js` yaratadi (qo‘lda tahrirlanmaydi).
 O‘zgartirgandan keyin loyiha papkasida: `node build-emoji-templates.js && node build-thumbs.js && node build-preview.js`.
 
+## 🏞 Banner emoji
+
+`/banner` — 8 ta uslub (`banner.js`). Matn (24 belgigacha) uzunligiga qarab 3–8 ta animatsion emojiga bo‘linadi; har bir banner alohida
+yangi emoji paket bo‘ladi va bepul limitda bitta emoji hisoblanadi. Tanlash rasmi (`assets/banners.png`): `node build-banners-preview.js`.
+
 ## Admin panel
 
 1. Botga `/id` yuboring — o'z Telegram ID ingizni olasiz.

@@ -108,6 +108,19 @@ function addEmoji(api, { from, botUsername, tgs, emoji = DEFAULT_EMOJI, format =
   }, TASK_TIMEOUT_MS + maxWait * 1000);
 }
 
+/** Banner: hamma bo'laklar bitta so'rovda, alohida yangi paketga qo'shiladi (tartibi — chapdan o'ngga). */
+function createBannerPack(api, { from, botUsername, tiles, text, emoji = DEFAULT_EMOJI, maxWait = SHORT_WAIT_S, onWait }) {
+  return queued(from.id, async () => {
+    const name = `b${userHash(from.id).slice(0, 12)}_${Date.now().toString(36)}_by_${botUsername}`;
+    const tail = ` — banner ${titleSuffix(botUsername)}`;
+    const title = [...text].slice(0, MAX_TITLE - tail.length).join('') + tail;
+    const stickers = () => tiles.map((tgs) => ({ sticker: new InputFile(tgs, 'emoji.tgs'), format: 'animated', emoji_list: [emoji] }));
+    await patient(() => api.createNewStickerSet(from.id, name, title, stickers(), { sticker_type: 'custom_emoji' }), { maxWait, onWait });
+    const set = await api.getStickerSet(name);
+    return { name, title: set.title, link: packLink(name), kind: 'emoji', ids: set.stickers.map((sticker) => sticker.custom_emoji_id).filter(Boolean) };
+  }, TASK_TIMEOUT_MS + maxWait * 1000);
+}
+
 async function findPack(api, { userId, botUsername, adaptive = false, kind: kindName, from = null }) {
   const kind = kindOf({ kind: kindName, adaptive });
   const name = packName(userId, botUsername, 1, kind);
@@ -121,4 +134,4 @@ async function findPack(api, { userId, botUsername, adaptive = false, kind: kind
   return set ? { name, link: packLink(name, kind), title: set.title, count: set.stickers.length, max: KINDS[kind].max, kind } : null;
 }
 
-module.exports = { addEmoji, limitNotice, waitText, LONG_WAIT_S, isSticker, findPack, packTitle, MAX_PER_PACK, KINDS };
+module.exports = { addEmoji, createBannerPack, limitNotice, waitText, LONG_WAIT_S, isSticker, findPack, packTitle, MAX_PER_PACK, KINDS };
