@@ -47,6 +47,12 @@ pastki yozuv va rang o‘zgaradi, texnologiya logotiplari o‘z rangida qoladi (
 `templates/em-*.json` va `adaptive-bubble/heart/frame.json` — `build-emoji-templates.js` yaratadi (qo‘lda tahrirlanmaydi).
 O‘zgartirgandan keyin loyiha papkasida: `node build-emoji-templates.js && node build-thumbs.js && node build-preview.js`.
 
+## 🖤 Qora to‘plam
+
+«Emoji yasash» ichida — 103 ta tayyor animatsiya (`templates/mn-*.json`), botda 24 tadan 5 sahifaga bo‘lingan. Matn va ranglar o‘zgaradi,
+natija foydalanuvchining odatdagi emoji paketiga tushadi. Manba: `t.me/addemoji/e7692310743_919735_by_Skwjjeejjej_bot`.
+Yozuv joyi va ko‘rgazma kadri — `engine.js` dagi `monoTemplate(id, nom, kadr, [eni, bo‘yi, markazX, markazY], …)`.
+
 ## 🏞 Banner emoji
 
 `/banner` — 17 ta tugma ko‘rinishidagi uslub (`banner.js`). Matn (24 belgigacha) uzunligiga qarab 4–8 ta animatsion emojiga bo‘linadi; `birinchi | ikkinchi` deb yozilsa, ikki yozuv almashib turadi; foydalanuvchining hamma
@@ -136,7 +142,7 @@ to'lov xabarini forward qilib, summa va "🟢 Kirim" to'g'ri aniqlanishini teksh
 | 🎁 Referal | hamma | `/referal` — shaxsiy havola. Do'st **yangi** bo'lsa va **birinchi emojisini** yaratsa, hisoblanadi. Har *N* ta do'st → *K* kun Premium (admin panel → 💎 Premium → 👥). |
 | 💧 Suv belgisi | bepul foydalanuvchilar | Emoji pastida bot nomi chiqadi. Premium/adminlarda yo'q. Admin panelda o'chirib qo'yish mumkin. Studio'da ham oldindan ko'rinadi. |
 | ⚡ Inline | hamma | Istalgan chatda `@bot_username Salom` — 6 ta tayyor emoji (stiker). |
-| 🎨 Shablonlar | hamma | Emoji: Animatsion (16), Belgilar (11), Ism va karta (6), Adaptiv (4). Stiker: Savdo (16), Dasturchi 3D (15) va emoji shablonlari. Toifa bosilsa, tanlov xabarining o‘zi yangilanadi. Matn oldin yozilsa (`Husayn`), shablon tanlangach qayta so‘ralmaydi. Toifalar `engine.js` → `CATEGORIES` da. |
+| 🎨 Shablonlar | hamma | Emoji: Animatsion (16), Qora to‘plam (103), Belgilar (11), Ism va karta (6), Adaptiv (4). Stiker: Savdo (16), Dasturchi 3D (15) va emoji shablonlari. Toifa bosilsa, tanlov xabarining o‘zi yangilanadi. Matn oldin yozilsa (`Husayn`), shablon tanlangach qayta so‘ralmaydi. Toifalar `engine.js` → `CATEGORIES` da. |
 | 🌗 Adaptiv emoji | hamma | `/adaptiv` yoki menyudagi "🌗 Adaptiv emojilar" — rangsiz (oq) matn, Telegram uni matn rangiga bo'yaydi. Matn iloji boricha katta (kerak bo'lsa 2 qator). Alohida **adaptiv paket**ga qo'shiladi (`needs_repainting`). |
 | 📸 Rasm / GIF / video → emoji | hamma (bepul) | Rasm, GIF yoki video yuboring → doira / yumaloq / kvadrat (rasmda yana fonsiz) emoji. GIF/video — harakatlanuvchi video emoji (birinchi 3 s, ovozsiz, ≤256 KB). ffmpeg `ffmpeg-static` paketidan olinadi (`npm install` da yuklanadi; bo‘lmasa `FFMPEG_PATH`). |
 | 🖼 Stiker yasash | hamma | Menyudagi "🖼 Stiker yasash" yoki `/stiker` (`/emoji` — emoji). Shablonlar (animatsion TGS), rasm (512 px WEBP) va GIF/video (512 px WEBM) alohida **stiker paket**ga qo‘shiladi (oddiy stiker, 120 tagacha). Rasm/videoda qo‘shimcha "🖼 Asl ko‘rinish" — kesilmaydi. Studio va adaptiv — faqat emoji. |

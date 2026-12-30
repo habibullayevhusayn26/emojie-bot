@@ -30,12 +30,12 @@ async function shoot(name, width, height, html) {
 }
 
 /** Toifa: 6 tadan kam bo'lsa — kattaroq; aks holda 4 ustun (telefonda raqam va yozuv o'qiladi). */
-function sheet({ id, templates }) {
+function sheet({ image, start, templates }) {
   const cols = templates.length <= 4 ? 2 : templates.length <= 9 ? 3 : 4, width = 1200, cell = Math.floor((width - 40) / cols);
   const art = Math.round(cell * 0.78), rowHeight = art + 62;
-  const cards = templates.map((template, i) => `<div class="c"><b>${i + 1}</b><img src="${template.id}.webp">
+  const cards = templates.map((template, i) => `<div class="c"><b>${start + i + 1}</b><img src="${template.id}.webp">
     <span>${template.name}${template.premium ? ' <i>Premium</i>' : ''}</span></div>`).join('');
-  return shoot(`templates-${id}`, width, Math.ceil(templates.length / cols) * rowHeight + 50, `<style>
+  return shoot(`templates-${image}`, width, Math.ceil(templates.length / cols) * rowHeight + 50, `<style>
     body{padding:25px 20px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start}
     .c{position:relative;width:${cell}px;height:${rowHeight}px} img{width:${art}px;height:${art}px;margin:0 auto}
     span{display:block;margin-top:2px;text-align:center;font-size:${cols > 3 ? 20 : 24}px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
@@ -58,7 +58,7 @@ function welcome() {
 (async () => {
   try {
     execFileSync(process.execPath, [path.join(__dirname, 'build-thumbs.js')], { env: { ...process.env, THUMB_SIZE: '460', THUMB_OUT: tmp }, stdio: 'ignore' });
-    for (const category of core.CATEGORIES) await sheet(category);
+    for (const page of core.CATEGORIES.flatMap(core.categoryPages)) await sheet(page);
     await welcome();
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

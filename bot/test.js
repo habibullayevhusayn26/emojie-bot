@@ -125,7 +125,20 @@ async function featureFlow() {
   check('ranglar: oddiy shablonga ta‘sir qilmaydi', core.generateSticker({ templateId: 'red-label', text: 'OK', colors: { '#ffffff': '#000000' } }).equals(core.generateSticker({ templateId: 'red-label', text: 'OK' })));
   check('premium: Bayroq va Tugma premium', core.getTemplate('shield').premium && core.getTemplate('key').premium && !core.getTemplate('black-label').premium);
 
-  const fitted = core.TEMPLATES.filter((t) => t.fitText);
+  const mono = core.TEMPLATES.filter((t) => t.mono);
+  check('qora to‘plam: 103 ta', mono.length === 103 && new Set(mono.map((t) => t.name)).size === 103);
+  for (const t of mono) {
+    const make = (text, colors, watermark) => core.generateSticker({ templateId: t.id, text, colors, watermark });
+    const open = (tgs) => JSON.parse(zlib.gunzipSync(tgs));
+    const long = make('ЩЖЮЩЖЮЩЖ ЩЖЮЩЖЮЩ', undefined, 'uzun_nomli_emoji_bot'), json = open(make('OK'));
+    const keys = core.colorKeys(json, t), grouped = t.colorGroups.flatMap((g) => g.colors), refs = new Set(json.assets?.map((a) => a.id));
+    const layers = [json, ...(json.assets || [])].flatMap((comp) => comp.layers || []);
+    const recolored = t.colorGroups.every((g) => core.colorKeys(open(make('OK', core.groupColorMap(t, { [g.id]: '#123456' }))), t).includes('#123456'));
+    check(`qora to‘plam: ${t.id} — ${(long.length / 1024).toFixed(1)} KB, matn, ranglar`,
+      long.length < 60 * 1024 && json.w === 512 && json.h === 512 && json.op - json.ip <= 180 && [30, 60].includes(json.fr) && t.preview < json.op - json.ip - 1 &&
+      layers.every((l) => !l.refId || refs.has(l.refId)) && !make('OK').equals(make('Salom')) && grouped.every((hex) => keys.includes(hex)) && new Set(grouped).size === grouped.length && recolored);
+  }
+  const fitted = core.TEMPLATES.filter((t) => t.fitText && !t.mono);
   check('yangi emojilar: 16 ta + 3 ta adaptiv', fitted.filter((t) => !t.adaptive).length === 16 && fitted.filter((t) => t.adaptive).length === 3);
   const allowed = new Set(['gr', 'sh', 'rc', 'el', 'fl', 'st', 'tr', 'tm']);
   for (const t of fitted) {

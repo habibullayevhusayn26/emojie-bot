@@ -51,6 +51,18 @@
     const layout = { width, height, centerX, centerY };
     return { id, name, file: `${id}.json`, adaptive: true, maxTextLength: FIT_TEXT_LENGTH, fitText: { ...layout, lineSpacing: 0.95 }, textLayout: layout };
   }
+  function monoTemplate(id, name, preview, [width, height, centerX, centerY], accent = [], shades = [], outline = true) {
+    const layout = { width, height, centerX, centerY };
+    const group = (groupId, groupName, hint, colors) => ({ id: groupId, name: groupName, hint, ref: colors[0], colors });
+    return {
+      id: `mn-${id}`, name, file: `mn-${id}.json`, mono: true, preview, maxTextLength: FIT_TEXT_LENGTH, customColors: true,
+      fitText: { ...layout, lineSpacing: 0.95 }, textLayout: layout,
+      colorGroups: [
+        group('main', 'Asosiy rang', 'Emoji foni', ['#000000', ...shades]), ...(outline ? [group('second', 'Ikkinchi rang', 'Hoshiya va chiziqlar', ['#ffffff'])] : []),
+        ...(accent.length ? [group('accent', 'Qo‘shimcha rang', 'Bezak qismlari', accent)] : []), group('text', 'Yozuv rangi', 'Emojidagi yozuv', ['#fefefe'])
+      ]
+    };
+  }
   const TEMPLATES = [
     { id: 'husayn-original', name: 'Muz', file: 'husayn-template.json', textTarget: { assetId: 'comp_2', groupName: 't0', groupCount: 2 }, textLayout: { width: 182, height: 56, centerX: 0, centerY: -33 } },
     { id: 'purple-label', name: 'Binafsha', file: 'custom-emoji-template.json', colorPalette: { base: [0.42, 0, 0.85, 1], highlight: [0.85, 0.5, 1, 1], light: [0.917, 0.725, 1, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
@@ -133,6 +145,109 @@
     adaptiveFit('adaptive-bubble', 'Adaptiv xabar', [416, 250, 256, 230]),
     adaptiveFit('adaptive-heart', 'Adaptiv yurak', [350, 190, 256, 226]),
     adaptiveFit('adaptive-frame', 'Adaptiv ramka', [390, 230, 256, 256]),
+    monoTemplate('money-man', 'Pulli odam', 96, [247.5, 86, -1.5, -20]),
+    monoTemplate('parachute', 'Parashut', 36, [247.5, 86, -1.5, -20]),
+    monoTemplate('coin', 'Tanga', 0, [265.2, 106.3, -1.5, -20]),
+    monoTemplate('rosette', 'Sovrin', 126, [209.9, 86, -1.5, -20]),
+    monoTemplate('app', 'Ilova', 60, [331.5, 121.4, -1.5, -20]),
+    monoTemplate('bear', 'Ayiqcha', 108, [198.9, 63.2, -1.5, -12.4], ['#b40020']),
+    monoTemplate('watch', 'Qo‘l soati', 108, [247.5, 86, -1.5, -20]),
+    monoTemplate('tile', 'Kvadrat', 120, [331.5, 121.4, -1.5, -20]),
+    monoTemplate('perfume', 'Atir', 174, [247.5, 86, -1.5, -20]),
+    monoTemplate('glasses', 'Ko‘zoynak', 84, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('magnifier', 'Lupa', 0, [298.4, 106.3, -1.5, -20]),
+    monoTemplate('shake', 'Titroq', 126, [247.5, 86, -1.5, -20]),
+    monoTemplate('mask', 'Niqob', 144, [247.5, 86, -1.5, -20]),
+    monoTemplate('computer', 'Kompyuter', 138, [247.5, 86, -1.5, -20], ['#b40020', '#5f0011', '#7b0016', '#5d0011', '#4c000e', '#af001f']),
+    monoTemplate('island', 'Orol', 78, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('verified', 'Tasdiq', 60, [331.5, 121.4, -1.5, -20]),
+    monoTemplate('shaka', 'Shaka', 54, [247.5, 86, -1.5, -20]),
+    monoTemplate('knife', 'Pichoq', 78, [265.2, 106.3, -1.5, -20]),
+    monoTemplate('man', 'Odam', 45, [181.2, 75.9, -1.5, -20]),
+    monoTemplate('cowboy', 'Kovboy', 54, [276.3, 111.3, -1.5, -20]),
+    monoTemplate('cigar', 'Sigara', 168, [247.5, 86, -1.5, -20]),
+    monoTemplate('poster', 'Plakat', 36, [276.3, 111.3, -1.5, -20]),
+    monoTemplate('key', 'Kalit', 132, [247.5, 86, -1.5, -20]),
+    monoTemplate('palm', 'Kaftda', 30, [247.5, 101.2, -1.5, -9.9], ['#b40020']),
+    monoTemplate('clover', 'Beda', 90, [221, 65.8, -1.5, -20]),
+    monoTemplate('heart-hands', 'Qo‘l-yurak', 138, [247.5, 58.2, -1.5, -12.4]),
+    monoTemplate('shy', 'Uyatchan', 18, [209.9, 86, -1.5, -20]),
+    monoTemplate('star-badge', 'Yulduzcha', 12, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('rock', 'Rok', 162, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('coffin', 'Tobut', 84, [247.5, 86, -1.5, -20]),
+    monoTemplate('gesture', 'Imo-ishora', 156, [247.5, 86, -1.5, -20]),
+    monoTemplate('phone', 'Telefon', 162, [265.2, 106.3, -1.5, -20]),
+    monoTemplate('flag', 'Bayroqdor', 24, [247.5, 86, -1.5, -20]),
+    monoTemplate('gold-crown', 'Oltin toj', 84, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('tv', 'Televizor', 102, [309.4, 116.4, -1.5, -20]),
+    monoTemplate('party', 'Bayram', 156, [247.5, 86, -1.5, -20]),
+    monoTemplate('ring', 'Uzuk', 162, [247.5, 86, -1.5, -20]),
+    monoTemplate('loser', 'L ishorasi', 120, [247.5, 86, -1.5, -7.4]),
+    monoTemplate('cash-rain', 'Pul sochish', 114, [276.3, 111.3, -1.5, -20]),
+    monoTemplate('explosion', 'Portlash', 0, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('notice', 'E’lon', 114, [276.3, 111.3, -1.5, -20]),
+    monoTemplate('salute', 'Chest berish', 84, [209.9, 86, 9.6, -20]),
+    monoTemplate('shopping', 'Xaridlar', 114, [247.5, 86, -1.5, -20]),
+    monoTemplate('chrono', 'Xronometr', 114, [247.5, 70.8, -1.5, -20]),
+    monoTemplate('red-cigar', 'Sigara (qizil)', 102, [247.5, 86, -1.5, -20], ['#b40020', '#3f000b']),
+    monoTemplate('bubble', 'Suhbat', 24, [276.3, 111.3, -1.5, -20]),
+    monoTemplate('pennant', 'Vimpel', 132, [309.4, 116.4, -1.5, -20]),
+    monoTemplate('handshake', 'Qo‘l siqish', 66, [247.5, 86, -1.5, -20]),
+    monoTemplate('pulse', 'Puls', 48, [276.3, 111.3, -1.5, -20]),
+    monoTemplate('crown', 'Qirol', 126, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('torn-flag', 'Yirtiq bayroq', 12, [276.3, 111.3, -1.5, -20], ['#b40020']),
+    monoTemplate('medal', 'Medal', 102, [209.9, 86, -1.5, -20]),
+    monoTemplate('frog', 'Qurbaqa', 30, [198.9, 70.8, -1.5, -20]),
+    monoTemplate('biceps', 'Kuchli', 18, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('snake', 'Ilon', 78, [159.1, 70.8, -1.5, -20]),
+    monoTemplate('shirt', 'Futbolka', 90, [247.5, 101.2, -1.5, -9.9], ['#b40020']),
+    monoTemplate('smoke', 'Tutun', 6, [265.2, 106.3, -1.5, -20]),
+    monoTemplate('handbag', 'Sumka', 138, [187.8, 70.8, 25, -20]),
+    monoTemplate('muscle', 'Muskul', 168, [247.5, 86, -1.5, -20]),
+    monoTemplate('smartwatch', 'Smart soat', 42, [247.5, 86, -1.5, -20]),
+    monoTemplate('jail', 'Panjara', 12, [209.9, 86, -1.5, -20]),
+    monoTemplate('ok', 'OK', 150, [247.5, 101.2, -1.5, -9.9]),
+    monoTemplate('question', 'Savol', 96, [221, 73.4, -1.5, -20]),
+    monoTemplate('deal', 'Kelishuv', 60, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('sign', 'Lavha', 48, [309.4, 116.4, -1.5, -20], ['#b40020']),
+    monoTemplate('matrix', 'Kod', 48, [331.5, 121.4, -1.5, -20], ['#b40020'], ['#474747']),
+    monoTemplate('guru', 'Ustoz', 84, [198.9, 70.8, -1.5, -20], ['#b40020']),
+    monoTemplate('hoodie', 'Kapyushon', 60, [247.5, 86, -1.5, -20], ['#b40020', '#42000c', '#56000f', '#6a0013', '#790016']),
+    monoTemplate('flame', 'Qora olov', 0, [247.5, 86, -1.5, -20]),
+    monoTemplate('angel', 'Farishta', 162, [247.5, 86, -1.5, -20]),
+    monoTemplate('cap', 'Kepka', 54, [247.5, 70.8, -1.5, -20]),
+    monoTemplate('cash-pile', 'Pul uyumi', 138, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('heart', 'Qora yurak', 144, [298.4, 106.3, -1.5, -20]),
+    monoTemplate('helmet', 'Shlem', 78, [247.5, 86, -1.5, -20], ['#b40020']),
+    monoTemplate('imp', 'Shaytoncha', 18, [221, 73.4, -1.5, -20], ['#b40020']),
+    monoTemplate('gift', 'Sovg‘a qutisi', 90, [247.5, 86, -1.5, -20]),
+    monoTemplate('blush', 'Qizargan', 132, [247.5, 86, -1.5, -20]),
+    monoTemplate('swords', 'Qilichlar', 126, [276.3, 111.3, -1.5, -20]),
+    monoTemplate('kitty', 'Pishak', 48, [181.2, 75.9, -1.5, -20], ['#b40020', '#53000f', '#250007', '#2f0008', '#2e0008', '#f76f9d', '#170004'], ['#060001']),
+    monoTemplate('board', 'Taxta', 36, [247.5, 75.9, -1.5, -30.1]),
+    monoTemplate('student', 'Talaba', 30, [247.5, 86, -1.5, -20]),
+    monoTemplate('like', 'Layk', 120, [247.5, 101.2, -1.5, -9.9], ['#b40020']),
+    monoTemplate('flower', 'Gul', 150, [276.3, 111.3, -1.5, -20]),
+    monoTemplate('offline', 'Offline', 60, [330.2, 127.4, 151, -39.5]),
+    monoTemplate('car', 'Mashina', 102, [318.3, 102.1, -1.5, -19.5], ['#b40020']),
+    monoTemplate('online', 'Online', 60, [330.2, 127.4, 151, -39.5]),
+    monoTemplate('keycap', 'Klavish', 12, [278.9, 102.2, 158.4, -39.5]),
+    monoTemplate('rabbit', 'Quyon', 84, [250.8, 80.2, 139, -42], ['#b40020', '#ff0000'], ['#474747'], false),
+    monoTemplate('web-heart', 'To‘rdagi yurak', 120, [353.1, 129.6, 153, -34.5]),
+    monoTemplate('flamingo', 'Flamingo', 24, [263.6, 91.8, 153, -34.5], ['#b40020', '#ff0000', '#ff4d62', '#d10600'], ['#020000']),
+    monoTemplate('windows', 'Oynalar', 120, [282.5, 113.4, 153, -34.5], ['#b40020'], ['#010000']),
+    monoTemplate('skull', 'Bosh suyagi', 6, [282.5, 113.4, 153, -34.5], ['#b40020']),
+    monoTemplate('cards', 'Kartalar', 0, [353.1, 162, 153, -34.5]),
+    monoTemplate('chart-down', 'Pasayish', 0, [263.6, 91.8, 153, -34.5], ['#b40020', '#d80000', '#ec3939', '#ff7171', '#ff4f4f', '#ff2c2c'], ['#333333', '#3a3a3a', '#424242'], false),
+    monoTemplate('chart-up', 'O‘sish', 126, [263.6, 91.8, 153, -34.5], ['#b40020'], ['#4f4f4f', '#4b4b4b', '#484848'], false),
+    monoTemplate('soldier', 'Kaska', 174, [317.8, 113.4, 153, -34.5], ['#b40020']),
+    monoTemplate('melt', 'Erish', 150, [294.3, 118.8, 153, -34.5]),
+    monoTemplate('shiny-heart', 'Yaltiroq yurak', 114, [317.8, 113.4, 153, -34.5]),
+    monoTemplate('duck', 'O‘rdakcha', 72, [263.6, 91.8, 153, -34.5], ['#b40020']),
+    monoTemplate('hug', 'Quchoq', 174, [376.6, 140.4, 153, -34.5], ['#b40020']),
+    monoTemplate('spider', 'O‘rgimchak', 0, [263.6, 91.8, 153, -34.5]),
+    monoTemplate('zip-bag', 'Paketcha', 84, [263.6, 91.8, 153, -34.5]),
+    monoTemplate('jar', 'Yurakli banka', 66, [263.6, 108, 153, -23.7], ['#b40020']),
     shopTemplate('st-salom', 'Assalomu alaykum', { title: "Assalomu alaykum" }),
     shopTemplate('st-qancha', 'Qancha UC kerak?', { title: "Qancha *UC* kerak?" }),
     shopTemplate('st-id', 'ID va nick name yuboring', { title: "*ID* va nick *name* yuboring!" }),
@@ -197,12 +312,19 @@
   function getTemplate(id) { return TEMPLATES.find((template) => template.id === id); }
   // Toifalar: botdagi tanlov oynasi, undagi rasmlar va Studio bir xil tartibdan foydalanadi.
   const NAME_TEMPLATES = new Set(['username-template', 'username-template-2', 'watch-name-template', 'emoji-card', 'bank-card', 'wrapped-text']);
-  const categoryOf = (template) => template.shop ? template.pack || 'shop' : template.adaptive ? 'adaptive'
+  const categoryOf = (template) => template.shop ? template.pack || 'shop' : template.adaptive ? 'adaptive' : template.mono ? 'mono'
     : template.id.startsWith('em-') ? 'anim' : NAME_TEMPLATES.has(template.id) ? 'name' : 'label';
   const CATEGORIES = [
-    ['anim', '🔥', 'Animatsion'], ['label', '🏷', 'Belgilar'], ['name', '💳', 'Ism va karta'], ['adaptive', '🌗', 'Adaptiv'],
+    ['anim', '🔥', 'Animatsion'], ['mono', '🖤', 'Qora to‘plam'], ['label', '🏷', 'Belgilar'], ['name', '💳', 'Ism va karta'], ['adaptive', '🌗', 'Adaptiv'],
     ['shop', '🛍', 'Savdo'], ['dev', '👨‍💻', 'Dasturchi 3D']
   ].map(([id, icon, name]) => ({ id, icon, name, templates: TEMPLATES.filter((template) => categoryOf(template) === id) }));
+  const PAGE_SIZE = 24;
+  function categoryPages({ id, templates }) {
+    const count = Math.ceil(templates.length / PAGE_SIZE);
+    return Array.from({ length: count }, (_, index) => ({
+      image: count > 1 ? `${id}-${index + 1}` : id, start: index * PAGE_SIZE, templates: templates.slice(index * PAGE_SIZE, (index + 1) * PAGE_SIZE)
+    }));
+  }
   function getCategory(id) { return CATEGORIES.find((category) => category.id === id); }
 
   function textLengthLimit(template) { return template.maxTextLength || MAX_LENGTH; }
@@ -554,6 +676,9 @@
     }
     return buildTextPaths(best.candidate, { width: 1e7, height: PROBE * best.k, centerX: box.centerX, centerY: box.centerY }, thickness, lineSpacing);
   }
+  function textGroups(items) {
+    return (items || []).flatMap((item) => item.ty !== 'gr' ? [] : item.nm === 'text' ? [item] : textGroups(item.it));
+  }
   function namedLayers(animation, name) {
     return [animation, ...(animation.assets || [])].flatMap((comp) => (comp.layers || []).filter((layer) => layer.nm === name && layer.shapes));
   }
@@ -696,7 +821,9 @@
     const { text, letter, firstName, lastName, number, thickness, textSize } = input;
     if (template.shop) return replaceShopText(animation, template, text, input.phone, thickness, input.title);
     if (template.fitText) {
-      const groups = namedLayers(animation, 'text').flatMap((layer) => layer.shapes.filter((shape) => shape.nm === 'text'));
+      const groups = template.mono
+        ? [animation, ...(animation.assets || [])].flatMap((comp) => (comp.layers || []).flatMap((layer) => textGroups(layer.shapes)))
+        : namedLayers(animation, 'text').flatMap((layer) => layer.shapes.filter((shape) => shape.nm === 'text'));
       if (!groups.length) throw new Error('TGS shablonida yozuv guruhi topilmadi.');
       const paths = fitBiggestText(text, template.fitText, thickness, template.fitText.lineSpacing);
       for (const group of groups) group.it.unshift(...clone(paths));
@@ -784,7 +911,7 @@
   }
 
   return {
-    TEMPLATES, SHOP_TEMPLATES, DEV_TEMPLATES, CATEGORIES, getCategory, categoryOf, SHOP_TEXT_LENGTH, SHOP_TITLE, SHOP_WATERMARK, normalizeTitle, validTitle, phoneLines, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
+    TEMPLATES, SHOP_TEMPLATES, DEV_TEMPLATES, CATEGORIES, categoryPages, getCategory, categoryOf, SHOP_TEXT_LENGTH, SHOP_TITLE, SHOP_WATERMARK, normalizeTitle, validTitle, phoneLines, DEFAULT_TEXT, PALETTE_SOURCE, MAX_BYTES, MAX_LENGTH, TEXT_SIZES, MIN_THICKNESS, MAX_THICKNESS, THICKNESSES,
     useGlyphs, getTemplate, colorKeys, recolor, highlightColor, groupColorMap, validColors, textLengthLimit, normalizeText, validText, validLetter, validName, validCardNumber, validPalette,
     applyPalette, replaceText, addWatermark, buildTextPaths
   };

@@ -94,15 +94,26 @@ async function testFlow() {
   check('dasturchi bo‘limida faqat 15 ta stiker', templates('dv-') === 15 && templates() === 15);
   await say(20, '/emoji');
   const seen = new Set();
-  for (const cat of ['anim', 'label', 'name', 'adaptive']) {
+  for (const cat of ['anim', 'mono:0', 'mono:1', 'mono:2', 'mono:3', 'mono:4', 'label', 'name', 'adaptive']) {
     await tap(20, 'cat:' + cat);
     for (const d of buttons()) if (d?.startsWith('tpl:')) seen.add(d);
   }
-  check('emoji yasash: toifalarda hamma 37 shablon, stikerlar yo‘q', seen.size === 37 && !buttons().includes('cat:shop') && ![...seen].some((d) => /tpl:(st|dv)-/.test(d)));
+  check('emoji yasash: toifalarda hamma 140 shablon, stikerlar yo‘q', seen.size === 140 && !buttons().includes('cat:shop') && ![...seen].some((d) => /tpl:(st|dv)-/.test(d)));
   check('raqamlar bir qatorda 6 tadan', core.CATEGORIES.every((c) => c.templates.length) && picker().reply_markup.inline_keyboard.filter((row) => row[0].callback_data?.startsWith('tpl:')).every((row) => row.length <= 6));
+  await tap(20, 'cat:mono:4');
+  const lastPage = picker().reply_markup.inline_keyboard.flat();
+  check('qora to‘plam: sahifalar, umumiy raqamlar, 100 tadan kam tugma', core.getCategory('mono').templates.length === 103 && templates('mn-') === 7 && templates() === 7 &&
+    lastPage.some((b) => b.text === '103') && lastPage.filter((b) => b.callback_data?.startsWith('cat:mono:')).length === 5 && lastPage.length < 100 && !buttons().includes('bulk') &&
+    core.categoryPages(core.getCategory('mono')).every(({ image }) => require('fs').existsSync(`${__dirname}/assets/templates-${image}.png`)));
   const menuId = messageId, sentBefore = calls.length;
   await tap(20, 'cat:label', menuId);
   check('toifa o‘sha oynaning o‘zida almashadi', templates() === 11 && calls.slice(sentBefore).some(([m]) => m === 'editMessageMedia') && !calls.slice(sentBefore).some(([m]) => m === 'sendPhoto'));
+
+  await tap(24, 'tpl:mn-coin');
+  await say(24, 'Husayn');
+  await tap(24, 'col:1');
+  check('qora to‘plam: emoji odatdagi emoji paketiga tushadi', count('e').length === 1 && count('e')[0] === 1 && sets.size === 1);
+  sets.clear();
 
   await say(21, 'Husayn');
   check('matn yozilsa — shu matn uchun shablon tanlanadi', last().includes('«Husayn»'));

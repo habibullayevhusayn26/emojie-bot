@@ -15,7 +15,7 @@
     'emoji-card': 'Bitta harf va matn', 'bank-card': 'Ism va karta raqami', 'wrapped-text': 'Ikki qatorgacha matn',
     'adaptive-text': 'Matn rangiga moslashadi', 'adaptive-bubble': 'Matn rangiga moslashadi', 'adaptive-heart': 'Matn rangiga moslashadi', 'adaptive-frame': 'Matn rangiga moslashadi'
   };
-  const MODES = { emoji: ['all', 'anim', 'label', 'name', 'adaptive'], sticker: ['shop', 'dev'] };
+  const MODES = { emoji: ['all', 'anim', 'mono', 'label', 'name', 'adaptive'], sticker: ['shop', 'dev'] };
   const TABS = ['gallery', 'packs', 'download', 'premium'];
   const c = (r, g, b) => [r, g, b, 1];
   // Rangli belgilar uchun tayyor palitralar (base — asosiy, highlight — yaltirash, light — och).

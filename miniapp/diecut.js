@@ -40,5 +40,5 @@
     'shield': 0, 'key': 0, 'adaptive-text': 90, 'adaptive-bubble': 0, 'adaptive-heart': 0,
     'em-heart': 50, 'em-crown': 112, 'em-chat': 0, 'em-gift': 90, 'em-wave': 60, 'em-cat': 30, 'em-salute': 28, 'em-bolt': 33, 'em-stamp': 0, 'em-3d': 45, 'em-glitch': 0, 'dv-docker': 110, 'dv-laptop': 135, 'st-uc': 60, 'st-logo': 60, 'st-account-ru': 60, 'st-pul': 60, 'st-money-ru': 60
   };
-  root.dieCut.frameFor = (template, json) => FRAMES[template.id] ?? (template.pack === 'dev' ? 15 : template.shop ? 130 : Math.round((json.op - json.ip) * 0.5));
+  root.dieCut.frameFor = (template, json) => FRAMES[template.id] ?? template.preview ?? (template.pack === 'dev' ? 15 : template.shop ? 130 : Math.round((json.op - json.ip) * 0.5));
 })();

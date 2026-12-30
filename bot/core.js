@@ -6,8 +6,8 @@ const engine = require('./engine');
 const TEMPLATES_DIR = path.join(__dirname, '..', 'templates');
 const fileCache = new Map();
 function loadFile(file) {
-  if (!fileCache.has(file)) fileCache.set(file, JSON.parse(fs.readFileSync(path.join(TEMPLATES_DIR, file), 'utf8')));
-  return fileCache.get(file);
+  if (!fileCache.has(file)) fileCache.set(file, fs.readFileSync(path.join(TEMPLATES_DIR, file), 'utf8'));
+  return JSON.parse(fileCache.get(file));
 }
 engine.useGlyphs(loadFile('glyphs.json'));
 
@@ -26,7 +26,7 @@ function generateSticker(input) {
     textSize: engine.TEXT_SIZES.includes(Number(input.textSize)) ? Number(input.textSize) : 1
   };
   if (!engine.THICKNESSES.includes(options.thickness.toFixed(1))) throw new Error('Qalinlik 0.5 dan 1.2 gacha bo‘lishi kerak.');
-  const animation = structuredClone(loadFile(template.file));
+  const animation = loadFile(template.file);
   if (template.colorPalette) engine.applyPalette(animation, engine.validPalette(input.palette) ? input.palette : template.colorPalette);
   engine.replaceText(animation, template, options);
   if (template.customColors && engine.validColors(input.colors)) engine.recolor(animation, input.colors);

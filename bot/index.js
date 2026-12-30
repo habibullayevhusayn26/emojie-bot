@@ -183,12 +183,17 @@ async function startNewAction(ctx, s) {
 
 // ---------------------------------------------------------------- Shablon tanlash oynasi
 // Bitta xabar: rasm + toifalar + raqamlar. Toifa bosilsa, o'sha xabarning o'zi yangilanadi.
-const TABS = { emoji: ['anim', 'label', 'name', 'adaptive'], sticker: ['shop', 'dev', 'anim', 'label', 'name'] };
+const TABS = { emoji: ['anim', 'mono', 'label', 'name', 'adaptive'], sticker: ['shop', 'dev', 'anim', 'label', 'name'] };
 const modeOf = (s) => (!s.kind || s.kind === 'emoji' ? 'emoji' : 'sticker');
 const categoryFor = (s) => core.getCategory(TABS[modeOf(s)].includes(s.cat) ? s.cat : TABS[modeOf(s)][0]);
+const pageOf = (s) => {
+  const pages = core.categoryPages(categoryFor(s)), index = Math.min(s.page || 0, pages.length - 1);
+  return { pages, index, ...pages[index] };
+};
 const MODE_TITLES = { emoji: '✨ <b>Emoji yasash</b>', sticker: '🖼 <b>Stiker yasash</b>' };
 const CATEGORY_NOTES = {
   anim: 'Jonli animatsiyalar. Rangini o‘zingiz tanlaysiz.',
+  mono: 'Qora-oq uslubdagi jonli emojilar. Matn va rang o‘zingizniki, natija odatdagi emoji paketingizga tushadi.',
   label: 'Rangli va hajmli belgilar.',
   name: 'Ism, karta yoki ikki qatorli matn uchun.',
   adaptive: 'Rangsiz emoji: Telegram uni matn rangiga bo‘yaydi — kunduzgi va tungi rejimda ham.',
@@ -196,17 +201,20 @@ const CATEGORY_NOTES = {
   dev: 'Dasturchilar uchun 3D stikerlar. Yozuvi va rangini o‘zingiznikiga almashtirasiz.'
 };
 function templatesKeyboard(s, sectionPack = null) {
-  const mode = modeOf(s), current = categoryFor(s), rows = [];
+  const mode = modeOf(s), current = categoryFor(s), { pages, index: page, start, templates } = pageOf(s), rows = [];
   const tabs = TABS[mode].map((id) => core.getCategory(id)).map(({ id, icon, name }) => ({
     text: `${id === current.id ? '✅' : icon} ${name}`, callback_data: `cat:${id}`, style: id === current.id ? 'success' : undefined
   }));
   for (let i = 0; i < tabs.length; i += mode === 'sticker' && i >= 2 ? 3 : 2) rows.push(tabs.slice(i, i + (mode === 'sticker' && i >= 2 ? 3 : 2)));
-  current.templates.forEach((template, index) => {
+  templates.forEach((template, index) => {
     if (index % 6 === 0) rows.push([]);
-    rows.at(-1).push(ui.button(String(index + 1), `tpl:${template.id}`, ui.TEMPLATE_BUTTONS[template.id]));
+    rows.at(-1).push(ui.button(String(start + index + 1), `tpl:${template.id}`, ui.TEMPLATE_BUTTONS[template.id]));
   });
+  if (pages.length > 1) rows.push(pages.map((item, index) => ({
+    text: `${item.start + 1}–${item.start + item.templates.length}`, callback_data: `cat:${current.id}:${index}`, style: index === page ? 'success' : 'primary'
+  })));
   if (sectionPack) rows.push([ui.urlButton(`Paketimni ochish (${sectionPack.count})`, sectionPack.link, { icon: ui.RESULT_BUTTONS.open.icon })]);
-  if (!['shop', 'dev', 'adaptive'].includes(current.id)) rows.push([{ text: '🎁 Bitta matn — hamma shablonda', callback_data: 'bulk' }]);
+  if (!['shop', 'dev', 'adaptive', 'mono'].includes(current.id)) rows.push([{ text: '🎁 Bitta matn — hamma shablonda', callback_data: 'bulk' }]);
   if (WEBAPP_URL) rows.push([{ text: '🎨 Studio’da ochish', web_app: { url: WEBAPP_URL }, style: 'primary' }]);
   return InlineKeyboard.from(rows);
 }
@@ -216,14 +224,15 @@ async function showTemplates(ctx, notice = '') {
   const s = session(ctx.chat.id);
   s.step = null;
   const { id, icon, name, templates } = categoryFor(s);
+  const { pages, index: page, image } = pageOf(s);
   const sectionPack = ['shop', 'dev', 'adaptive'].includes(id)
     ? await emojiPack.findPack(ctx.api, { userId: ctx.from.id, botUsername: ctx.me.username, kind: id, from: ctx.from }).catch(() => null)
     : null;
   const head = notice || (s.pending ? `${e('write')} <b>«${escapeHtml(s.pending)}»</b> uchun shablon tanlang` : MODE_TITLES[modeOf(s)]);
-  const caption = `${head}\n\n${icon} <b>${name}</b> — ${templates.length} ta shablon\n${CATEGORY_NOTES[id]}\n\nRasmdagi raqamni bosing ${e('down')}`;
+  const caption = `${head}\n\n${icon} <b>${name}</b> — ${templates.length} ta shablon${pages.length > 1 ? ` (${page + 1}/${pages.length}-sahifa)` : ''}\n${CATEGORY_NOTES[id]}\n\nRasmdagi raqamni bosing ${e('down')}`;
   const reply_markup = templatesKeyboard(s, sectionPack);
-  const media = () => templateImageIds[id] || new InputFile(templateImage(id));
-  const remember = (message) => { if (message?.photo) templateImageIds[id] = message.photo.at(-1).file_id; };
+  const media = () => templateImageIds[image] || new InputFile(templateImage(image));
+  const remember = (message) => { if (message?.photo) templateImageIds[image] = message.photo.at(-1).file_id; };
 
   // Toifa tugmasi shu oynaning o'zida bosilgan bo'lsa — yangi xabar yubormaymiz.
   if (s.menuMsg && ctx.callbackQuery?.message?.message_id === s.menuMsg) {
@@ -243,7 +252,7 @@ async function showTemplates(ctx, notice = '') {
     s.menuMsg = message.message_id;
   } catch (error) {
     console.error('Shablonlar rasmini yuborib bo‘lmadi:', error.message);
-    templateImageIds[id] = null;
+    templateImageIds[image] = null;
     s.menuMsg = (await say(ctx, caption, { reply_markup, keep: true })).message_id;
   }
 }
@@ -536,7 +545,7 @@ function studioApi() {
 function bulkInputs(raw) {
   const inputs = [];
   for (const template of core.TEMPLATES) {
-    if (template.bankCardTarget || template.adaptive || template.shop) continue;
+    if (template.bankCardTarget || template.adaptive || template.shop || template.mono) continue;
     const text = core.normalizeText(template, template.wrappedTextTarget ? raw : raw.trim());
     if (!text.trim() || !core.validText(template, text)) continue;
     const input = { templateId: template.id, text };
@@ -697,9 +706,9 @@ async function askBannerColor(ctx, s) {
   await clearFlow(ctx, s);
   return say(ctx, stepHead(bannerName(s), 1, 2) + COLOR_PROMPT, { reply_markup: InlineKeyboard.from([...colorRows(), [ui.NAV.back, ui.NAV.cancel]]) });
 }
-async function openPicker(ctx, kind, cat = null) {
+async function openPicker(ctx, kind, cat = null, page = 0) {
   const s = session(ctx.chat.id);
-  Object.assign(s, { kind, templateId: null, draft: {}, ...(cat ? { cat } : {}) });
+  Object.assign(s, { kind, templateId: null, draft: {}, ...(cat ? { cat, page } : {}) });
   await showTemplates(ctx);
 }
 bot.command(['stiker', 'sticker'], (ctx) => openPicker(ctx, 'sticker'));
@@ -707,10 +716,10 @@ bot.command('emoji', (ctx) => openPicker(ctx, 'emoji'));
 bot.command('savdo', (ctx) => openPicker(ctx, 'sticker', 'shop'));
 bot.command('dev', (ctx) => openPicker(ctx, 'sticker', 'dev'));
 bot.command('adaptiv', (ctx) => openPicker(ctx, 'emoji', 'adaptive'));
-bot.callbackQuery(/^cat:(anim|label|name|adaptive|shop|dev)$/, async (ctx) => {
+bot.callbackQuery(/^cat:(anim|mono|label|name|adaptive|shop|dev)(?::(\d))?$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const cat = ctx.match[1], mode = modeOf(session(ctx.chat.id));
-  await openPicker(ctx, TABS[mode].includes(cat) ? mode : cat === 'adaptive' ? 'emoji' : 'sticker', cat);
+  await openPicker(ctx, TABS[mode].includes(cat) ? mode : mode === 'emoji' ? 'sticker' : 'emoji', cat, Number(ctx.match[2] || 0));
 });
 // Eski xabarlardagi tugmalar.
 bot.callbackQuery(/^(?:mode:(emoji|sticker|shop|dev)|adaptive)$/, async (ctx) => {
