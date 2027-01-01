@@ -23,6 +23,7 @@ Matnli animatsion TGS stikerlar yasaydigan Telegram bot. Shablonlar `../template
 - `db.js` — MongoDB (foydalanuvchilar, sessiyalar, emojilar). `MONGODB_URI` bo'lmasa — xotira.
 - `admin.js` — admin panel.
 - `billing.js` — balans: Telegram Stars bilan to'ldirish, narx, bepul emojilar, qaytarish.
+- `promo.js` — promokodlar: foydalanuvchi kiritishi va admin yaratishi.
 - `files.js` — emoji va stikerlarning TGS / WEBM / WEBP fayllarini yuborish.
 - `referral.js` — referal (do'stlarni taklif qilish → balansga Stars).
 - `inline.js` — inline rejim (`@bot matn` istalgan chatda).
@@ -85,6 +86,14 @@ Kanalni o'chirish — ro'yxatdagi 🗑 tugmasi.
 Bitta foydalanuvchining balansi: **🔎 Foydalanuvchi** → **⭐ Balansni o'zgartirish**.
 
 Balans oldingi versiyadan keyin qo'shilgan: eski foydalanuvchilarning avval yasagan emojilari bepul sondan hisoblanadi.
+
+## 🏷 Promokodlar
+
+- Foydalanuvchi: menyudagi **🏷 Promokod**, `/promokod` yoki balans oynasidagi tugma → kodni yuboradi (katta-kichik harf farq qilmaydi).
+- Admin: `/admin` → **🏷 Promokodlar** → **➕ Yangi promokod** → kod → sovg'a (1 hafta / boshqa muddat / emojilar soni) → necha kishi ishlata olishi.
+- Muddatli promokod vaqtida hamma narsa bepul, emojilar soni esa dastlabki bepul emojilardan keyin sarflanadi. Bir nechta promokod qo'shiladi.
+- Har kim bitta kodni bir marta ishlatadi (kod o'chirilib, qayta yaratilsa ham). Soatiga 10 ta noto'g'ri urinishdan keyin kiritish bir soatga to'xtaydi.
+- Promokodni o'chirish uni ishlatib bo'lganlarning sovg'asiga tegmaydi.
 
 ## Qo'shimcha funksiyalar
 

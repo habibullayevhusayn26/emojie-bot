@@ -84,6 +84,11 @@ function escapeHtml(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function formatDate(date) {
+  if (!date) return '—';
+  return new Date(date).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', dateStyle: 'short', timeStyle: 'short' });
+}
+
 function e(name) {
   const item = EMOJI[name];
   if (!item) throw new Error(`ui.js: "${name}" emoji topilmadi`);
@@ -109,4 +114,4 @@ function customEmojisIn(message) {
     .map((entity) => ({ id: entity.custom_emoji_id, emoji: text.slice(entity.offset, entity.offset + entity.length) }));
 }
 
-module.exports = { EMOJI, TEMPLATE_BUTTONS, SHOP_COLORS, RESULT_BUTTONS, NAV, PACK_LABELS, escapeHtml, e, button, urlButton, customEmojisIn };
+module.exports = { EMOJI, TEMPLATE_BUTTONS, SHOP_COLORS, RESULT_BUTTONS, NAV, PACK_LABELS, escapeHtml, formatDate, e, button, urlButton, customEmojisIn };

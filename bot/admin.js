@@ -1,7 +1,7 @@
 const { Composer, InlineKeyboard, GrammyError } = require('grammy');
 const core = require('./core');
 const ui = require('./ui');
-const { escapeHtml } = ui;
+const { escapeHtml, formatDate } = ui;
 
 const ADMIN_IDS = new Set(String(process.env.ADMIN_IDS || '').split(/[,\s]+/).filter(Boolean).map(Number));
 const isAdmin = (id) => ADMIN_IDS.has(id);
@@ -33,10 +33,6 @@ function storageText(info) {
     `Bot bazasi: <b>${formatSize(info.botUsed)}</b> (${info.objects} ta yozuv)` +
     (others.length ? `\nBoshqa bazalar: ${others.map((d) => `${escapeHtml(d.name)} — ${formatSize(d.size)}`).join(', ')}` : '');
 }
-function formatDate(date) {
-  if (!date) return '—';
-  return new Date(date).toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent', dateStyle: 'short', timeStyle: 'short' });
-}
 
 function panelKeyboard() {
   return InlineKeyboard.from([
@@ -52,6 +48,7 @@ function panelKeyboard() {
       { text: '📣 Emoji kanal', callback_data: 'adm:ech', style: 'primary' },
       { text: '⭐ Balans va narx', callback_data: 'adm:bill', style: 'success' }
     ],
+    [{ text: '🏷 Promokodlar', callback_data: 'adm:promo', style: 'primary' }],
     [{ text: '✖️ Yopish', callback_data: 'adm:close', style: 'danger' }]
   ]);
 }
@@ -177,6 +174,9 @@ function userCard(user) {
     `Oxirgi faollik: ${formatDate(user.lastSeenAt)}`,
     `Emojilar: <b>${user.emojiCount || 0}</b> · Stikerlar: <b>${user.stickerCount || 0}</b>`,
     `Balans: <b>${user.balance || 0} ⭐</b>`,
+    ...(user.promos?.length ? [`Promokodlar: ${user.promos.map((code) => `<code>${escapeHtml(code)}</code>`).join(', ')}`] : []),
+    ...(user.promoUntil > new Date() ? [`Cheksiz bepul: <b>${formatDate(user.promoUntil)}</b> gacha`] : []),
+    ...(user.promoLeft > 0 ? [`Promokoddan qolgan: <b>${user.promoLeft}</b> ta`] : []),
     `Holat: ${user.banned ? '🚫 bloklangan' : '✅ faol'}${user.botBlocked ? ' · botni bloklagan' : ''}`
   ].join('\n');
 }

@@ -8,6 +8,7 @@ const emojiPack = require('./emoji-pack');
 const { createStore } = require('./db');
 const { createAdmin, isAdmin, notifyNewUser, announceEmoji, ADMIN_IDS } = require('./admin');
 const { createBilling } = require('./billing');
+const { createPromo } = require('./promo');
 const { createFiles } = require('./files');
 const { createStudioApi } = require('./studio-api');
 const { createReferral } = require('./referral');
@@ -28,7 +29,7 @@ const store = createStore();
 bot.api.config.use(icons.transformer);
 
 const sessions = new Map();
-const freshSession = () => ({ templateId: null, step: null, draft: {}, flow: [], menuMsg: null, stickerMsg: null, admin: null, kind: 'emoji', order: null, topup: false });
+const freshSession = () => ({ templateId: null, step: null, draft: {}, flow: [], menuMsg: null, stickerMsg: null, admin: null, kind: 'emoji', order: null, topup: false, promo: false });
 function session(chatId) {
   if (!sessions.has(chatId)) sessions.set(chatId, freshSession());
   return sessions.get(chatId);
@@ -59,9 +60,10 @@ bot.use(async (ctx, next) => {
   }
 });
 
+const resumeOrder = (ctx) => { const s = session(ctx.chat.id); return s.order ? showOrder(ctx, s) : null; };
 const billing = createBilling({
   store, isAdmin, adminIds: [...ADMIN_IDS], api: bot.api, session,
-  onToppedUp: (ctx) => { const s = session(ctx.chat.id); return s.order ? showOrder(ctx, s) : null; }
+  onToppedUp: resumeOrder
 });
 bot.use(billing.payments);
 
@@ -86,7 +88,7 @@ const MENU = [
   [['✨ Emoji yasash', 'emoji', 'primary'], ['🖼 Stiker yasash', 'stiker', 'primary']],
   [['🏞 Banner yasash', 'banner'], ['📸 Rasmdan yasash', 'rasm']],
   [['📦 Paketlarim', 'paket'], ['⭐ Balans', 'balans']],
-  [['👥 Do‘stlar', 'referal'], ['❓ Yordam', 'help']]
+  [['🏷 Promokod', 'promokod'], ['👥 Do‘stlar', 'referal'], ['❓ Yordam', 'help']]
 ];
 const ADMIN_BUTTON = '🛠 Admin panel';
 const MENU_COMMANDS = new Map(MENU.flat().map(([text, command]) => [text, command]));
@@ -128,6 +130,7 @@ bot.use((ctx, next) => {
 const subscription = createSubscription({ store, isAdmin, onPassed: (ctx) => showWelcome(ctx) });
 bot.use(subscription.middleware);
 
+bot.use(createPromo({ store, billing, isAdmin, session, onRedeemed: resumeOrder }).composer);
 bot.use(createAdmin({ store, session, subscription, billing }));
 
 bot.use(billing.composer);
@@ -168,7 +171,7 @@ async function dropStickerButtons(ctx, s) {
   await ctx.api.editMessageReplyMarkup(ctx.chat.id, id, { reply_markup: { inline_keyboard: [] } }).catch(() => {});
 }
 async function startNewAction(ctx, s) {
-  Object.assign(s, { order: null, topup: false });
+  Object.assign(s, { order: null, topup: false, promo: false });
   await Promise.all([clearFlow(ctx, s), dropStickerButtons(ctx, s)]);
 }
 
@@ -347,7 +350,7 @@ async function showOrder(ctx, s) {
     `<b>${escapeHtml(order.name)}</b>${order.label ? ` — «${escapeHtml(order.label)}»` : ''}\n` +
     `Narxi: <b>${b.cost ? `${b.cost} ⭐` : 'bepul'}</b>\nBalansingiz: <b>${b.balance} ⭐</b>\n\n` +
     (shortage ? `Yana <b>${shortage} ⭐</b> kerak. To‘lovdan keyin shu yerda davom etasiz, hech narsa yo‘qolmaydi.` : 'Natija suv belgisisiz chiqadi.');
-  const rows = shortage ? billing.topupRows(shortage)
+  const rows = shortage ? [...billing.topupRows(shortage), billing.PROMO_ROW]
     : [[{ text: `✅ Yasash${b.cost ? ` — ${b.cost} ⭐` : ''}`, callback_data: `ord:${order.id}`, style: 'success' }]];
   return say(ctx, text, { reply_markup: InlineKeyboard.from([...rows, [ui.NAV.cancel]]) });
 }
@@ -736,6 +739,7 @@ async function showWelcome(ctx) {
     '1. Matn yozing — masalan, ismingizni\n' +
     '2. Shablon va rang tanlang\n' +
     '3. Tayyor emoji shaxsiy paketingizga tushadi\n\n' +
+    '🏷 Promokodingiz bormi? Menyudan «Promokod»ni tanlang.\n\n' +
     `Matningizni hoziroq yozing yoki menyudan tanlang ${e('down')}`;
   const options = { parse_mode: 'HTML', reply_markup: mainKeyboard(ctx.from.id) };
   try {
@@ -775,7 +779,7 @@ bot.command('help', (ctx) => say(ctx,
   '<blockquote expandable><b>Qanday belgilar mumkin?</b>\nLotin va rus harflari, raqamlar va <code>! ? . , : + \' " ; &amp; ^ % $ # @ ( ) * _ -</code>\n\n' +
   '<b>Emoji nega oddiy ko‘rinadi?</b>\nO‘z emojingizni xabarda yuborish uchun Telegram Premium kerak. Stikerlar hammada ishlaydi.\n\n' +
   '<b>Adaptiv emoji nima?</b>\nRangsiz emoji. Telegram uni matn rangiga bo‘yaydi.\n\n' +
-  '<b>Narxi qancha?</b>\nBirinchi emojilar bepul, keyin har biri balansdan Telegram Stars bilan to‘lanadi. Narx va balans: /balans. Natijada suv belgisi bo‘lmaydi. Do‘st taklif qilib ham Stars olasiz: /referal.\n\n' +
+  '<b>Narxi qancha?</b>\nBirinchi emojilar bepul, keyin har biri balansdan Telegram Stars bilan to‘lanadi. Narx va balans: /balans. Natijada suv belgisi bo‘lmaydi. Do‘st taklif qilib ham Stars olasiz: /referal. Promokod bo‘lsa: /promokod.\n\n' +
   '<b>To‘lovda muammo bormi?</b>\nYozing: /paysupport</blockquote>',
   { keep: true, reply_markup: InlineKeyboard.from([[{ text: '✨ Emoji yasash', callback_data: 'mode:emoji', style: 'success' }]]) }
 ));
@@ -1040,6 +1044,7 @@ bot.api.setMyCommands([
   { command: 'rasm', description: 'Rasm, GIF yoki videodan yasash' },
   { command: 'paket', description: 'Paketlarim' },
   { command: 'balans', description: 'Balans va to‘ldirish' },
+  { command: 'promokod', description: 'Promokod kiritish' },
   { command: 'referal', description: 'Do‘stlarni taklif qilib, Stars olish' },
   { command: 'help', description: 'Yordam' }
 ]).catch(() => {});

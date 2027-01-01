@@ -1,5 +1,5 @@
 const { Composer, InlineKeyboard } = require('grammy');
-const { escapeHtml } = require('./ui');
+const { escapeHtml, formatDate } = require('./ui');
 
 const CURRENCY = 'XTR';
 const MAX_TOPUP = 10000;
@@ -7,6 +7,7 @@ const TOPUPS = [10, 20, 50, 100, 250, 500];
 const CREDIT_TRIES = 4;
 const DEFAULTS = { price: 2, free: 2, refEnabled: true, refNeed: 3, refStars: 2 };
 const html = { parse_mode: 'HTML' };
+const PROMO_ROW = [{ text: '🏷 Promokod kiritish', callback_data: 'promo' }];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const validAmount = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_TOPUP;
 
@@ -24,18 +25,24 @@ function createBilling({ store, isAdmin, adminIds, api, session = null, onTopped
     const [s, user] = await Promise.all([settings(), store.getUser(userId)]);
     const admin = isAdmin(userId);
     const freeLeft = user ? Math.max(0, s.free - (user.freeUsed || 0)) : 0;
-    return { admin, balance: user?.balance || 0, price: s.price, freeLimit: s.free, freeLeft, cost: admin || freeLeft > 0 ? 0 : s.price };
+    const promoUntil = user?.promoUntil > new Date() ? user.promoUntil : null;
+    const promoLeft = user?.promoLeft || 0;
+    const isFree = admin || promoUntil || freeLeft > 0 || promoLeft > 0;
+    return { admin, balance: user?.balance || 0, price: s.price, freeLimit: s.free, freeLeft, promoUntil, promoLeft, cost: isFree ? 0 : s.price };
   }
   async function charge(userId, maxPrice) {
     if (isAdmin(userId)) return { kind: 'admin', amount: 0 };
-    const s = await settings();
+    const [s, user] = await Promise.all([settings(), store.getUser(userId)]);
+    if (user?.promoUntil > new Date()) return { kind: 'period', amount: 0 };
     if (await store.useFree(userId, s.free)) return { kind: 'free', amount: 0 };
+    if (await store.usePromo(userId)) return { kind: 'promo', amount: 0 };
     if (s.price > maxPrice) return null;
     return (await store.spend(userId, s.price)) ? { kind: 'paid', amount: s.price } : null;
   }
   async function refund(userId, charged) {
     try {
       if (charged.kind === 'free') await store.returnFree(userId);
+      if (charged.kind === 'promo') await store.returnPromo(userId);
       if (charged.kind === 'paid') await store.addBalance(userId, charged.amount);
     } catch (error) {
       console.error(`Balansga qaytarib bo‘lmadi: ${userId}, ${charged.kind}, ${charged.amount}:`, error.message);
@@ -49,8 +56,10 @@ function createBilling({ store, isAdmin, adminIds, api, session = null, onTopped
     return user;
   }
 
+  const freeLine = (b) => `🎁 Bepul qoldi: <b>${b.promoLeft ? `${b.freeLeft + b.promoLeft} ta` : `${b.freeLeft}/${b.freeLimit}`}</b>`;
   const statusLine = (b) => (b.admin ? '👑 Siz adminsiz — hammasi bepul'
-    : b.freeLeft > 0 ? `🎁 Bepul qoldi: <b>${b.freeLeft}/${b.freeLimit}</b>` : `⭐ Balans: <b>${b.balance}</b>`);
+    : b.promoUntil ? `🏷 Cheksiz bepul: <b>${formatDate(b.promoUntil)}</b> gacha`
+    : b.freeLeft + b.promoLeft > 0 ? freeLine(b) : `⭐ Balans: <b>${b.balance}</b>`);
   function topupRows(shortage = 0) {
     const amounts = [...(shortage ? [shortage] : []), ...TOPUPS.filter((n) => n > shortage)].slice(0, 6);
     const buttons = amounts.map((n) => ({ text: `⭐ ${n}`, callback_data: `bal:add:${n}`, style: n === shortage ? 'success' : 'primary' }));
@@ -62,10 +71,10 @@ function createBilling({ store, isAdmin, adminIds, api, session = null, onTopped
     const [b, s] = await Promise.all([status(userId), settings()]);
     const text = '⭐ <b>Balans</b>\n\n' +
       `Hisobingizda: <b>${b.balance} ⭐</b>\n` +
-      (b.admin ? `${statusLine(b)}\n` : `🎁 Bepul qoldi: <b>${b.freeLeft}/${b.freeLimit}</b>\n`) +
+      (b.admin ? `${statusLine(b)}\n` : `${b.promoUntil ? `${statusLine(b)}\n` : ''}${freeLine(b)}\n`) +
       `\nHar bir emoji yoki stiker — <b>${b.price} ⭐</b>. Hammasi suv belgisisiz.\n\n` +
       'To‘ldirish uchun miqdorni tanlang. Telegram Stars bilan to‘laysiz, balans darhol to‘ladi.';
-    const rows = topupRows();
+    const rows = [...topupRows(), PROMO_ROW];
     if (s.refEnabled) rows.push([{ text: '👥 Do‘st taklif qilib olish', callback_data: 'ref:info' }]);
     return { text, reply_markup: InlineKeyboard.from(rows) };
   }
@@ -146,7 +155,7 @@ function createBilling({ store, isAdmin, adminIds, api, session = null, onTopped
     await ctx.reply('✅ Murojaatingiz adminga yuborildi.');
   });
 
-  return { payments, composer, settings, saveSettings, status, charge, refund, grant, statusLine, topupRows, invoiceLink, validAmount, TOPUPS };
+  return { payments, composer, settings, saveSettings, status, charge, refund, grant, statusLine, topupRows, PROMO_ROW, invoiceLink, validAmount, TOPUPS };
 }
 
 module.exports = { createBilling };

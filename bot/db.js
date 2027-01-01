@@ -19,7 +19,7 @@ async function ttlIndex(collection, field, days) {
 
 function mongoStore(uri, dbName) {
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 15000 });
-  let users, sessions, emojis, channels, settings, counters, payments;
+  let users, sessions, emojis, channels, settings, counters, payments, promos;
   async function migrateCounters() {
     if (await counters.findOne({ _id: 'emojis:total' })) return;
     const groups = await emojis.aggregate([{ $group: { _id: '$templateId', count: { $sum: 1 } } }]).toArray();
@@ -36,7 +36,7 @@ function mongoStore(uri, dbName) {
       await client.connect();
       const db = client.db(dbName);
       users = db.collection('users'); sessions = db.collection('sessions'); emojis = db.collection('emojis'); channels = db.collection('channels'); settings = db.collection('settings');
-      counters = db.collection('counters'); payments = db.collection('payments');
+      counters = db.collection('counters'); payments = db.collection('payments'); promos = db.collection('promos');
       await migrateCounters();
       await Promise.all([
         users.createIndex({ username: 1 }),
@@ -135,6 +135,32 @@ function mongoStore(uri, dbName) {
       return (await users.updateOne({ _id: id, freeUsed: { $not: { $gte: limit } } }, { $inc: { freeUsed: 1 } })).modifiedCount === 1;
     },
     returnFree: (id) => users.updateOne({ _id: id, freeUsed: { $gt: 0 } }, { $inc: { freeUsed: -1 } }),
+    async usePromo(id) {
+      return (await users.updateOne({ _id: id, promoLeft: { $gt: 0 } }, { $inc: { promoLeft: -1 } })).modifiedCount === 1;
+    },
+    returnPromo: (id) => users.updateOne({ _id: id }, { $inc: { promoLeft: 1 } }),
+    getPromo: (code) => promos.findOne({ _id: code }),
+    listPromos: (limit = 30) => promos.find().sort({ createdAt: -1 }).limit(limit).toArray(),
+    async createPromo(promo) {
+      try { await promos.insertOne(promo); return true; }
+      catch (error) { if (error.code === 11000) return false; throw error; }
+    },
+    deletePromo: (code) => promos.deleteOne({ _id: code }),
+    async claimPromo(code) {
+      return (await promos.updateOne({ _id: code, $or: [{ maxUses: 0 }, { $expr: { $lt: ['$used', '$maxUses'] } }] }, { $inc: { used: 1 } })).modifiedCount === 1;
+    },
+    releasePromo: (code) => promos.updateOne({ _id: code, used: { $gt: 0 } }, { $inc: { used: -1 } }),
+    applyPromo(id, { _id: code, kind, value }) {
+      const now = new Date();
+      const gift = kind === 'days'
+        ? { promoUntil: { $add: [{ $max: [{ $ifNull: ['$promoUntil', now] }, now] }, value * DAY] } }
+        : { promoLeft: { $add: [{ $ifNull: ['$promoLeft', 0] }, value] } };
+      return users.findOneAndUpdate(
+        { _id: id, promos: { $ne: code } },
+        [{ $set: { ...gift, promos: { $concatArrays: [{ $ifNull: ['$promos', []] }, [{ $literal: code }]] } } }],
+        { returnDocument: 'after' }
+      );
+    },
     async spend(id, amount) {
       return (await users.updateOne({ _id: id, balance: { $gte: amount } }, { $inc: { balance: -amount } })).modifiedCount === 1;
     },
@@ -169,7 +195,7 @@ function mongoStore(uri, dbName) {
 }
 
 function memoryStore() {
-  const users = new Map(), sessions = new Map(), emojis = [], channels = new Map(), settings = new Map(), counts = {}, payments = new Map();
+  const users = new Map(), sessions = new Map(), emojis = [], channels = new Map(), settings = new Map(), counts = {}, payments = new Map(), promos = new Map();
   let emojiTotal = 0;
   return {
     kind: 'xotira (MONGODB_URI yo‘q — ma’lumotlar saqlanmaydi)',
@@ -229,6 +255,22 @@ function memoryStore() {
 
     async useFree(id, limit) { const u = users.get(id); if (!u || u.freeUsed >= limit) return false; u.freeUsed++; return true; },
     async returnFree(id) { const u = users.get(id); if (u?.freeUsed > 0) u.freeUsed--; },
+    async usePromo(id) { const u = users.get(id); if (!(u?.promoLeft > 0)) return false; u.promoLeft--; return true; },
+    async returnPromo(id) { const u = users.get(id); if (u) u.promoLeft = (u.promoLeft || 0) + 1; },
+    async getPromo(code) { return promos.get(code) || null; },
+    async listPromos(limit = 30) { return [...promos.values()].sort((a, b) => b.createdAt - a.createdAt).slice(0, limit); },
+    async createPromo(promo) { if (promos.has(promo._id)) return false; promos.set(promo._id, { ...promo }); return true; },
+    async deletePromo(code) { promos.delete(code); },
+    async claimPromo(code) { const p = promos.get(code); if (!p || (p.maxUses && p.used >= p.maxUses)) return false; p.used++; return true; },
+    async releasePromo(code) { const p = promos.get(code); if (p?.used > 0) p.used--; },
+    async applyPromo(id, { _id: code, kind, value }) {
+      const u = users.get(id);
+      if (!u || u.promos?.includes(code)) return null;
+      if (kind === 'days') u.promoUntil = new Date(Math.max(u.promoUntil || 0, Date.now()) + value * DAY);
+      else u.promoLeft = (u.promoLeft || 0) + value;
+      u.promos = [...(u.promos || []), code];
+      return u;
+    },
     async spend(id, amount) { const u = users.get(id); if (!u || u.balance < amount) return false; u.balance -= amount; return true; },
     async addBalance(id, amount) { const u = users.get(id); if (u) u.balance = Math.max(0, u.balance + amount); return u || null; },
     async creditPayment({ id, userId, amount }) {

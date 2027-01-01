@@ -957,7 +957,8 @@
     const shortage = state.balFrom === 'editor' ? Math.max(0, b.cost - b.balance) : 0;
     $('balLead').textContent = shortage ? `Emojingiz tayyor. Uni paketga qo‘shish uchun yana ${shortage} Stars kerak.`
       : b.admin ? 'Siz adminsiz — hammasi bepul.'
-      : `${b.freeLeft ? `Yana ${b.freeLeft} ta emoji bepul. Keyin har` : 'Har'} bir emoji yoki stiker ${b.price} Stars, suv belgisisiz.`;
+      : b.promoUntil ? `Promokod: ${new Date(b.promoUntil).toLocaleDateString('ru-RU')} gacha hammasi bepul.`
+      : `${b.freeLeft + (b.promoLeft || 0) ? `Yana ${b.freeLeft + (b.promoLeft || 0)} ta emoji bepul. Keyin har` : 'Har'} bir emoji yoki stiker ${b.price} Stars, suv belgisisiz.`;
     const amounts = [...(shortage ? [shortage] : []), ...(state.profile?.topups || []).filter((n) => n > shortage)].slice(0, 6);
     for (const amount of amounts) {
       const btn = document.createElement('button');
