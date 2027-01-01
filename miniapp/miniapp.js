@@ -7,7 +7,7 @@
   const IN_TG = Boolean(tg?.initData);
   const $ = (id) => document.getElementById(id);
   const engine = () => window.EmojiEngine;
-  const VIOLET = '#5B3FD9';
+  const violet = () => tg?.colorScheme === 'dark' ? '#B6A6FF' : '#5B3FD9';
 
   // ---------------------------------------------------------------- Ma'lumotlar
   // Shablon nomlari va toifalar — engine.js dan (botdagi bilan bir xil).
@@ -108,7 +108,7 @@
     document.body.classList.toggle('has-tabs', tabs);
     for (const b of $('tabbar').children) b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
     window.scrollTo(0, name === 'gallery' && from !== 'gallery' ? state.galleryScroll || 0 : 0); // varaqdagi joy yo'qolmaydi
-    try { tg?.setHeaderColor(name === 'gallery' ? VIOLET : 'bg_color'); } catch {}
+    try { tg?.setHeaderColor('bg_color'); } catch {}
     if (name === 'gallery') refreshSheet();
     syncTelegramButtons();
   }
@@ -128,12 +128,12 @@
     const main = tg.MainButton;
     if (!main) return;
     if (s === 'editor') {
-      main.setParams({ text: submitLabel(), color: VIOLET, text_color: '#ffffff', is_visible: true, has_shine_effect: true });
+      main.setParams({ text: submitLabel(), color: violet(), text_color: tg.colorScheme === 'dark' ? '#17151F' : '#ffffff', is_visible: true, has_shine_effect: true });
       if (state.busy) main.showProgress(false); else main.hideProgress();
       validate() || state.busy ? main.disable() : main.enable();
     } else if (s === 'done' && state.result?.link) {
       main.hideProgress();
-      main.setParams({ text: 'Paketni ochish', color: VIOLET, text_color: '#ffffff', is_visible: true, is_active: true, has_shine_effect: true });
+      main.setParams({ text: 'Paketni ochish', color: violet(), text_color: tg.colorScheme === 'dark' ? '#17151F' : '#ffffff', is_visible: true, is_active: true, has_shine_effect: true });
     } else {
       main.hideProgress(); main.hide();
     }
@@ -555,7 +555,8 @@
     input.addEventListener('input', () => {
       const base = input.value.match(/\w\w/g).map((h) => parseInt(h, 16) / 255).concat(1);
       const palette = { id: 'custom', base, highlight: mix(base, [1, 1, 1], 0.6), light: mix(base, [1, 1, 1], 0.4) };
-      custom.style.background = `linear-gradient(135deg, ${input.value} 0 45%, ${toHex(palette.highlight)} 55%)`;
+      custom.style.setProperty('--c1', input.value);
+      custom.style.setProperty('--c2', toHex(palette.highlight));
       pick(palette, custom);
     });
     custom.append(input);
@@ -667,27 +668,7 @@
     destroyAnim('doneAnim');
     show('done');
     state.doneAnim = mountLottie('doneAnim', state.lastAnimation, { play: true });
-    confetti();
     haptic('success');
-  }
-  function confetti() {
-    const box = $('confetti');
-    box.textContent = '';
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const colors = ['#5b3fd9', '#ff4fbf', '#ffd93d', '#ffffff'];
-    for (let i = 0; i < 56; i++) {
-      const p = document.createElement('i');
-      p.style.left = `${Math.random() * 100}%`;
-      p.style.background = colors[i % colors.length];
-      p.style.setProperty('--x', `${(Math.random() - 0.5) * 60}vw`);
-      p.style.setProperty('--r', `${(Math.random() - 0.5) * 1440}deg`);
-      p.style.setProperty('--d', `${1.8 + Math.random() * 1.6}s`);
-      p.style.setProperty('--delay', `${Math.random() * 0.35}s`);
-      if (i % 3 === 0) p.style.borderRadius = '50%';
-      box.append(p);
-    }
-    clearTimeout(confetti.timer);
-    confetti.timer = setTimeout(() => { box.textContent = ''; }, 4200);
   }
 
   // ---------------------------------------------------------------- PNG chizish (Studio'ning o'zida)
@@ -785,9 +766,9 @@
     if (item.thumb) {
       const img = document.createElement('img');
       img.src = item.thumb; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-      img.onerror = () => { img.remove(); cell.prepend(item.emoji || '✨'); };
+      img.onerror = () => { img.remove(); cell.prepend(item.emoji || '…'); };
       cell.append(img);
-    } else cell.append(item.emoji || '✨');
+    } else cell.append(item.emoji || '…');
     cell.addEventListener('click', () => { haptic('tap'); openSheet({ set, ...item }); });
     return cell;
   }
@@ -795,7 +776,7 @@
     show('packs');
     const box = $('packList');
     if (state.packs) return renderPacks();
-    box.innerHTML = '<div class="empty"><span class="dots"><i></i><i></i><i></i></span></div>';
+    box.innerHTML = '<div class="empty"><span>Yuklanmoqda…</span></div>';
     try {
       const result = await api('packs');
       if (!result.ok) {
@@ -813,7 +794,7 @@
     const box = $('packList');
     box.textContent = '';
     if (!state.packs.length) {
-      box.innerHTML = '<div class="empty"><img src="thumbs/em-gift.webp" alt=""><p>Hali paketingiz yo‘q. Birinchi emojini yasang — paket o‘zi ochiladi.</p><button class="cta" type="button">Emoji yasash</button></div>';
+      box.innerHTML = '<div class="empty"><p>Hali paketingiz yo‘q. Birinchi emojini yasang — paket o‘zi ochiladi.</p><button class="cta" type="button">Emoji yasash</button></div>';
       box.querySelector('button').addEventListener('click', () => openTab('gallery'));
       return;
     }

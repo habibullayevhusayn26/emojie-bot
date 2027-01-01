@@ -2,20 +2,19 @@
 <html lang="uz">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
   <title>Emoji Studio</title>
   <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
   <link rel="icon" type="image/svg+xml" href="logo.svg" />
-  <link rel="preload" href="fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="miniapp.css" />
 </head>
 <body>
   <!-- Yuklanish -->
   <section class="screen is-active" id="screen-splash" aria-label="Yuklanmoqda">
-    <div class="splash">
-      <img src="logo.svg" alt="" width="96" height="96" />
-      <span class="dots"><i></i><i></i><i></i></span>
+    <div class="center-card">
+      <img src="logo.svg" alt="" width="72" height="72" />
+      <span>Yuklanmoqda…</span>
     </div>
   </section>
 
@@ -24,11 +23,11 @@
     <header class="write">
       <h1><label for="sheetText">Matningizni yozing</label></h1>
       <div class="write-row">
-        <input id="sheetText" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="16" placeholder="Masalan, ismingiz" />
+        <input class="input" id="sheetText" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="16" placeholder="Masalan, ismingiz" />
         <button id="sheetClear" type="button" aria-label="Matnni o‘chirish" hidden>✕</button>
       </div>
     </header>
-    <div class="paper">
+    <div class="gallery-body">
       <div class="seg" id="modes" role="group" aria-label="Nima yasaymiz">
         <button type="button" data-mode="emoji" aria-pressed="true">Emoji</button>
         <button type="button" data-mode="sticker" aria-pressed="false">Stiker</button>
@@ -72,7 +71,7 @@
         <div class="swatches" id="swatches" role="radiogroup" aria-label="Rang"></div>
       </div>
       <div id="colorsBlock" hidden>
-        <div class="crows" id="colorList"></div>
+        <div id="colorList"></div>
         <button class="link-btn" id="colorsReset" type="button" hidden>Asl ranglarga qaytarish</button>
       </div>
     </div>
@@ -97,7 +96,6 @@
 
   <!-- 3. Tayyor -->
   <section class="screen" id="screen-done" aria-label="Tayyor">
-    <div class="confetti" id="confetti" aria-hidden="true"></div>
     <div class="done">
       <div class="done-art" id="doneAnim"></div>
       <h2 id="doneTitle">Emoji tayyor!</h2>
@@ -125,7 +123,7 @@
     <label class="field">
       <span class="field-label">Paket havolasi</span>
       <span class="link-row">
-        <input class="input input-link" id="packLink" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+        <input class="input" id="packLink" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
                enterkeyhint="go" placeholder="t.me/addemoji/…" />
         <button class="soft" id="pasteBtn" type="button">Qo‘yish</button>
       </span>
@@ -172,7 +170,7 @@
   <!-- Telegram'dan tashqarida / xato -->
   <section class="screen" id="screen-info" aria-label="Ma’lumot">
     <div class="center-card">
-      <img src="logo.svg" alt="" width="96" height="96" />
+      <img src="logo.svg" alt="" width="72" height="72" />
       <h2 id="infoTitle">Telegram orqali oching</h2>
       <p id="infoText">Botni oching va yozuv maydoni yonidagi <b>Studio</b> tugmasini bosing.</p>
       <a class="cta" id="infoLink" href="https://t.me/" hidden>Botni ochish</a>
