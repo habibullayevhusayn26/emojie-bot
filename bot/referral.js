@@ -4,7 +4,7 @@ const { escapeHtml } = require('./ui');
 const html = { parse_mode: 'HTML' };
 const NEW_USER_MS = 2 * 60 * 1000;
 
-function createReferral({ store, premium }) {
+function createReferral({ store, billing }) {
   const link = (botUsername, userId) => `https://t.me/${botUsername}?start=ref_${userId}`;
 
   async function capture(ctx, next) {
@@ -13,7 +13,7 @@ function createReferral({ store, premium }) {
     if (match && ctx.from && ctx.chat?.type === 'private') {
       const refId = Number(match[1]);
       try {
-        const [user, ref, s] = await Promise.all([store.getUser(ctx.from.id), store.getUser(refId), premium.settings()]);
+        const [user, ref, s] = await Promise.all([store.getUser(ctx.from.id), store.getUser(refId), billing.settings()]);
         const isNew = user?.createdAt && Date.now() - new Date(user.createdAt).getTime() < NEW_USER_MS;
         if (s.refEnabled && isNew && ref && refId !== ctx.from.id) await store.setReferrer(ctx.from.id, refId);
       } catch (error) {
@@ -24,7 +24,7 @@ function createReferral({ store, premium }) {
   }
 
   async function onEmoji(api, userId) {
-    const s = await premium.settings();
+    const s = await billing.settings();
     if (!s.refEnabled) return;
     const user = await store.creditReferral(userId);
     if (!user) return;
@@ -34,8 +34,8 @@ function createReferral({ store, premium }) {
     const count = ref.refCount || 0;
     const name = escapeHtml([user.firstName, user.lastName].filter(Boolean).join(' ') || 'Do‘stingiz');
     if (count % need === 0) {
-      await premium.grant(ref._id, s.refDays);
-      await api.sendMessage(ref._id, `🎁 <b>${name}</b> ham qo‘shildi — siz <b>${s.refDays} kun</b> Premium yutdingiz! Rahmat 💜`, html).catch(() => {});
+      await billing.grant(ref._id, s.refStars);
+      await api.sendMessage(ref._id, `🎁 <b>${name}</b> ham qo‘shildi — siz <b>${s.refStars} ⭐</b> yutdingiz! Rahmat 💜`, html).catch(() => {});
     } else {
       await api.sendMessage(ref._id,
         `👥 <b>${name}</b> sizning havolangiz orqali qo‘shildi!\n` +
@@ -44,7 +44,7 @@ function createReferral({ store, premium }) {
   }
 
   async function view(ctx) {
-    const s = await premium.settings();
+    const s = await billing.settings();
     const user = await store.getUser(ctx.from.id);
     const need = Math.max(1, s.refNeed);
     const count = user?.refCount || 0;
@@ -54,7 +54,7 @@ function createReferral({ store, premium }) {
     const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent('✨ Ismingizdan animatsion emoji yasang — bepul!')}`;
     const done = count % need;
     const text =
-      `👥 <b>Do‘stlarni taklif qiling</b>\n\nHar <b>${need} ta</b> do‘st uchun <b>${s.refDays} kun Premium</b> bepul.\n\n` +
+      `👥 <b>Do‘stlarni taklif qiling</b>\n\nHar <b>${need} ta</b> do‘st uchun balansingizga <b>${s.refStars} ⭐</b> qo‘shiladi.\n\n` +
       `${'🟣'.repeat(Math.min(done, 10))}${'⚪'.repeat(Math.min(need, 10) - Math.min(done, 10))} yana <b>${left}</b> ta qoldi\n` +
       `Jami taklif qilganlaringiz: <b>${count}</b>\n\n` +
       `🔗 Havolangiz (bosib nusxalang):\n<code>${escapeHtml(url)}</code>\n\n` +

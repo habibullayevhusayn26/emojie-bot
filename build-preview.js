@@ -34,7 +34,7 @@ function sheet({ image, start, templates }) {
   const cols = templates.length <= 4 ? 2 : templates.length <= 9 ? 3 : 4, width = 1200, cell = Math.floor((width - 40) / cols);
   const art = Math.round(cell * 0.78), rowHeight = art + 62;
   const cards = templates.map((template, i) => `<div class="c"><b>${start + i + 1}</b><img src="${template.id}.webp">
-    <span>${template.name}${template.premium ? ' <i>Premium</i>' : ''}</span></div>`).join('');
+    <span>${template.name}</span></div>`).join('');
   return shoot(`templates-${image}`, width, Math.ceil(templates.length / cols) * rowHeight + 50, `<style>
     body{padding:25px 20px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start}
     .c{position:relative;width:${cell}px;height:${rowHeight}px} img{width:${art}px;height:${art}px;margin:0 auto}

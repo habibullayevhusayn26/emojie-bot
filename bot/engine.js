@@ -109,14 +109,14 @@
     { id: 'gold-label', name: 'Oltin', file: 'custom-emoji-template.json', colorPalette: { base: [0.8, 0.55, 0.02, 1], highlight: [1, 0.9, 0.5, 1], light: [0.98, 0.8, 0.35, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     { id: 'pink-label', name: 'Pushti', file: 'custom-emoji-template.json', colorPalette: { base: [0.85, 0.15, 0.5, 1], highlight: [1, 0.72, 0.86, 1], light: [0.98, 0.55, 0.75, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
     { id: 'cyan-label', name: 'Moviy', file: 'custom-emoji-template.json', colorPalette: { base: [0.02, 0.52, 0.68, 1], highlight: [0.55, 0.95, 1, 1], light: [0.35, 0.85, 0.95, 1] }, textTarget: { assetId: 'comp_1', layerIndex: 0, groupName: 'g', groupCount: 4, replaceGroups: true }, textLayout: { width: 370, height: 120, centerX: 0, centerY: 0 } },
-    { id: 'shield', name: 'Bayroq', file: 'bayroq.json', premium: true, textSizes: true, customColors: true, colorGroups: [
+    { id: 'shield', name: 'Bayroq', file: 'bayroq.json', textSizes: true, customColors: true, colorGroups: [
       { id: 'main', name: 'Asosiy rang', hint: 'Qalqon foni', ref: '#f7fbff', colors: ['#f7fbff', '#d3e6fb', '#b5d3f7'] },
       { id: 'second', name: 'Ikkinchi rang', hint: 'Hoshiya va buklanish izlari', ref: '#3aa6f0', colors: ['#3aa6f0', '#1b5ccf', '#6fa2ea', '#1a44a8', '#1f4fb8'] },
       { id: 'text', name: 'Yozuv rangi', hint: 'Markazdagi yozuv', ref: '#0b1f44', colors: ['#0b1f44'] }
     ], textTarget: { rootLayerLayouts: [
       { layerIndex: 0, groupName: 'ATS text', pathCount: 3, removeGroups: ['Star'], layout: { width: 700, height: 330, centerX: 456, centerY: 505 }, maxLayout: { width: 1000, height: 530 } }
     ] }, textLayout: { width: 700, height: 330, centerX: 456, centerY: 505 } },
-    { id: 'key', name: 'Tugma', file: 'tugma.json', premium: true, textSizes: true, customColors: true, colorGroups: [
+    { id: 'key', name: 'Tugma', file: 'tugma.json', textSizes: true, customColors: true, colorGroups: [
       { id: 'main', name: 'Asosiy rang', hint: 'Tugma yuzasi va devorlari', ref: '#d0dff7', colors: ['#d0dff7', '#ebf3fc', '#f7fbff', '#f0f6fd', '#d9e5f8', '#e0ebfa', '#e8f0fc', '#c4d6f4'] },
       { id: 'second', name: 'Ikkinchi rang', hint: 'Qirralar va soyalar', ref: '#366fd5', colors: ['#366fd5', '#1b5ccf', '#4379d8', '#2261d0', '#618fde', '#3aa6f0', '#4f81da', '#5787dc', '#467bd8', '#779ee3', '#9cb9eb'] },
       { id: 'text', name: 'Yozuv rangi', hint: 'Markazdagi yozuv', ref: '#0b1f44', colors: ['#0b1f44'] }

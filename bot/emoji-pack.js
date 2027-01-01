@@ -45,7 +45,6 @@ async function getSet(api, name) {
 
 const TASK_TIMEOUT_MS = 2 * 60 * 1000;
 const SHORT_WAIT_S = 60;
-const LONG_WAIT_S = 15 * 60;
 const queues = new Map();
 function withTimeout(promise, ms) {
   let timer;
@@ -180,4 +179,4 @@ async function findPacks(api, { userId, botUsername, from = null, get = (name) =
   return lists.flat();
 }
 
-module.exports = { addEmoji, addBanner, limitNotice, waitText, LONG_WAIT_S, isSticker, findPack, findPacks, packTitle, MAX_PER_PACK, KINDS };
+module.exports = { addEmoji, addBanner, limitNotice, waitText, isSticker, findPack, findPacks, packTitle, MAX_PER_PACK, KINDS };

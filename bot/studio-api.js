@@ -20,7 +20,7 @@ function setNameFrom(input) {
 const kindOf = (sticker) => (sticker.is_animated ? 'tgs' : sticker.is_video ? 'webm' : 'webp');
 const keyOf = (sticker) => sticker.custom_emoji_id || sticker.file_unique_id;
 
-function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUsername, subscription }) {
+function createStudioApi({ api, token, store, billing, isAdmin, emojiPack, botUsername, subscription }) {
   const sign = (fileId) => crypto.createHmac('sha256', token).update(`thumb:${fileId}`).digest('hex').slice(0, 24);
 
   const files = new Map();
@@ -75,28 +75,19 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
   }
 
   const routes = {
-    premium: { handler: async (user) => (await guard(user)) || ok(await premium.appStatus(user.id)) },
-    'premium/buy': {
-      cooldownMs: 1500,
-      handler: async (user) => {
+    balance: { handler: async (user) => (await guard(user)) || ok(await billing.status(user.id)) },
+    'balance/topup': {
+      cooldownMs: 1000,
+      handler: async (user, body) => {
         const blocked = await guard(user);
         if (blocked) return blocked;
-        const { invoice, error } = await premium.appBuy(user.id);
-        return error ? fail(400, error) : ok({ invoice });
-      }
-    },
-    'premium/check': {
-      cooldownMs: 2500,
-      handler: async (user, body) => {
-        const result = await premium.appCheck(user.id, body?.id);
-        return result ? ok(result) : fail(404, 'Hisob topilmadi.');
-      }
-    },
-    'premium/ask': {
-      cooldownMs: 3000,
-      handler: async (user, body) => {
-        const result = await premium.appAsk(user, body?.id);
-        return result.error ? fail(400, result.error) : ok({});
+        if (!billing.validAmount(body?.amount)) return fail(400, 'Miqdor noto‘g‘ri.');
+        try {
+          return ok({ link: await billing.invoiceLink(body.amount) });
+        } catch (error) {
+          console.error('Stars hisobini ochib bo‘lmadi:', error.description || error.message);
+          return fail(500, 'Hisob ochilmadi. Keyinroq urinib ko‘ring.');
+        }
       }
     },
 
@@ -152,7 +143,6 @@ function createStudioApi({ api, token, store, premium, isAdmin, emojiPack, botUs
       handler: async (user, body) => {
         const blocked = await guard(user);
         if (blocked) return blocked;
-        if (!(await premium.isPremium(user.id))) return fail(402, 'TGS va PNG — faqat Premium uchun.', { reason: 'premium' });
         const found = await findSticker(body?.set, body?.key);
         if (!found) return fail(404, 'Emoji topilmadi.');
         const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(body?.png || ''));

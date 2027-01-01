@@ -15,7 +15,7 @@
   --accent: #5b3fd9;          /* belgi va havolalar */
   --paper: #dcd3fa;           /* stiker varag'i */
   --paper-ink: #241a52;
-  --sun: #ffd93d;             /* Premium */
+  --sun: #ffd93d;             /* urg'u */
   --night: #17122e;           /* ko'rish oynasi */
   --fill: color-mix(in srgb, var(--ink) 7%, var(--bg));
   --line: color-mix(in srgb, var(--ink) 16%, transparent);
@@ -85,7 +85,6 @@ body.has-tabs #screen-gallery { padding-bottom: 0; }
 .stk-name { display: block; margin-top: 2px; font-size: .8125rem; font-weight: 600; line-height: 1.25; }
 .stk-note { display: block; font-size: .75rem; opacity: .8; }
 .stk.is-off .stk-art { opacity: .4; }
-.tag { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--sun); color: #3a2b00; font-size: .75rem; font-weight: 700; }
 
 /* ---------- Pastki menyu ---------- */
 .tabbar { position: fixed; z-index: 20; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); height: var(--tabbar); padding: 0 4px var(--safe-b); background: var(--bg); border-top: 1px solid var(--line); }
@@ -216,28 +215,14 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
 .sheet-art { position: relative; width: min(60vw, 240px); aspect-ratio: 1; border-radius: 28px; overflow: hidden; background: var(--night); }
 .sheet-art > * { position: absolute; inset: 6%; width: 88% !important; height: 88% !important; object-fit: contain; }
 
-/* ---------- 6. Premium ---------- */
-#premStatus.is-on { color: var(--accent); font-weight: 700; }
-.perks { margin: 0 0 20px; padding: 18px 18px 18px 46px; border-radius: 20px; background: var(--sun); color: #3a2b00; list-style: none; }
-.perks li { position: relative; padding: 5px 0; line-height: 1.35; }
-.perks li::before { content: ""; position: absolute; left: -26px; top: 9px; width: 13px; height: 7px; border: solid var(--violet); border-width: 0 0 3px 3px; transform: rotate(-45deg); }
-.prem-body { display: grid; gap: 12px; }
-.price { display: flex; align-items: baseline; gap: 8px; }
-.price b { font-family: var(--display); font-size: 1.75rem; font-weight: 700; letter-spacing: -.03em; }
+/* ---------- 6. Balans ---------- */
+.price { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.price b { font-family: var(--display); font-size: 2.25rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .price span { color: var(--muted); }
-.pay-card { display: grid; gap: 14px; }
-.pay-row small { display: block; margin-bottom: 6px; font-size: .875rem; font-weight: 600; }
-.copy { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 56px; padding: 10px 16px; border-radius: 14px; background: var(--fill); text-align: left; }
-.copy:active { opacity: .7; }
-.copy b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
-.copy em { font-style: normal; color: var(--accent); font-size: .875rem; font-weight: 600; }
-.warn { padding: 12px 14px; border-radius: 14px; font-size: .9375rem; background: color-mix(in srgb, var(--sun) 35%, var(--bg)); }
-.ring { position: relative; display: grid; place-content: center; justify-items: center; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, var(--bg) 60%, transparent 61%), conic-gradient(var(--accent) calc(var(--p, 1) * 360deg), var(--line) 0); }
-.ring b { font-family: var(--display); font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.ring small { color: var(--muted); font-size: .8125rem; }
-.state-card { display: grid; justify-items: center; gap: 10px; padding: 12px 0; text-align: center; }
-.state-card h3 { font-size: 1.2rem; }
-.state-card p { color: var(--muted); }
+.topups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.topups button { min-height: 56px; border-radius: 14px; background: var(--fill); font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.topups button.is-exact { background: var(--sun); color: #3a2b00; }
+.topups button:active, .topups button:disabled { opacity: .6; }
 
 /* ---------- Obuna / ma'lumot ---------- */
 .center-card { display: grid; justify-items: center; gap: 12px; width: 100%; max-width: 380px; text-align: center; }

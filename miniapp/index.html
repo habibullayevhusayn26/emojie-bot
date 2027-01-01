@@ -107,7 +107,7 @@
         <button class="soft" id="againBtn" type="button">Boshqa matn</button>
         <button class="soft" id="galleryBtn" type="button">Boshqa shablon</button>
       </div>
-      <button class="soft" id="doneFilesBtn" type="button" hidden>TGS va PNG faylini olish <span class="tag">Premium</span></button>
+      <button class="soft" id="doneFilesBtn" type="button" hidden>TGS va PNG faylini olish</button>
       <p class="hint" id="doneTip"></p>
     </div>
   </section>
@@ -138,17 +138,14 @@
     </div>
   </section>
 
-  <!-- 6. Premium -->
-  <section class="screen" id="screen-premium" aria-label="Premium">
-    <h1 class="title">Premium</h1>
-    <p class="lead" id="premStatus">Yuklanmoqda…</p>
-    <ul class="perks" id="premPerks">
-      <li><b>Cheksiz</b> emoji va stiker</li>
-      <li>Suv belgisisiz natija</li>
-      <li>Istalgan emojining <b>TGS va PNG</b> fayli</li>
-      <li>Premium shablonlar va harf kattaligi</li>
-    </ul>
-    <div class="prem-body" id="premBody"></div>
+  <!-- 6. Balans -->
+  <section class="screen" id="screen-balance" aria-label="Balans">
+    <h1 class="title">Balans</h1>
+    <div class="price"><b id="balAmount">…</b><span>Stars</span></div>
+    <p class="lead" id="balLead"></p>
+    <p class="block-label">To‘ldirish</p>
+    <div class="topups" id="balTopups"></div>
+    <p class="msg" id="balMsg" role="status" aria-live="polite"></p>
   </section>
 
   <!-- Emoji ko'rinishi (pastdan chiquvchi oyna) -->
@@ -187,7 +184,7 @@
     <button type="button" data-tab="gallery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5z"/><path d="M20 12h-5a3 3 0 0 0-3 3v5"/></svg>Yasash</button>
     <button type="button" data-tab="packs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z"/><path d="m4 8.5 8 4.5 8-4.5M12 13v7"/></svg>Paketlarim</button>
     <button type="button" data-tab="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg>Yuklab olish</button>
-    <button type="button" data-tab="premium"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10l4 5-9 10L3 10zM3 10h18M9.5 10 12 20l2.5-10L12 5z"/></svg>Premium</button>
+    <button type="button" data-tab="balance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>Balans</button>
   </nav>
 
   <div class="toast" id="toast" role="status" hidden></div>

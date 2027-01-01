@@ -55,7 +55,7 @@ function createInline({ core, store, watermarkFor, storageChat, isAdmin }) {
     if (!templates.length) {
       return ctx.answerInlineQuery([], { cache_time: 30, is_personal: true, button: button('⚠️ Faqat lotin/rus harflari, 12 belgigacha') }).catch(() => {});
     }
-    const watermark = await watermarkFor(userId).catch(() => null);
+    const watermark = watermarkFor(userId);
     const settled = await Promise.allSettled(templates.map((t) => stickerFileId(ctx.api, chatId, t, core.normalizeText(t, text), watermark)));
     const results = settled
       .map((r, i) => (r.status === 'fulfilled' ? { type: 'sticker', id: templates[i].id.slice(0, 64), sticker_file_id: r.value } : null))

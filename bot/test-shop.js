@@ -51,6 +51,7 @@ function testTemplates() {
 }
 
 async function testFlow() {
+  await bot.billing.saveSettings({ free: 1000 });
   const sets = new Map(), calls = [];
   let messageId = 10, updateId = 1, failCreate = [], addsLeft = Infinity, unique = 0;
   bot.botInfo = { id: 1, is_bot: true, first_name: 'Bot', username: 'test_bot' };
@@ -305,7 +306,7 @@ async function testIcons() {
   check('ikonka: pastki menyu yozuvi tanib olinadi', icons.fullLabel('Emoji yasash') === '✨ Emoji yasash' && icons.fullLabel('Bekor qilish') === '✖️ Bekor qilish' && !icons.fullLabel('Salom'));
   icons.use(null);
   const covered = new Set(list.flatMap((icon) => icon.emojis));
-  const files = ['index.js', 'premium.js', 'referral.js', 'subscription.js', 'admin.js', 'admin-userbot.js', 'photo-emoji.js', 'ui.js'].map((f) => require('fs').readFileSync(`${__dirname}/${f}`, 'utf8')).join('');
+  const files = ['index.js', 'billing.js', 'files.js', 'referral.js', 'subscription.js', 'admin.js', 'photo-emoji.js', 'ui.js'].map((f) => require('fs').readFileSync(`${__dirname}/${f}`, 'utf8')).join('');
   const missing = [...new Set(files.match(/\p{RGI_Emoji}/gv))].filter((emoji) => !covered.has(emoji) && !covered.has(emoji.replace('\uFE0F', '')));
   check(`ikonka: hamma emojilarga ikonka bor ${missing.join(' ')}`, !missing.length);
 }

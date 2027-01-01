@@ -40,22 +40,6 @@ for (const [id, text] of bad) {
   console.log(`${ok ? '✓' : '✗'} rad etildi: ${JSON.stringify(text)}`);
 }
 
-const { parseCardMessage } = require('./card-parser');
-const parseCases = [
-  ['🟢 Пополнение\n➕ 15 037.00 UZS\n💳 HUMOCARD *1234\n🕓 12:30 15.12.2026\n💰 1 250 000.00 UZS', { amount: 15037, credit: true, cardTail: '1234' }],
-  ['💸 To‘ldirish\nSumma: 15,037.00 so‘m\nKarta: 8600 **** **** 1234', { amount: 15037, credit: true, cardTail: '1234' }],
-  ['🔴 Оплата\n➖ 15 037.00 UZS\n📍 KORZINKA\n💳 *1234', { amount: 15037, credit: false, cardTail: '1234' }],
-  ['Списание -20 000,50 сум', { amount: 20000.5, credit: false, cardTail: null }],
-  ['Perevod na kartu 1.015.037,00 UZS', { amount: 1015037, credit: true, cardTail: null }],
-  ['Salom, bu oddiy xabar', null]
-];
-for (const [text, expected] of parseCases) {
-  const got = parseCardMessage(text);
-  const ok = JSON.stringify(got) === JSON.stringify(expected);
-  if (!ok) failed++;
-  console.log(`${ok ? '✓' : '✗'} karta xabari: ${JSON.stringify(text.split('\n')[0])} -> ${JSON.stringify(got)}`);
-}
-
 const { setNameFrom } = require('./studio-api');
 for (const [input, expected] of [
   ['https://t.me/addemoji/Husayn_Pack', 'Husayn_Pack'], ['t.me/addstickers/Cats123', 'Cats123'],
@@ -64,32 +48,6 @@ for (const [input, expected] of [
   const got = setNameFrom(input);
   if (got !== expected) failed++;
   console.log(`${got === expected ? '✓' : '✗'} havola: ${input} -> ${got}`);
-}
-
-async function premiumFlow() {
-  delete process.env.USERBOT_SESSION; delete process.env.MONGODB_URI;
-  const { createStore } = require('./db');
-  const { createPremium } = require('./premium');
-  const store = createStore();
-  const premium = createPremium({ store, isAdmin: () => false, adminIds: [], token: 'x' });
-  await store.touchUser({ id: 42, first_name: 'Ali' });
-  await premium.saveSettings({ enabled: true, price: 15000, days: 30, card: '8600123412341234' });
-  const check = (name, ok) => { if (!ok) failed++; console.log(`${ok ? '✓' : '✗'} premium: ${name}`); };
-
-  const open = await store.openPayments(new Date(0));
-  check('ochiq hisob yo‘q', open.length === 0);
-  const now = new Date();
-  await store.createPayment({ _id: 'p1', userId: 42, price: 15000, days: 30, amount: 15037, status: 'pending', createdAt: now, expiresAt: new Date(now.getTime() + 30 * 60000) });
-  check('premium hali yo‘q', !(await premium.isPremium(42)));
-  check('boshqa summa mos kelmaydi', !(await premium.handleCardMessage({ id: 1, text: '➕ 15 036.00 UZS *1234', date: new Date() })));
-  check('boshqa karta mos kelmaydi', !(await premium.handleCardMessage({ id: 2, text: '➕ 15 037.00 UZS *9999', date: new Date() })));
-  check('chiqim mos kelmaydi', !(await premium.handleCardMessage({ id: 3, text: '🔴 Оплата ➖ 15 037.00 UZS *1234', date: new Date() })));
-  check('to‘g‘ri to‘lov tasdiqlanadi', Boolean(await premium.handleCardMessage({ id: 4, text: '🟢 Пополнение ➕ 15 037.00 UZS *1234', date: new Date() })));
-  check('premium yoqildi', await premium.isPremium(42));
-  check('bir xabar ikki marta ishlamaydi', !(await premium.handleCardMessage({ id: 4, text: '🟢 Пополнение ➕ 15 037.00 UZS *1234', date: new Date() })));
-  const user = await store.getUser(42);
-  const days = Math.round((user.premiumUntil - Date.now()) / 86400000);
-  check(`muddat 30 kun (${days})`, days === 30);
 }
 
 async function featureFlow() {
@@ -123,7 +81,7 @@ async function featureFlow() {
   }
   check('ranglar: noto‘g‘ri qiymat e‘tiborsiz', core.generateSticker({ templateId: 'key', text: 'OK', colors: { '#0b1f44': 'red' } }).equals(core.generateSticker({ templateId: 'key', text: 'OK' })));
   check('ranglar: oddiy shablonga ta‘sir qilmaydi', core.generateSticker({ templateId: 'red-label', text: 'OK', colors: { '#ffffff': '#000000' } }).equals(core.generateSticker({ templateId: 'red-label', text: 'OK' })));
-  check('premium: Bayroq va Tugma premium', core.getTemplate('shield').premium && core.getTemplate('key').premium && !core.getTemplate('black-label').premium);
+  check('premium shablon qolmagan', !core.TEMPLATES.some((t) => t.premium));
 
   const mono = core.TEMPLATES.filter((t) => t.mono);
   check('qora to‘plam: 103 ta', mono.length === 103 && new Set(mono.map((t) => t.name)).size === 103);
@@ -179,13 +137,13 @@ async function featureFlow() {
   }
 
   const { createStore } = require('./db');
-  const { createPremium } = require('./premium');
+  const { createBilling } = require('./billing');
   const { createReferral } = require('./referral');
   const store = createStore();
   const sent = [];
   const api = { sendMessage: async (id, text) => { sent.push({ id, text }); } };
-  const premium = createPremium({ store, isAdmin: () => false, adminIds: [], token: 'x', api });
-  const referral = createReferral({ store, premium });
+  const billing = createBilling({ store, isAdmin: () => false, adminIds: [], api });
+  const referral = createReferral({ store, billing });
   await store.touchUser({ id: 1, first_name: 'Ota' });
   const start = (id, text) => referral.capture({ from: { id }, chat: { type: 'private' }, message: { text } }, async () => {});
   for (const id of [2, 3, 4]) {
@@ -199,15 +157,15 @@ async function featureFlow() {
   await referral.onEmoji(api, 2);
   await referral.onEmoji(api, 2);
   await referral.onEmoji(api, 3);
-  check('referal: 2 ta do‘st — hali premium yo‘q', !(await premium.isPremium(1)) && (await store.getUser(1)).refCount === 2);
+  check('referal: 2 ta do‘st — hali mukofot yo‘q', (await store.getUser(1)).balance === 0 && (await store.getUser(1)).refCount === 2);
   await referral.onEmoji(api, 4);
-  check('referal: 3 ta do‘st — premium berildi', await premium.isPremium(1));
+  check('referal: 3 ta do‘st — 2 Stars berildi', (await store.getUser(1)).balance === 2);
   check('referal: xabarlar yuborildi', sent.filter((m) => m.id === 1).length >= 3);
   const stats = await store.referralStats();
   check(`referal: statistika ${JSON.stringify(stats)}`, stats.joined === 3 && stats.credited === 3);
 }
 
-premiumFlow().then(featureFlow).catch((error) => { failed++; console.log('✗ test:', error.stack); }).finally(() => {
+featureFlow().catch((error) => { failed++; console.log('✗ test:', error.stack); }).finally(() => {
   console.log(failed ? `\n${failed} ta xato` : `\nHammasi o‘tdi. Fayllar: ${outDir}`);
   process.exit(failed ? 1 : 0);
 });

@@ -43,10 +43,9 @@ function mongoStore(uri, dbName) {
         users.createIndex({ createdAt: 1 }),
         users.createIndex({ lastSeenAt: 1 }),
         emojis.createIndex({ userId: 1 }),
-        users.createIndex({ premiumUntil: 1 }),
-        payments.createIndex({ status: 1, expiresAt: 1 }),
         payments.createIndex({ userId: 1, createdAt: -1 }),
-        payments.createIndex({ txId: 1 }, { unique: true, partialFilterExpression: { txId: { $type: 'string' } } }),
+        payments.createIndex({ currency: 1, paidAt: -1 }),
+        users.updateMany({ freeUsed: { $exists: false } }, [{ $set: { freeUsed: { $add: [{ $ifNull: ['$emojiCount', 0] }, { $ifNull: ['$stickerCount', 0] }] } } }]),
         ttlIndex(emojis, 'createdAt', EMOJI_LOG_DAYS),
         ttlIndex(sessions, 'updatedAt', SESSION_DAYS)
       ]);
@@ -58,7 +57,7 @@ function mongoStore(uri, dbName) {
       return users.findOneAndUpdate(
         { _id: from.id },
         { $set: { ...profile(from), lastSeenAt: now, botBlocked: false },
-          $setOnInsert: { createdAt: now, banned: false, emojiCount: 0, packs: [] } },
+          $setOnInsert: { createdAt: now, banned: false, emojiCount: 0, packs: [], balance: 0, freeUsed: 0 } },
         { upsert: true, returnDocument: 'after' }
       );
     },
@@ -132,39 +131,33 @@ function mongoStore(uri, dbName) {
       return { joined, credited };
     },
 
-    addPremium(id, days) {
-      const now = new Date();
-      return users.findOneAndUpdate(
-        { _id: id },
-        [{ $set: { premiumUntil: { $add: [{ $max: [{ $ifNull: ['$premiumUntil', now] }, now] }, Math.round(days * DAY)] }, premiumNotice: null } }],
+    async useFree(id, limit) {
+      return (await users.updateOne({ _id: id, freeUsed: { $not: { $gte: limit } } }, { $inc: { freeUsed: 1 } })).modifiedCount === 1;
+    },
+    returnFree: (id) => users.updateOne({ _id: id, freeUsed: { $gt: 0 } }, { $inc: { freeUsed: -1 } }),
+    async spend(id, amount) {
+      return (await users.updateOne({ _id: id, balance: { $gte: amount } }, { $inc: { balance: -amount } })).modifiedCount === 1;
+    },
+    addBalance: (id, amount) => users.findOneAndUpdate(
+      { _id: id },
+      [{ $set: { balance: { $max: [0, { $add: [{ $ifNull: ['$balance', 0] }, amount] }] } } }],
+      { returnDocument: 'after' }
+    ),
+    async creditPayment({ id, userId, amount }) {
+      const user = await users.findOneAndUpdate(
+        { _id: userId, paidCharges: { $ne: id } },
+        { $inc: { balance: amount }, $push: { paidCharges: id } },
         { returnDocument: 'after' }
       );
+      await payments.updateOne({ _id: id }, { $setOnInsert: { userId, amount, currency: 'XTR', status: 'paid', paidAt: new Date() } }, { upsert: true })
+        .catch((error) => console.error('To‘lov tarixiga yozib bo‘lmadi:', error.message));
+      return { added: Boolean(user), balance: user?.balance ?? null };
     },
-    removePremium: (id) => users.findOneAndUpdate({ _id: id }, { $set: { premiumUntil: null, premiumNotice: null } }, { returnDocument: 'after' }),
-    countPremium: () => users.countDocuments({ premiumUntil: { $gt: new Date() } }),
-    premiumUsersBetween: (from, to) => users.find({ premiumUntil: { $gte: from, $lt: to } }).toArray(),
-    setPremiumNotice: (id, premiumNotice) => users.updateOne({ _id: id }, { $set: { premiumNotice } }),
-
-    createPayment: (doc) => payments.insertOne(doc),
-    getPayment: (id) => payments.findOne({ _id: id }),
-    updatePayment: (id, fields) => payments.updateOne({ _id: id }, { $set: fields }),
-    activePayment: (userId) => payments.findOne({ userId, status: 'pending', expiresAt: { $gt: new Date() } }),
-    openPayments: (since) => payments.find({ status: 'pending', expiresAt: { $gt: since } }).toArray(),
-    async markPaid(id, fields) {
-      try {
-        const res = await payments.updateOne({ _id: id, status: 'pending' }, { $set: { ...fields, status: 'paid', paidAt: new Date() } });
-        return res.modifiedCount === 1;
-      } catch (error) {
-        if (error.code === 11000) return false;
-        throw error;
-      }
-    },
-    async isTxUsed(txId) { return Boolean(await payments.findOne({ txId }, { projection: { _id: 1 } })); },
-    recentPayments: (limit = 10) => payments.find({ status: 'paid' }).sort({ paidAt: -1 }).limit(limit).toArray(),
+    recentPayments: (limit = 10) => payments.find({ currency: 'XTR' }).sort({ paidAt: -1 }).limit(limit).toArray(),
     async paymentStats() {
-      const sum = (match) => payments.aggregate([{ $match: match }, { $group: { _id: null, count: { $sum: 1 }, total: { $sum: '$amount' } } }])
+      const sum = (match) => payments.aggregate([{ $match: { currency: 'XTR', ...match } }, { $group: { _id: null, count: { $sum: 1 }, total: { $sum: '$amount' } } }])
         .toArray().then(([doc]) => ({ count: doc?.count || 0, total: doc?.total || 0 }));
-      const [all, today] = await Promise.all([sum({ status: 'paid' }), sum({ status: 'paid', paidAt: { $gte: startOfToday() } })]);
+      const [all, today] = await Promise.all([sum({}), sum({ paidAt: { $gte: startOfToday() } })]);
       return { all, today };
     },
 
@@ -183,7 +176,7 @@ function memoryStore() {
     async connect() {}, async close() {},
     async touchUser(from) {
       const now = new Date();
-      const user = users.get(from.id) || { _id: from.id, createdAt: now, banned: false, emojiCount: 0, packs: [] };
+      const user = users.get(from.id) || { _id: from.id, createdAt: now, banned: false, emojiCount: 0, packs: [], balance: 0, freeUsed: 0 };
       Object.assign(user, profile(from), { lastSeenAt: now, botBlocked: false });
       users.set(from.id, user);
       return user;
@@ -234,34 +227,22 @@ function memoryStore() {
     async incRefCount(id) { const u = users.get(id); if (!u) return null; u.refCount = (u.refCount || 0) + 1; return u; },
     async referralStats() { const all = [...users.values()]; return { joined: all.filter((u) => typeof u.referredBy === 'number').length, credited: all.filter((u) => u.refCredited).length }; },
 
-    async addPremium(id, days) {
-      const u = users.get(id); if (!u) return null;
-      const base = Math.max(Date.now(), u.premiumUntil?.getTime() || 0);
-      u.premiumUntil = new Date(base + Math.round(days * DAY)); u.premiumNotice = null;
-      return u;
+    async useFree(id, limit) { const u = users.get(id); if (!u || u.freeUsed >= limit) return false; u.freeUsed++; return true; },
+    async returnFree(id) { const u = users.get(id); if (u?.freeUsed > 0) u.freeUsed--; },
+    async spend(id, amount) { const u = users.get(id); if (!u || u.balance < amount) return false; u.balance -= amount; return true; },
+    async addBalance(id, amount) { const u = users.get(id); if (u) u.balance = Math.max(0, u.balance + amount); return u || null; },
+    async creditPayment({ id, userId, amount }) {
+      const u = users.get(userId);
+      if (!u || payments.has(id)) return { added: false, balance: u?.balance ?? null };
+      payments.set(id, { _id: id, userId, amount, currency: 'XTR', status: 'paid', paidAt: new Date() });
+      u.balance += amount;
+      return { added: true, balance: u.balance };
     },
-    async removePremium(id) { const u = users.get(id); if (u) { u.premiumUntil = null; u.premiumNotice = null; } return u || null; },
-    async countPremium() { return [...users.values()].filter((u) => u.premiumUntil > new Date()).length; },
-    async premiumUsersBetween(from, to) { return [...users.values()].filter((u) => u.premiumUntil >= from && u.premiumUntil < to); },
-    async setPremiumNotice(id, premiumNotice) { const u = users.get(id); if (u) u.premiumNotice = premiumNotice; },
-    async createPayment(doc) { payments.set(doc._id, { ...doc }); },
-    async getPayment(id) { return payments.get(id) || null; },
-    async updatePayment(id, fields) { const p = payments.get(id); if (p) Object.assign(p, fields); },
-    async activePayment(userId) { return [...payments.values()].find((p) => p.userId === userId && p.status === 'pending' && p.expiresAt > new Date()) || null; },
-    async openPayments(since) { return [...payments.values()].filter((p) => p.status === 'pending' && p.expiresAt > since); },
-    async markPaid(id, fields) {
-      const p = payments.get(id);
-      if (!p || p.status !== 'pending') return false;
-      if (fields.txId && [...payments.values()].some((x) => x.txId === fields.txId)) return false;
-      Object.assign(p, fields, { status: 'paid', paidAt: new Date() });
-      return true;
-    },
-    async isTxUsed(txId) { return [...payments.values()].some((p) => p.txId === txId); },
-    async recentPayments(limit = 10) { return [...payments.values()].filter((p) => p.status === 'paid').sort((a, b) => b.paidAt - a.paidAt).slice(0, limit); },
+    async recentPayments(limit = 10) { return [...payments.values()].sort((a, b) => b.paidAt - a.paidAt).slice(0, limit); },
     async paymentStats() {
-      const paid = [...payments.values()].filter((p) => p.status === 'paid'), today = startOfToday();
-      const sum = (list) => ({ count: list.length, total: list.reduce((s, p) => s + p.amount, 0) });
-      return { all: sum(paid), today: sum(paid.filter((p) => p.paidAt >= today)) };
+      const all = [...payments.values()], today = startOfToday();
+      const sum = (list) => ({ count: list.length, total: list.reduce((total, p) => total + p.amount, 0) });
+      return { all: sum(all), today: sum(all.filter((p) => p.paidAt >= today)) };
     },
 
     async broadcastIds() { return [...users.values()].filter((u) => !u.banned && !u.botBlocked).map((u) => u._id); }

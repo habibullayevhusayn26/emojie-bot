@@ -6,9 +6,8 @@
   "main": "index.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env index.js",
-    "test": "node test.js && node test-userbot.js && node test-shop.js",
+    "test": "node test.js && node test-billing.js && node test-shop.js",
     "avatar": "node --env-file-if-exists=.env set-avatar.js",
-    "userbot": "node --env-file-if-exists=.env userbot-login.js",
     "postinstall": "node scripts/ensure-ffmpeg.js"
   },
   "engines": {
@@ -18,8 +17,7 @@
     "ffmpeg-static": "^5.3.0",
     "grammy": "1.48.0",
     "mongodb": "7.9.1",
-    "sharp": "0.35.6",
-    "telegram": "2.26.22"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "lottie-web": "5.12.2"
