@@ -176,7 +176,7 @@
     const grid = $('grid');
     cardObserver?.disconnect();
     grid.textContent = ''; cards.clear();
-    grid.classList.toggle('is-dense', state.mode === 'emoji'); // emojilar 8 tadan, stikerlar 3 tadan
+    grid.classList.toggle('is-dense', state.mode === 'emoji'); // emojilar 8 tadan, stikerlar 4 tadan
     const list = state.filter === 'all' ? MODES.emoji.slice(1).flatMap((id) => engine().getCategory(id).templates) : engine().getCategory(state.filter).templates;
     for (const template of list) {
       const card = document.createElement('button');
