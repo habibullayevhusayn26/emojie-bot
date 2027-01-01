@@ -176,10 +176,11 @@
     const grid = $('grid');
     cardObserver?.disconnect();
     grid.textContent = ''; cards.clear();
+    grid.classList.toggle('is-dense', state.mode === 'emoji'); // emojilar 8 tadan, stikerlar 3 tadan
     const list = state.filter === 'all' ? MODES.emoji.slice(1).flatMap((id) => engine().getCategory(id).templates) : engine().getCategory(state.filter).templates;
     for (const template of list) {
       const card = document.createElement('button');
-      card.type = 'button'; card.className = 'stk'; card.setAttribute('role', 'listitem');
+      card.type = 'button'; card.className = 'stk'; card.setAttribute('role', 'listitem'); card.title = template.name;
       card.innerHTML = `<span class="stk-art"><img src="thumbs/${template.id}.webp" alt="" loading="lazy" decoding="async" width="240" height="240"></span>` +
         `<span class="stk-name">${esc(template.name)}</span><span class="stk-note"></span>`;
       card.addEventListener('click', () => { haptic('tap'); openEditor(template); });
@@ -191,7 +192,7 @@
 
   // ---------------------------------------------------------------- Varaq: yozilgan matn har bir stikerda darhol ko'rinadi
   // Faqat ekrandagi stikerlar navbat bilan chiziladi (bitta kadr) — telefon qizimaydi.
-  const CARD_SIZE = 240;
+  const cardSize = () => (state.mode === 'emoji' ? 160 : 240);
   let cardObserver = null, sheetToken = 0, sheetTimer = null, sheetBusy = false;
   const sheetQueue = new Set();
   /** Varaqdagi matnni shablon qiymatlariga aylantiradi; matn to'g'ri kelmasa — null. */
@@ -248,19 +249,19 @@
     }
   }
   async function drawCard(template, text) {
-    const E = engine();
+    const E = engine(), size = cardSize();
     const animation = clone(await fetchJson(`templates/${template.file}`));
     E.replaceText(animation, template, { ...valuesFor(template, text), thickness: 1.2, textSize: 1 });
     if (template.adaptive) E.recolor(animation, { '#ffffff': '#8b5cf6' });
     const box = document.createElement('div');
-    box.style.cssText = `position:fixed;left:-9999px;top:0;width:${CARD_SIZE}px;height:${CARD_SIZE}px`;
+    box.style.cssText = `position:fixed;left:-9999px;top:0;width:${size}px;height:${size}px`;
     document.body.append(box);
     const anim = window.lottie.loadAnimation({ container: box, renderer: 'canvas', loop: false, autoplay: false, animationData: animation,
       rendererSettings: { preserveAspectRatio: 'xMidYMid meet', clearCanvas: true, dpr: 1 } });
     try {
       await nextFrame();
       anim.goToAndStop(dieCut.frameFor(template, animation), true);
-      return dieCut(box.querySelector('canvas'), CARD_SIZE, dieCut.colorFor(template));
+      return dieCut(box.querySelector('canvas'), size, dieCut.colorFor(template));
     } finally { anim.destroy(); box.remove(); }
   }
   function setSheetText(value) {

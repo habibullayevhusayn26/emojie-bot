@@ -101,6 +101,9 @@ button:disabled { cursor: default; color: var(--muted); background: var(--fill);
 .stk.is-live img { visibility: hidden; }
 .stk.is-off .stk-art { opacity: .42; }
 .stk-note { display: block; font-size: 12px; }
+.grid.is-dense { grid-template-columns: repeat(8,minmax(0,1fr)); gap: 8px 4px; }
+.is-dense .stk { position: relative; min-width: 0; min-height: 0; }
+.is-dense :is(.stk-name, .stk-note) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Menyu */
 .tabbar {
