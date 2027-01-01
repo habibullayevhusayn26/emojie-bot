@@ -934,12 +934,14 @@
     show(to);
     if (to === 'editor') mountEditorAnim();
   }
+  function setPromoMsg(text, error = false) { const m = $('promoMsg'); m.textContent = text; m.classList.toggle('is-error', error); }
   function setBalMsg(text, error = false) { const m = $('balMsg'); m.textContent = text; m.classList.toggle('is-error', error); }
   /** from — qaytiladigan ekran (null — pastki menyudan ochilgan). */
   async function openBalance(from = null) {
     state.balFrom = from;
     show('balance');
     setBalMsg('');
+    setPromoMsg('');
     renderBalance();
     try {
       await refreshBalance();
@@ -1009,7 +1011,36 @@
       renderBalance();
     }
   }
+  async function redeemPromo() {
+    const input = $('promoInput'), btn = $('promoBtn'), code = input.value.trim();
+    if (btn.disabled) return;
+    if (!code) { setPromoMsg('Avval promokodni yozing.', true); input.focus(); return; }
+    haptic('tap');
+    input.blur();
+    btn.disabled = true;
+    setPromoMsg('');
+    try {
+      const result = await api('promo', { code });
+      if (result.reason === 'subscribe') { state.afterGate = state.balFrom === 'editor' ? 'editor' : 'balance'; state.balFrom = null; showGate(result.subscribe || []); return; }
+      if (!result.ok) throw new Error(result.error || 'Promokodni kiritib bo‘lmadi.');
+      state.balance = result.balance;
+      syncTelegramButtons();
+      renderBalance();
+      input.value = '';
+      haptic('success');
+      toast('Promokod qabul qilindi');
+      setPromoMsg(`Sovg‘a: ${result.gift}.`);
+      if (state.screen === 'balance' && state.balFrom === 'editor' && !state.balance.cost) leaveBalance();
+    } catch (err) {
+      haptic('error');
+      setPromoMsg(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
   function bindStudioExtras() {
+    $('promoBtn').addEventListener('click', redeemPromo);
+    $('promoInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); redeemPromo(); } });
     $('tabbar').addEventListener('click', (e) => { const tab = e.target.closest('button')?.dataset.tab; if (tab) openTab(tab); });
     $('packLoad').addEventListener('click', () => {
       const link = $('packLink').value.trim();

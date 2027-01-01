@@ -105,6 +105,12 @@ async function main() {
   await say(12, '2027');
   check('ko‘p xato urinish to‘xtatiladi', last(12).text.includes('Juda ko‘p') && !(await store.getUser(12)).promos);
 
+  const studio = (id, code) => bot.studioApi().routes.promo.handler(from(id), { code });
+  const good = await studio(14, ' 2027 '), again = await studio(14, '2027'), bad = await studio(14, { $ne: 1 });
+  check('Studio: kod qabul qilinadi', good.status === 200 && good.body.gift.includes('7 kun') && good.body.balance.cost === 0);
+  check('Studio: takroriy va noto‘g‘ri kod rad etiladi', again.status === 400 && again.body.error.includes('avval') && bad.status === 400);
+  check('Studio: urinishlar cheklovi bot bilan umumiy', (await studio(12, '2027')).status === 429);
+
   await tap(1, 'adm:promo:del:2027');
   check('admin kodni o‘chiradi', !(await store.getPromo('2027')) && !last(1).text.includes('2027'));
   await say(13, '/promokod 2027');

@@ -6,7 +6,7 @@ const ui = require('./ui');
 const icons = require('./icons');
 const emojiPack = require('./emoji-pack');
 const { createStore } = require('./db');
-const { createAdmin, isAdmin, notifyNewUser, announceEmoji, ADMIN_IDS } = require('./admin');
+const { createAdmin, isAdmin, notifyNewUser, announcePack, ADMIN_IDS } = require('./admin');
 const { createBilling } = require('./billing');
 const { createPromo } = require('./promo');
 const { createFiles } = require('./files');
@@ -130,7 +130,8 @@ bot.use((ctx, next) => {
 const subscription = createSubscription({ store, isAdmin, onPassed: (ctx) => showWelcome(ctx) });
 bot.use(subscription.middleware);
 
-bot.use(createPromo({ store, billing, isAdmin, session, onRedeemed: resumeOrder }).composer);
+const promo = createPromo({ store, billing, isAdmin, session, onRedeemed: resumeOrder });
+bot.use(promo.composer);
 bot.use(createAdmin({ store, session, subscription, billing }));
 
 bot.use(billing.composer);
@@ -424,8 +425,8 @@ async function createSticker(ctx, s, { input, kind }) {
 }
 
 function shareToChannel(input, pack) {
-  if (core.getTemplate(input.templateId)?.phone) return;
-  announceEmoji(bot.api, store, { pack, input, botUsername: bot.botInfo.username })
+  if (!pack.created || core.getTemplate(input.templateId)?.phone) return;
+  announcePack(bot.api, store, { pack, botUsername: bot.botInfo.username })
     .catch((error) => console.error('Kanalga yuborib bo‘lmadi:', error.description || error.message));
 }
 async function logEmoji(userId, input, pack) {
@@ -569,7 +570,7 @@ async function createEmojiFromApp(user, body) {
 
 function studioApi() {
   return createStudioApi({
-    api: bot.api, token, store, billing, isAdmin, emojiPack, subscription,
+    api: bot.api, token, store, billing, isAdmin, emojiPack, subscription, promo,
     botUsername: () => bot.botInfo.username
   });
 }
@@ -624,7 +625,9 @@ async function createBanner(ctx, s, { styleId, text, hex }) {
   return async () => {
     s.step = null;
     await clearFlow(ctx, s);
-    await logEmoji(userId, { templateId: `banner-${styleId}`, text }, pack);
+    const input = { templateId: `banner-${styleId}`, text };
+    await logEmoji(userId, input, pack);
+    shareToChannel(input, pack);
     await deliverBanner(ctx, s, pack, style);
   };
 }

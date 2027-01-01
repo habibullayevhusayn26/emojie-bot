@@ -71,6 +71,11 @@ o'sha yerga avtomatik admin qilib qo'shiladi (huquq: foydalanuvchi qo'shish). Yo
 taklif havolasini o'zi yaratadi. Foydalanuvchi hammasiga obuna bo'lmaguncha bot ishlamaydi (adminlarga tegmaydi).
 Kanalni o'chirish — ro'yxatdagi 🗑 tugmasi.
 
+### Emoji kanal
+
+`/admin` → **📣 Emoji kanal**: foydalanuvchi **yangi paket** ochganda shu kanalga paket nomi, turi va havolasi yuboriladi.
+Bor paketga qo'shilgan emojilar, telefon raqamli stiker yoki rasm/videodan ochilgan paketlar yuborilmaydi.
+
 ## ⭐ Balans (Telegram Stars)
 
 - Yangi foydalanuvchi **2 ta** emoji yoki stikerni bepul yasaydi, keyingi har biri **2 Stars**. Bepul va pullik natijada suv belgisi yo'q.
@@ -89,7 +94,7 @@ Balans oldingi versiyadan keyin qo'shilgan: eski foydalanuvchilarning avval yasa
 
 ## 🏷 Promokodlar
 
-- Foydalanuvchi: menyudagi **🏷 Promokod**, `/promokod` yoki balans oynasidagi tugma → kodni yuboradi (katta-kichik harf farq qilmaydi).
+- Foydalanuvchi: menyudagi **🏷 Promokod**, `/promokod`, balans oynasidagi tugma yoki Studio'dagi **Balans** bo'limi → kodni yuboradi (katta-kichik harf farq qilmaydi).
 - Admin: `/admin` → **🏷 Promokodlar** → **➕ Yangi promokod** → kod → sovg'a (1 hafta / boshqa muddat / emojilar soni) → necha kishi ishlata olishi.
 - Muddatli promokod vaqtida hamma narsa bepul, emojilar soni esa dastlabki bepul emojilardan keyin sarflanadi. Bir nechta promokod qo'shiladi.
 - Har kim bitta kodni bir marta ishlatadi (kod o'chirilib, qayta yaratilsa ham). Soatiga 10 ta noto'g'ri urinishdan keyin kiritish bir soatga to'xtaydi.
@@ -159,7 +164,7 @@ botning **Menu → Studio** tugmasi va shablonlar menyusidagi **🎨 Studio’da
 - **📥 Yuklab olish** — emoji to'plam havolasi (`t.me/addemoji/…` yoki `t.me/addstickers/…`) yoki "Mening to'plamim" →
   emojini tanlash → bot asl faylni (TGS / WEBM / WEBP) va **PNG** ni chatga yuboradi. Telegram Premium shart emas.
   PNG Studio'ning o'zida chiziladi (lottie → canvas, 512×512, shaffof fon, eng to'la kadr tanlanadi).
-- **Balans** — qoldiq va Telegram Stars bilan to'ldirish. Mantiq botdagi bilan bir xil (`billing.js`); API — `studio-api.js`.
+- **Balans** — qoldiq, Telegram Stars bilan to'ldirish va promokod kiritish. Mantiq botdagi bilan bir xil (`billing.js`); API — `studio-api.js`.
 - Majburiy obuna va bloklash Mini App'da ham ishlaydi; server har so'rovda Telegram imzosini tekshiradi.
 
 Emoji chizish mantig'i `engine.js` da — bot (`core.js` orqali) va Mini App bir xil faylni ishlatadi.

@@ -195,6 +195,7 @@ input[type="range"] { height: 44px; width: 100%; margin: 0; accent-color: var(--
 .price { display: flex; align-items: baseline; gap: 8px; margin: 24px 0 8px; }
 .price b { font-size: 44px; letter-spacing: -.04em; line-height: 1.1; }
 .price span { color: var(--muted); }
+.promo { margin-top: 24px; }
 .topups { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .topups button { min-height: 52px; font-size: 15px; }
 .sheet { position: fixed; z-index: 20; inset: 0; display: grid; align-items: end; }

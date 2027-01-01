@@ -8,6 +8,12 @@ const MAX_MISSES = 10;
 const MISS_WINDOW_MS = 60 * 60 * 1000;
 const LIST_LIMIT = 30;
 const LIMITS = { days: 3650, count: 10000, uses: 1000000 };
+const ERRORS = {
+  missing: 'Bunday promokod topilmadi. Tekshirib, qayta yuboring.',
+  used: 'Siz bu promokodni avval ishlatgansiz.',
+  spent: 'Bu promokod tugagan.',
+  locked: 'Juda ko‘p noto‘g‘ri urinish bo‘ldi. Bir soatdan keyin qayta urinib ko‘ring.'
+};
 const normalizeCode = (text) => String(text || '').trim().toUpperCase();
 const number = (text, max) => {
   const value = /^\d{1,7}$/.test(String(text || '').trim()) ? Number(text) : 0;
@@ -31,7 +37,7 @@ function createPromo({ store, billing, isAdmin, session, onRedeemed = null }) {
     misses.set(userId, entry);
   }
 
-  async function redeem(userId, text) {
+  async function apply(userId, text) {
     const code = normalizeCode(text);
     const promo = CODE.test(code) ? await store.getPromo(code) : null;
     if (!promo) return { error: 'missing' };
@@ -46,35 +52,33 @@ function createPromo({ store, billing, isAdmin, session, onRedeemed = null }) {
     }
     return applied ? { promo } : { error: 'used' };
   }
+  async function redeem(userId, text) {
+    if (isLocked(userId)) return { error: 'locked', message: ERRORS.locked };
+    const { error, promo } = await apply(userId, text);
+    if (error === 'missing') addMiss(userId);
+    if (error) return { error, message: ERRORS[error] };
+    misses.delete(userId);
+    return { gift: giftText(promo) };
+  }
 
   const composer = new Composer();
   const chats = composer.filter((ctx) => ctx.chat?.type === 'private' && Boolean(ctx.from));
   const cancelRow = [{ text: '✖️ Bekor qilish', callback_data: 'promo:cancel', style: 'danger' }];
-  const ERRORS = {
-    missing: '⚠️ Bunday promokod topilmadi. Tekshirib, qayta yuboring.',
-    used: '⚠️ Siz bu promokodni avval ishlatgansiz. Boshqasini yuborishingiz mumkin.',
-    spent: '⚠️ Bu promokod tugagan. Boshqasini yuborishingiz mumkin.'
-  };
   async function ask(ctx) {
     Object.assign(session(ctx.chat.id), { promo: true, topup: false, admin: null });
     await ctx.reply('🏷 <b>Promokod</b>\n\nPromokodingizni yuboring. Masalan: <code>2027</code>', { ...html, reply_markup: InlineKeyboard.from([cancelRow]) });
   }
   async function submit(ctx, text) {
     const s = session(ctx.chat.id), userId = ctx.from.id;
-    if (isLocked(userId)) {
-      s.promo = false;
-      return ctx.reply('⏳ Juda ko‘p noto‘g‘ri urinish bo‘ldi. Bir soatdan keyin qayta urinib ko‘ring.');
-    }
     const result = await redeem(userId, text);
     if (result.error) {
-      if (result.error === 'missing') addMiss(userId);
-      s.promo = true;
-      return ctx.reply(ERRORS[result.error], { reply_markup: InlineKeyboard.from([cancelRow]) });
+      s.promo = result.error !== 'locked';
+      if (!s.promo) return ctx.reply(`⏳ ${result.message}`);
+      return ctx.reply(`⚠️ ${result.message}`, { reply_markup: InlineKeyboard.from([cancelRow]) });
     }
     s.promo = false;
-    misses.delete(userId);
     const line = billing.statusLine(await billing.status(userId));
-    await ctx.reply(`🎉 <b>Promokod qabul qilindi!</b>\n\n🎁 Sovg‘a: <b>${giftText(result.promo)}</b>\n${line}`, {
+    await ctx.reply(`🎉 <b>Promokod qabul qilindi!</b>\n\n🎁 Sovg‘a: <b>${result.gift}</b>\n${line}`, {
       ...html, reply_markup: InlineKeyboard.from([[{ text: '✨ Emoji yasash', callback_data: 'mode:emoji', style: 'success' }]])
     });
     await onRedeemed?.(ctx);

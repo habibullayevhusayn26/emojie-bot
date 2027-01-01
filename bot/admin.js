@@ -127,9 +127,9 @@ function emojiChannelView(chat) {
   return {
     text: '📣 <b>Emoji kanal</b>\n\n' +
       `Kanal: ${current}\n\n` +
-      'Shablondan yaratilgan har bir yangi emoji va stiker haqida shu kanalga avtomatik xabar yuboriladi: shablon nomi, yozuvi va to‘plam havolasi — ' +
-      '«To‘plamni ochish» va «Botni ochish» tugmalari bilan.\n\n' +
-      '<i>Telefon raqamli stiker hamda rasm/videodan yasalganlar yuborilmaydi — ularda shaxsiy ma’lumot bo‘lishi mumkin.</i>',
+      'Foydalanuvchi yangi emoji yoki stiker paketi ochsa, shu kanalga avtomatik xabar yuboriladi: paket nomi, turi va havolasi. ' +
+      'Bor paketga qo‘shilgan emoji va stikerlar haqida xabar bormaydi.\n\n' +
+      '<i>Telefon raqamli stiker yoki rasm/videodan ochilgan paketlar yuborilmaydi — ularda shaxsiy ma’lumot bo‘lishi mumkin.</i>',
     reply_markup: kb
   };
 }
@@ -382,7 +382,7 @@ function createAdmin({ store, session, subscription, billing }) {
   });
   only.callbackQuery('adm:echdel', async (ctx) => {
     await store.deleteSetting('emojiChannel');
-    await ctx.answerCallbackQuery({ text: 'O‘chirildi — emoji va stikerlar endi kanalga yuborilmaydi.' });
+    await ctx.answerCallbackQuery({ text: 'O‘chirildi — yangi paketlar endi kanalga yuborilmaydi.' });
     await showEmojiChannel(ctx);
   });
   only.callbackQuery('adm:echtest', async (ctx) => {
@@ -444,7 +444,7 @@ function createAdmin({ store, session, subscription, billing }) {
         if (me.status !== 'administrator' || me.can_post_messages === false) throw new Error('bot xabar yoza olmaydi');
         const chat = await ctx.api.getChat(shared.chat_id);
         await store.setSetting('emojiChannel', { id: shared.chat_id, title: chat.title || shared.title || String(shared.chat_id), username: chat.username || null });
-        await ctx.reply(`✅ <b>${escapeHtml(chat.title || shared.title || '')}</b> emoji kanal qilib belgilandi. Yangi emoji va stikerlar shu yerga yuboriladi.`, { ...html, ...removeKeyboard });
+        await ctx.reply(`✅ <b>${escapeHtml(chat.title || shared.title || '')}</b> emoji kanal qilib belgilandi. Yangi ochilgan paketlar shu yerga yuboriladi.`, { ...html, ...removeKeyboard });
       } catch (error) {
         console.error('Emoji kanal xatosi:', error.description || error.message);
         await ctx.reply('⚠️ Kanalni ulab bo‘lmadi: bot u yerda admin emas yoki xabar yozish huquqi yo‘q. Qayta urinib ko‘ring.', removeKeyboard);
@@ -559,18 +559,17 @@ async function notifyNewUser(api, store, from) {
   ));
 }
 
-async function announceEmoji(api, store, { pack, input, botUsername }) {
+async function announcePack(api, store, { pack, botUsername }) {
   const chat = await store.getSetting('emojiChannel').catch(() => null);
   if (!chat) return;
   const sticker = ['sticker', 'shop', 'dev'].includes(pack.kind);
-  const preview = sticker ? '🖼' : pack.customEmojiId ? `<tg-emoji emoji-id="${pack.customEmojiId}">✨</tg-emoji>` : '✨';
-  const caption = input.text ?? [input.firstName, input.lastName].filter(Boolean).join(' ');
+  const [icon, label] = ui.PACK_LABELS[pack.kind];
+  const sample = pack.customEmojiId || pack.ids?.[0];
+  const preview = !sticker && sample ? `<tg-emoji emoji-id="${sample}">✨</tg-emoji>` : icon;
   const text =
-    `${preview} <b>Yangi ${sticker ? 'stiker' : 'emoji'}!</b>\n\n` +
-    `${templateEmoji(input.templateId)} Shablon: <b>${escapeHtml(templateName(input.templateId))}</b>\n` +
-    (input.title ? `📝 Matn: <b>${escapeHtml(input.title.replace(/\*/g, '').replace(/\n/g, ' '))}</b>\n` : '') +
-    (caption ? `✍️ Yozuv: <b>${escapeHtml(caption)}</b>\n` : '') +
-    `📦 To‘plam: <b>${escapeHtml(pack.title)}</b> (${pack.count} ta)\n` +
+    `${preview} <b>Yangi ${sticker ? 'stiker' : 'emoji'} paket!</b>\n\n` +
+    `📦 Nomi: <b>${escapeHtml(pack.title)}</b>\n` +
+    `${icon} Turi: <b>${label}</b>\n` +
     `🔗 ${pack.link}`;
   const reply_markup = InlineKeyboard.from([[
     { text: sticker ? '📦 Stiker to‘plamni ochish' : '📦 Emoji to‘plamni ochish', url: pack.link, style: 'success' },
@@ -579,4 +578,4 @@ async function announceEmoji(api, store, { pack, input, botUsername }) {
   await api.sendMessage(chat.id, text, { ...html, reply_markup, link_preview_options: { is_disabled: true } });
 }
 
-module.exports = { createAdmin, isAdmin, notifyNewUser, announceEmoji, ADMIN_IDS };
+module.exports = { createAdmin, isAdmin, notifyNewUser, announcePack, ADMIN_IDS };

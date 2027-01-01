@@ -20,7 +20,7 @@ function setNameFrom(input) {
 const kindOf = (sticker) => (sticker.is_animated ? 'tgs' : sticker.is_video ? 'webm' : 'webp');
 const keyOf = (sticker) => sticker.custom_emoji_id || sticker.file_unique_id;
 
-function createStudioApi({ api, token, store, billing, isAdmin, emojiPack, botUsername, subscription }) {
+function createStudioApi({ api, token, store, billing, isAdmin, emojiPack, botUsername, subscription, promo }) {
   const sign = (fileId) => crypto.createHmac('sha256', token).update(`thumb:${fileId}`).digest('hex').slice(0, 24);
 
   const files = new Map();
@@ -88,6 +88,17 @@ function createStudioApi({ api, token, store, billing, isAdmin, emojiPack, botUs
           console.error('Stars hisobini ochib bo‘lmadi:', error.description || error.message);
           return fail(500, 'Hisob ochilmadi. Keyinroq urinib ko‘ring.');
         }
+      }
+    },
+
+    promo: {
+      cooldownMs: 1000,
+      handler: async (user, body) => {
+        const blocked = await guard(user);
+        if (blocked) return blocked;
+        const result = await promo.redeem(user.id, typeof body?.code === 'string' ? body.code : '');
+        if (result.error) return fail(result.error === 'locked' ? 429 : 400, result.message);
+        return ok({ gift: result.gift, balance: await billing.status(user.id) });
       }
     },
 
